@@ -13,6 +13,7 @@ import { useDatabase } from '../src/hooks/useDatabase';
 import { theme } from '../src/constants/theme';
 import { VaultAuthProvider } from '../src/context/VaultAuthContext';
 import { AppErrorBoundary } from '../src/components/AppErrorBoundary';
+import { useAutoUpdate } from '../src/hooks/useAutoUpdate';
 
 const STARTUP_TIMEOUT_MS = 15000;
 
@@ -95,6 +96,8 @@ function InitializerInner({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
+  useAutoUpdate();
+
   return (
     <AppErrorBoundary>
       <SafeAreaProvider>

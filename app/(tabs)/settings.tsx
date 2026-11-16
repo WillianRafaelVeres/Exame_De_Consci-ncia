@@ -11,11 +11,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { theme } from '../../src/constants/theme';
 import { PinInput } from '../../src/components/PinInput';
 import { Numpad } from '../../src/components/Numpad';
 import { Button } from '../../src/components/Button';
 import { AutoLockMinutes, useVaultAuth } from '../../src/context/VaultAuthContext';
+import {
+  applyDownloadedUpdate,
+  checkAndDownloadUpdate,
+  getUpdateInfo,
+} from '../../src/services/appUpdates';
 
 const AUTO_LOCK_OPTIONS: { value: AutoLockMinutes; label: string }[] = [
   { value: 0, label: 'Ao ir para segundo plano' },
@@ -53,6 +59,9 @@ export default function SettingsScreen() {
   const [vaultConfirmPin, setVaultConfirmPin] = useState('');
   const [vaultPinError, setVaultPinError] = useState('');
   const [vaultPinLoading, setVaultPinLoading] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const updateInfo = getUpdateInfo();
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
   useEffect(() => {
     refreshBiometricState();
@@ -164,6 +173,45 @@ export default function SettingsScreen() {
       }
     } finally {
       setVaultPinLoading(false);
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const result = await checkAndDownloadUpdate();
+      if (result.status === 'unavailable') {
+        Alert.alert(
+          'Atualizacoes indisponiveis',
+          'A atualizacao automatica funciona apenas no app instalado (APK), nao no Expo Go.'
+        );
+      } else if (result.status === 'up-to-date') {
+        Alert.alert('Tudo certo', 'Voce ja esta na versao mais recente.');
+      } else if (result.status === 'downloaded') {
+        Alert.alert(
+          'Atualizacao pronta',
+          'Reiniciar agora para aplicar a nova versao?',
+          [
+            { text: 'Depois', style: 'cancel' },
+            {
+              text: 'Reiniciar',
+              onPress: () => {
+                applyDownloadedUpdate().catch((error) =>
+                  console.error('Erro ao aplicar atualizacao:', error)
+                );
+              },
+            },
+          ]
+        );
+      } else {
+        Alert.alert(
+          'Nao foi possivel verificar',
+          'Confira sua conexao com a internet e tente novamente.'
+        );
+      }
+    } finally {
+      setCheckingUpdate(false);
     }
   };
 
@@ -318,12 +366,23 @@ export default function SettingsScreen() {
           <Text style={styles.sectionLabel}>Sobre</Text>
           <View style={styles.aboutCard}>
             <Text style={styles.aboutTitle}>Custodia</Text>
-            <Text style={styles.aboutSub}>Versao 1.0.0</Text>
+            <Text style={styles.aboutSub}>
+              Versao {appVersion}
+              {updateInfo.enabled && updateInfo.updateId
+                ? ` (${updateInfo.updateId.slice(0, 8)})`
+                : ''}
+            </Text>
             <Text style={styles.aboutText}>
               100% offline. Sem servidor, sincronizacao, analytics, SQLite ou
-              SecureStore neste MVP.
+              SecureStore neste MVP. A internet e usada somente para baixar
+              atualizacoes do app; seus registros nunca saem do aparelho.
             </Text>
           </View>
+          <SettingsRow
+            icon="download-cloud"
+            label={checkingUpdate ? 'Verificando...' : 'Verificar atualizacoes'}
+            onPress={handleCheckUpdate}
+          />
         </View>
       </ScrollView>
 

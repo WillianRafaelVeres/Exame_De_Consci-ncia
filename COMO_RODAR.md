@@ -99,6 +99,32 @@ Para instalar o ultimo build em um emulador Android:
 npm run install:android:emulator
 ```
 
+## Atualizacao automatica (EAS Update)
+
+O app esta preparado para receber atualizacoes de JavaScript/conteudo sem reinstalar o APK. Ao abrir (e ao voltar do segundo plano, no maximo a cada 30 min) ele baixa a atualizacao em silencio e pergunta se quer reiniciar agora; se escolher "Depois", ela e aplicada na proxima abertura. Tambem existe `Ajustes > Verificar atualizacoes`. Nao funciona no Expo Go nem em `npm start`.
+
+### Configuracao unica (antes de gerar o proximo APK)
+
+```bash
+npm run eas:login
+npm run eas:update:configure
+```
+
+O `eas:update:configure` grava em `app.json` o `extra.eas.projectId` e o `updates.url` do projeto. Faca commit dessa alteracao e gere o APK de novo (`npm run build:android:apk`). Somente builds feitos **depois** disso recebem atualizacoes.
+
+### Publicar uma atualizacao
+
+```bash
+npm run update:publish
+```
+
+O APK `preview` escuta o canal `preview` (`eas.json`); o build `production` escuta `production` (`npm run update:publish:production`).
+
+### Quando ainda precisa de um novo APK
+
+- A atualizacao OTA so troca JavaScript e assets. Mudou dependencia nativa, plugin, permissao, icone/splash ou versao do SDK? Gere um novo build.
+- O `runtimeVersion` segue a `version` do `app.json` (politica `appVersion`). Ao gerar um build com mudanca nativa, aumente `version`; assim, aparelhos antigos nao recebem um JS incompativel.
+
 ## Verificacoes
 
 ```bash

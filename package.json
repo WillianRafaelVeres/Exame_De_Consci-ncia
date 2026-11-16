@@ -11,6 +11,9 @@
     "eas:login": "npx eas-cli@latest login",
     "eas:configure": "npx eas-cli@latest build:configure",
     "build:android:apk": "npx eas-cli@latest build --platform android --profile preview",
+    "eas:update:configure": "npx eas-cli@latest update:configure",
+    "update:publish": "npx eas-cli@latest update --channel preview --auto",
+    "update:publish:production": "npx eas-cli@latest update --channel production --auto",
     "install:android:emulator": "npx eas-cli@latest build:run --platform android --latest",
     "fix:expo-firewall": "powershell -ExecutionPolicy Bypass -File scripts/fix-expo-firewall.ps1",
     "doctor": "npx expo-doctor"
@@ -30,6 +33,7 @@
     "expo-splash-screen": "~31.0.13",
     "expo-status-bar": "~3.0.9",
     "expo-system-ui": "~6.0.9",
+    "expo-updates": "~29.0.20",
     "expo-web-browser": "~15.0.11",
     "react": "19.1.0",
     "react-dom": "19.1.0",
