@@ -12,7 +12,8 @@
     "updates": {
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/2f7340d9-e4b6-46c2-8ff6-2c026c5b0e25"
     },
     "ios": {
       "supportsTablet": false,
@@ -23,7 +24,8 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#11151A"
       },
-      "package": "com.custodia.app"
+      "package": "com.custodia.app",
+      "versionCode": 2
     },
     "plugins": [
       "expo-router",
@@ -44,7 +46,10 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {}
+      "router": {},
+      "eas": {
+        "projectId": "2f7340d9-e4b6-46c2-8ff6-2c026c5b0e25"
+      }
     }
   }
 }
