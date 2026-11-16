@@ -52,7 +52,7 @@ function fromExamSource(source: ExamSource): GuideDetail {
     subtitle: source.subtitle,
     explanation: source.explanation,
     virtue: source.virtue,
-    questions: source.questions,
+    questions: source.questions.map((question) => question.text),
     howToImprove: source.howToImprove,
     purpose: source.howToImprove[0] ?? 'Escolher um propósito concreto para amanhã.',
   };

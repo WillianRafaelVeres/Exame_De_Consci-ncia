@@ -46,35 +46,9 @@ export interface Setting {
   value: string;
 }
 
-export interface GuideItem {
-  id: string;
-  category: string;
-  title: string;
-  explanation: string;
-  questions: string[];
-  oppositeVirtue: string;
-  suggestedPropose: string;
-}
-
 export interface Prayer {
   id: string;
   title: string;
   body: string;
   category: string;
-}
-
-export interface ExamStep {
-  id: string;
-  title: string;
-  subtitle?: string;
-  type: 'prayer' | 'reflection' | 'questions' | 'notes' | 'contrition';
-  content?: string;
-  questions?: ExamQuestion[];
-}
-
-export interface ExamQuestion {
-  id: string;
-  text: string;
-  commandment?: string;
-  category?: string;
 }

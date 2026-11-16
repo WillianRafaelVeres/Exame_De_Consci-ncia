@@ -15,19 +15,28 @@ export function areUpdatesAvailable(): boolean {
 }
 
 let inFlight: Promise<UpdateCheckResult> | null = null;
+// Uma atualizacao ja baixada (ainda nao aplicada) nao aparece mais como
+// "disponivel" numa nova checagem; guardamos isso para nao dizer "tudo certo".
+let downloadedPending = false;
 
 /** Verifica e baixa uma atualizacao, sem reiniciar o app. */
 export function checkAndDownloadUpdate(): Promise<UpdateCheckResult> {
   if (!areUpdatesAvailable()) return Promise.resolve({ status: 'unavailable' });
+  if (downloadedPending) return Promise.resolve({ status: 'downloaded' });
   if (inFlight) return inFlight;
 
   inFlight = (async (): Promise<UpdateCheckResult> => {
     try {
       const check = await Updates.checkForUpdateAsync();
-      if (!check.isAvailable) return { status: 'up-to-date' };
+      if (!check.isAvailable && !check.isRollBackToEmbedded) {
+        return { status: 'up-to-date' };
+      }
 
-      const fetched = await Updates.fetchUpdateAsync();
-      return fetched.isNew ? { status: 'downloaded' } : { status: 'up-to-date' };
+      // Se resolver sem erro, a atualizacao (ou rollback) esta pronta para
+      // ser aplicada, mesmo que o download automatico nativo ja a tenha feito.
+      await Updates.fetchUpdateAsync();
+      downloadedPending = true;
+      return { status: 'downloaded' };
     } catch (error) {
       return {
         status: 'error',

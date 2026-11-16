@@ -14,10 +14,16 @@ import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { Button } from '../../src/components/Button';
 import {
+  CapitalSinId,
+  ExamQuestion,
   ExamSource,
+  capitalSinExam,
+  capitalSinTitle,
   fullExamContent,
   gratitudeReflections,
   heavenReflectionIntro,
+  questionKey,
+  questionsByRoot,
 } from '../../src/data/examContent';
 import { upsertExam } from '../../src/db/queries/exams';
 import { createSin, decrementSin, getSin } from '../../src/db/queries/sins';
@@ -59,6 +65,24 @@ function normalizeQuestionText(question: string): string {
   return question.endsWith('?') ? question.slice(0, -1) + '.' : question;
 }
 
+/** Para cada pergunta do exame, as raízes (pecados capitais) a que ela pertence. */
+const rootsByQuestionKey: Record<string, CapitalSinId[]> = (() => {
+  const map: Record<string, CapitalSinId[]> = {};
+  for (const [root, items] of Object.entries(questionsByRoot) as [
+    CapitalSinId,
+    { key: string }[],
+  ][]) {
+    for (const item of items) (map[item.key] ??= []).push(root);
+  }
+  for (const source of capitalSinExam) {
+    if (!source.rootId) continue;
+    for (const question of source.questions) {
+      (map[questionKey(source.id, question.id)] ??= []).push(source.rootId);
+    }
+  }
+  return map;
+})();
+
 export default function ExamScreen() {
   const router = useRouter();
   const { refreshAppState } = useDatabase();
@@ -87,6 +111,24 @@ export default function ExamScreen() {
     ? recordsBySource[currentSource.id] ?? []
     : [];
 
+  const markedForCurrentRoot = currentSource?.rootId
+    ? (questionsByRoot[currentSource.rootId] ?? []).filter(
+        (item) => checkedRecords[item.key]
+      )
+    : [];
+
+  const rootSummary = useMemo(() => {
+    const counts: Partial<Record<CapitalSinId, number>> = {};
+    for (const key of Object.keys(checkedRecords)) {
+      for (const root of rootsByQuestionKey[key] ?? []) {
+        counts[root] = (counts[root] ?? 0) + 1;
+      }
+    }
+    return (Object.entries(counts) as [CapitalSinId, number][])
+      .sort((a, b) => b[1] - a[1])
+      .map(([root, count]) => ({ root, title: capitalSinTitle(root), count }));
+  }, [checkedRecords]);
+
   const addRecordToState = (sourceId: string, record: Sin) => {
     setRecordsBySource((prev) => ({
       ...prev,
@@ -108,8 +150,8 @@ export default function ExamScreen() {
   };
 
   const handleToggleQuestion = useCallback(
-    async (source: ExamSource, question: string, index: number) => {
-      const key = `${source.id}:${index}`;
+    async (source: ExamSource, question: ExamQuestion) => {
+      const key = questionKey(source.id, question.id);
       const existingId = checkedRecords[key];
 
       if (existingId) {
@@ -124,14 +166,14 @@ export default function ExamScreen() {
         return;
       }
 
-      const generatedId = `auto_${sessionId}_${source.id}_${index}`;
+      const generatedId = `auto_${sessionId}_${source.id}_${question.id}`;
       const id = await createSin({
         id: generatedId,
         date: todayISO(),
         sourceType: source.type,
         sourceId: source.id,
         sourceTitle: source.title,
-        text: normalizeQuestionText(question),
+        text: normalizeQuestionText(question.text),
         fromQuestion: true,
         needsConfession: true,
       });
@@ -280,15 +322,38 @@ export default function ExamScreen() {
               <Text style={styles.virtueText}>{currentSource.virtue}</Text>
             </View>
 
-            <Text style={styles.sectionTitle}>Perguntas</Text>
-            {currentSource.questions.map((question, index) => {
-              const checked = Boolean(checkedRecords[`${currentSource.id}:${index}`]);
+            {currentSource.rootId && (
+              <View style={styles.rootCard}>
+                <Text style={styles.rootCardTitle}>
+                  Faltas de hoje que nascem desta raiz
+                </Text>
+                {markedForCurrentRoot.length > 0 ? (
+                  markedForCurrentRoot.map((item) => (
+                    <Text key={item.key} style={styles.rootCardItem}>
+                      • {normalizeQuestionText(item.text)}
+                    </Text>
+                  ))
+                ) : (
+                  <Text style={styles.rootCardEmpty}>
+                    Nenhuma falta marcada nos mandamentos está ligada a esta raiz.
+                  </Text>
+                )}
+              </View>
+            )}
+
+            <Text style={styles.sectionTitle}>
+              {currentSource.rootId ? 'Motivações e disposições' : 'Perguntas'}
+            </Text>
+            {currentSource.questions.map((question) => {
+              const checked = Boolean(
+                checkedRecords[questionKey(currentSource.id, question.id)]
+              );
               return (
                 <TouchableOpacity
-                  key={`${currentSource.id}-${question}`}
+                  key={question.id}
                   style={[styles.questionRow, checked && styles.questionRowChecked]}
                   activeOpacity={0.75}
-                  onPress={() => handleToggleQuestion(currentSource, question, index)}
+                  onPress={() => handleToggleQuestion(currentSource, question)}
                 >
                   <View style={[styles.checkBox, checked && styles.checkBoxActive]}>
                     {checked && (
@@ -296,7 +361,7 @@ export default function ExamScreen() {
                     )}
                   </View>
                   <Text style={[styles.questionText, checked && styles.questionTextChecked]}>
-                    {question}
+                    {question.text}
                   </Text>
                 </TouchableOpacity>
               );
@@ -360,6 +425,14 @@ export default function ExamScreen() {
         {stage === 'contrition' && (
           <View>
             <Text style={styles.stepTitle}>Ato de contrição</Text>
+            {rootSummary.length > 0 && (
+              <View style={styles.rootCard}>
+                <Text style={styles.rootCardTitle}>Raízes mais presentes hoje</Text>
+                <Text style={styles.rootCardItem}>
+                  {rootSummary.map((item) => `${item.title} (${item.count})`).join(' · ')}
+                </Text>
+              </View>
+            )}
             <Text style={styles.prayerText}>{contritionPrayer}</Text>
             <Button
               title="Concluir exame"
@@ -490,6 +563,33 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '700',
+  },
+  rootCard: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.sm,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.warning + '44',
+    marginBottom: theme.spacing.md,
+    gap: theme.spacing.xs,
+  },
+  rootCardTitle: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSize.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginBottom: 2,
+  },
+  rootCardItem: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.sm,
+    lineHeight: 20,
+  },
+  rootCardEmpty: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSize.sm,
+    lineHeight: 20,
+    fontStyle: 'italic',
   },
   sectionTitle: {
     fontSize: theme.fontSize.xs,

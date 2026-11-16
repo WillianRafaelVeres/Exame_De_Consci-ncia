@@ -1,6 +1,5 @@
 import { getAllKeys, getJson, removeItems, setJson, setString } from '../services/storage';
 import { prayers } from '../content/prayers';
-import { guideItems } from '../content/guideItems';
 
 const RESET_MARKER_KEY = 'custodia:reset:v2_logo_latin_counts';
 
@@ -31,12 +30,6 @@ export async function initializeDatabase(): Promise<void> {
       ...prayers.filter((prayer) => !existingIds.has(prayer.id)),
     ];
     await setJson('custodia:prayers', mergedPrayers);
-  }
-
-  // Seed guide items
-  const existingGuide = await getJson('custodia:guide_items');
-  if (!existingGuide) {
-    await setJson('custodia:guide_items', guideItems);
   }
 
   // Ensure basic collections exist
