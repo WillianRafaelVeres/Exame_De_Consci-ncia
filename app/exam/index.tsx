@@ -36,8 +36,6 @@ import { SIN_SOURCE_GROUP_LABEL } from '../../src/constants/sinSources';
 import {
   appliesToProfile,
   getExamProfile,
-  isLastSundayPending,
-  markLastSundayReviewed,
 } from '../../src/services/examProfile';
 import {
   ExamPurpose,
@@ -101,27 +99,17 @@ function sourceSection(source: ExamSource): string {
   return SIN_SOURCE_GROUP_LABEL[source.type];
 }
 
-const SUNDAY_SOURCE_ID = 'commandment_3';
-
 /** Blocos que só entram no exame para a confissão. */
 const CONFESSION_ONLY_TYPES: SinSourceType[] = ['church_precept', 'confession'];
 
 /**
  * Monta o exame desta pessoa: tira as perguntas que não se aplicam ao seu
- * estado de vida, os blocos próprios da confissão no modo diário e, no modo
- * diário, o 3º mandamento quando o último domingo já foi examinado.
+ * estado de vida e, no modo diário, os blocos próprios da confissão.
+ * Os dez mandamentos aparecem sempre, nos dois modos.
  */
-function buildExamSources(
-  profile: ExamProfile,
-  sundayPending: boolean,
-  mode: ExamMode
-): ExamSource[] {
+function buildExamSources(profile: ExamProfile, mode: ExamMode): ExamSource[] {
   return fullExamContent
     .filter((source) => mode === 'confession' || !CONFESSION_ONLY_TYPES.includes(source.type))
-    .filter(
-      (source) =>
-        mode === 'confession' || source.id !== SUNDAY_SOURCE_ID || sundayPending
-    )
     .map((source) => ({
       ...source,
       questions: source.questions.filter((question) =>
@@ -132,27 +120,16 @@ function buildExamSources(
 }
 
 /**
- * No modo confissão cada bloco é uma tela. No diário, os mandamentos e os
- * pecados capitais viram uma tela cada, com itens que se abrem ao tocar.
+ * Cada mandamento e cada bloco é uma tela, com todas as perguntas à vista.
+ * Só no modo diário os pecados capitais ficam juntos na tela "Raízes".
  */
 function buildSteps(sources: ExamSource[], mode: ExamMode): ExamStep[] {
   if (mode === 'confession') {
     return sources.map((source) => ({ kind: 'source', id: source.id, source }));
   }
-  const commandments = sources.filter((source) => source.type === 'commandment');
   const capitals = sources.filter((source) => source.type === 'capital_sin');
-  const others = sources.filter(
-    (source) => source.type !== 'commandment' && source.type !== 'capital_sin'
-  );
+  const others = sources.filter((source) => source.type !== 'capital_sin');
   return [
-    {
-      kind: 'group',
-      id: 'commandments',
-      title: 'Mandamentos',
-      subtitle:
-        'Leia cada ponto com calma. Toque naqueles em que sente que falhou para ver as perguntas.',
-      sources: commandments,
-    },
     ...others.map((source): ExamStep => ({ kind: 'source', id: source.id, source })),
     {
       kind: 'group',
@@ -268,13 +245,12 @@ export default function ExamScreen() {
     let active = true;
     Promise.all([
       getExamProfile(),
-      isLastSundayPending(),
       getLastConfession(),
       getPendingPurpose(),
       getLastUnfinishedPurpose(),
-    ]).then(([profile, sundayPending, lastConfession, pending, unfinished]) => {
+    ]).then(([profile, lastConfession, pending, unfinished]) => {
       if (!active) return;
-      setSources(buildExamSources(profile, sundayPending, mode));
+      setSources(buildExamSources(profile, mode));
       setLastConfessionDate(lastConfession?.date ?? null);
       setPendingPurpose(pending);
       setUnfinishedPurpose(unfinished);
@@ -455,9 +431,6 @@ export default function ExamScreen() {
     if (purposeToSave) {
       await addPurpose(purposeToSave);
     }
-    if ((sources ?? []).some((source) => source.id === SUNDAY_SOURCE_ID)) {
-      await markLastSundayReviewed();
-    }
     await upsertExam(todayISO(), {
       stepReached: totalSteps,
       completed: true,
@@ -545,7 +518,7 @@ export default function ExamScreen() {
         >
           <View style={styles.groupHeaderText}>
             <Text style={styles.groupTitle}>{source.title}</Text>
-            <Text style={styles.groupSummary}>{source.summary ?? source.subtitle}</Text>
+            <Text style={styles.groupSummary}>{source.subtitle}</Text>
           </View>
           {count > 0 && (
             <View style={styles.countBadge}>
@@ -578,7 +551,7 @@ export default function ExamScreen() {
       ? `Preparação para a confissão: examine todo o período desde a última confissão${
           lastConfessionDate ? ` (${formatRelative(lastConfessionDate)})` : ''
         }.`
-      : 'Exame diário: um olhar breve e sincero sobre o dia.';
+      : 'Exame diário: um olhar sincero sobre o dia, mandamento por mandamento.';
 
   return (
     <SafeAreaView style={styles.container}>

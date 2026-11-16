@@ -49,8 +49,6 @@ export interface ExamSource {
   howToImprove: string[];
   /** Só nos pecados capitais: qual raiz esta tela representa. */
   rootId?: CapitalSinId;
-  /** Resumo do que este ponto examina, usado no exame diário rápido. */
-  summary?: string;
 }
 
 export const heavenReflectionIntro =
@@ -72,7 +70,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_1',
     type: 'commandment',
     title: '1º Mandamento',
-    summary: 'Oração, fé, confiança e o primeiro lugar de Deus',
     subtitle: 'Amar a Deus sobre todas as coisas',
     explanation:
       'Olhe para o centro do seu dia: Deus foi amado como Senhor, ou recebeu apenas o tempo que sobrou?',
@@ -106,7 +103,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_2',
     type: 'commandment',
     title: '2º Mandamento',
-    summary: 'Respeito ao nome de Deus, juramentos e promessas',
     subtitle: 'Não tomar seu santo nome em vão',
     explanation: 'Examine o respeito ao nome de Deus e às coisas santas.',
     virtue: 'reverência e santo temor',
@@ -130,7 +126,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_3',
     type: 'commandment',
     title: '3º Mandamento',
-    summary: 'A Missa e o domingo',
     subtitle: 'Guardar domingos e festas',
     explanation:
       'Examine se o dia do Senhor foi vivido como encontro com Deus, e não apenas como descanso ou rotina. Pense no último domingo ou dia santo.',
@@ -154,7 +149,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_4',
     type: 'commandment',
     title: '4º Mandamento',
-    summary: 'Família, pais, filhos e autoridades',
     subtitle: 'Honrar pai e mãe',
     explanation:
       'Examine a caridade concreta com família, autoridades legítimas e pessoas confiadas aos seus cuidados.',
@@ -185,7 +179,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_5',
     type: 'commandment',
     title: '5º Mandamento',
-    summary: 'Ira, rancor, violência e cuidado com a vida',
     subtitle: 'Não matar',
     explanation: 'Examine ira, rancor, violência, escândalo e o cuidado com a vida.',
     virtue: 'mansidão, paciência e misericórdia',
@@ -232,7 +225,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_6',
     type: 'commandment',
     title: '6º Mandamento',
-    summary: 'Castidade nos atos, nas palavras e nas ocasiões',
     subtitle: 'Não pecar contra a castidade',
     explanation:
       'Examine os atos, as palavras e as ocasiões. Pensamentos, olhares e desejos interiores ficam no 9º mandamento.',
@@ -261,7 +253,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_7',
     type: 'commandment',
     title: '7º Mandamento',
-    summary: 'Honestidade com bens, dinheiro e trabalho',
     subtitle: 'Não furtar',
     explanation:
       'Examine justiça, honestidade, bens, dinheiro, trabalho, ajuda ao necessitado e qualquer restituição que seja devida.',
@@ -294,7 +285,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_8',
     type: 'commandment',
     title: '8º Mandamento',
-    summary: 'Verdade, fofoca, julgamentos e segredos',
     subtitle: 'Não levantar falso testemunho',
     explanation:
       'Examine se suas palavras serviram à verdade e à caridade, ou se feriram reputações e relações.',
@@ -323,7 +313,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_9',
     type: 'commandment',
     title: '9º Mandamento',
-    summary: 'Pureza de pensamentos, olhares e desejos',
     subtitle: 'Não desejar a pessoa do próximo',
     explanation:
       'Examine a pureza interior: pensamentos, olhares, lembranças, desejos e afetos.',
@@ -345,7 +334,6 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_10',
     type: 'commandment',
     title: '10º Mandamento',
-    summary: 'Inveja, apego e ingratidão',
     subtitle: 'Não cobiçar as coisas alheias',
     explanation: 'Examine inveja, comparação, apego e ingratidão.',
     virtue: 'desapego, gratidão e contentamento',

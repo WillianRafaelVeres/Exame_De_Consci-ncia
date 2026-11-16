@@ -6,3 +6,6 @@ expo-env.d.ts
 .expo/
 node_modules/
 # @end expo-cli
+
+# EAS Update export output
+dist/

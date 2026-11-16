@@ -35,8 +35,7 @@ export default function ExamTabScreen() {
         >
           <Text style={styles.primaryTitle}>Exame diário</Text>
           <Text style={styles.primaryText}>
-            Rápido, cerca de 5 minutos: mandamentos em resumo, omissões, raízes
-            e ato de contrição.
+            Os dez mandamentos, omissões, raízes e ato de contrição.
           </Text>
           <TouchableOpacity
             style={styles.primaryPill}
@@ -57,8 +56,8 @@ export default function ExamTabScreen() {
           <View style={styles.profileText}>
             <Text style={styles.infoTitle}>Exame para a confissão</Text>
             <Text style={styles.infoSub}>
-              Completo, desde a última confissão: todos os mandamentos, preceitos
-              da Igreja, omissões e a última confissão.
+              Completo, desde a última confissão: além do exame diário, inclui os
+              preceitos da Igreja e a última confissão.
             </Text>
           </View>
           <Feather name="chevron-right" size={18} color={theme.colors.textMuted} />

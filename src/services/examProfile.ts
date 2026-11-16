@@ -2,7 +2,6 @@ import { ExamProfile, QuestionAudience, Vocation } from '../types';
 import { getSetting, setSetting } from '../db/queries/settings';
 
 const PROFILE_KEY = 'exam_profile';
-const LAST_SUNDAY_KEY = 'exam_last_sunday_reviewed';
 
 export const VOCATION_OPTIONS: { value: Vocation; label: string }[] = [
   { value: 'single', label: 'Solteiro(a)' },
@@ -51,22 +50,4 @@ export function appliesToProfile(
     (item) =>
       item === profile.vocation || (item === 'parent' && profile.hasChildren)
   );
-}
-
-/** Data (AAAA-MM-DD) do domingo mais recente, contando hoje se for domingo. */
-export function lastSundayISO(today = new Date()): string {
-  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  d.setDate(d.getDate() - d.getDay());
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
-
-/** O 3º mandamento aparece até o domingo mais recente ser examinado. */
-export async function isLastSundayPending(): Promise<boolean> {
-  return (await getSetting(LAST_SUNDAY_KEY)) !== lastSundayISO();
-}
-
-export async function markLastSundayReviewed(): Promise<void> {
-  await setSetting(LAST_SUNDAY_KEY, lastSundayISO());
 }
