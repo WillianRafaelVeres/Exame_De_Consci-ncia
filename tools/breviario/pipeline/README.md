@@ -17,6 +17,7 @@ python -I tools/breviario/pipeline/build_db.py            # monta build/breviari
 python -I tools/breviario/pipeline/kalendarium.py         # Etapa 4: grava o calendário (tabelas day e name)
 python -I tools/breviario/pipeline/verify.py              # confere o banco contra o motor (precisa dar 0 diferenças)
 python -I tools/breviario/pipeline/check_calendar.py      # confere o calendário (precisa dar 0 não explicadas)
+python -I tools/breviario/pipeline/coverage.py            # Etapa 5: relatório de cobertura (docs/breviario/cobertura/)
 python -I tools/breviario/pipeline/generate.py --variant pten --start 2026-01-01 --end 2026-12-31
 python -I tools/breviario/pipeline/validate_status.py --start 2026-01-01 --end 2026-12-31
 ```
@@ -51,6 +52,8 @@ Use `--start` e `--end` para um período menor, e `--workers N` para limitar o u
 | `ts_seasons.mjs` | (Etapa 4) roda o módulo TypeScript do app para a conferência |
 | `check_calendar.py` | (Etapa 4) confere o calendário por oito caminhos (ver `docs/breviario/etapa-04-calendario.md`) |
 | `ordo_pdf.py` | (Etapa 4) lê as tabelas dos Ordos em PDF |
+| `provenance.py` | (Etapa 5) acha o arquivo e a seção do DO de onde vem cada linha |
+| `coverage.py` | (Etapa 5) cobertura do português, lacunas por seção do DO e suspeitas de correspondência |
 
 ## Cache
 
