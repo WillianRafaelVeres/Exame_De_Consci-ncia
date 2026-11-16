@@ -1,0 +1,501 @@
+"""Nomes das celebrações em português do Brasil (pt-BR), a partir do título latino do DO.
+
+- Dias do Tempo (férias, domingos, oitavas, têmporas): tradução por fórmulas (regras abaixo).
+- Santos e festas: tabela escrita à mão (SANTOS).
+
+Tudo aqui entra como **não revisado** (Etapa 1): a revisão humana é da Etapa 7.
+Os arquivos portugueses do DO não são usados como fonte porque têm erros (ex.: o título de
+Sancti/11-24 é "S. João Crisóstomo", mas o dia é de S. João da Cruz) e estão em grafia de
+Portugal anterior a 1990.
+
+Se um título não tiver tradução, title() devolve None e o app mostra o latim.
+"""
+import re
+import unicodedata
+
+_WS = re.compile(r'\s+')
+
+
+def key(s):
+    s = unicodedata.normalize('NFC', s).replace('j', 'i').replace('J', 'I')
+    return _WS.sub(' ', s).strip()
+
+
+ROMAN = {'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6, 'VII': 7, 'VIII': 8, 'IX': 9, 'X': 10,
+         'XI': 11, 'XII': 12, 'XIII': 13, 'XIV': 14, 'XV': 15, 'XVI': 16, 'XVII': 17, 'XVIII': 18,
+         'XIX': 19, 'XX': 20, 'XXI': 21, 'XXII': 22, 'XXIII': 23, 'XXIV': 24}
+_R = r'(?P<n>[IVX]+)'
+WEEKDAY = {'II': 'Segunda-feira', 'III': 'Terça-feira', 'IV': 'Quarta-feira', 'V': 'Quinta-feira',
+           'VI': 'Sexta-feira', 'secunda': 'Segunda-feira', 'tertia': 'Terça-feira',
+           'quarta': 'Quarta-feira', 'quinta': 'Quinta-feira', 'sexta': 'Sexta-feira'}
+_WD = r'(?P<wd>II|III|IV|V|VI|[Ss]ecunda|[Tt]ertia|[Qq]uarta|[Qq]uinta|[Ss]exta)'
+MONTH = {'Ianuarii': 'janeiro', 'Februarii': 'fevereiro', 'Augusti': 'agosto',
+         'Septembris': 'setembro', 'Octobris': 'outubro', 'Novembris': 'novembro'}
+# Sufixo do DO que indica a semana do mês (para as leituras de Matinas): "IV. Augusti"
+_MONTH_SUFFIX = re.compile(r'\s+(?P<mn>[IVX]+)\.\s+(?P<m>' + '|'.join(MONTH) + r')$')
+DAY_ORD = {'Secunda': 2, 'Tertia': 3, 'Quarta': 4, 'Quinta': 5, 'Sexta': 6, 'Septima': 7,
+           'Octava': 8, 'Nona': 9, 'Decima': 10, 'Undecima': 11, 'Duodecima': 12}
+EMBER = {'Adventus': 'do Advento', 'Quadragesimæ': 'da Quaresma', 'Pentecostes': 'de Pentecostes',
+         'Septembris': 'de setembro'}
+PRE_LENT = {'Septuagesimæ': 'Septuagésima', 'Sexagesimæ': 'Sexagésima', 'Quinquagesimæ': 'Quinquagésima'}
+
+
+def wd(s):
+    return WEEKDAY[s if s in WEEKDAY else s.lower()]
+
+
+def n(s):
+    return ROMAN[s]
+
+
+# (padrão sobre o título normalizado com key(), função que monta o português)
+TEMPORA = [
+    (r'Die Octavæ Nativitatis Domini', lambda m: 'Oitava do Natal do Senhor'),
+    (r'Die (?P<d>' + '|'.join(DAY_ORD) + r') Ianuarii', lambda m: f'Dia {DAY_ORD[m["d"]]} de janeiro'),
+    (r'Die ' + _WD + r' infra octavam Paschæ', lambda m: f'{wd(m["wd"])} na Oitava da Páscoa'),
+    (r'Die ' + _WD + r' infra octavam Pentecostes', lambda m: f'{wd(m["wd"])} na Oitava de Pentecostes'),
+    (r'Diei ' + _R + r' infra Octavam Nativitatis', lambda m: f'{n(m["n"])}º dia da Oitava do Natal'),
+    (r'Dominica Infra Octavam Nativitatis', lambda m: 'Domingo na Oitava do Natal'),
+    (r'Dominica ' + _R + r' Adventus', lambda m: f'{n(m["n"])}º Domingo do Advento'),
+    (r'Dominica II Passionis seu in Palmis', lambda m: '2º Domingo da Paixão ou de Ramos'),
+    (r'Dominica ' + _R + r' Passionis', lambda m: f'{n(m["n"])}º Domingo da Paixão'),
+    (r'Dominica ' + _R + r' [Pp]ost Epiphaniam', lambda m: f'{n(m["n"])}º Domingo depois da Epifania'),
+    (r'Dominica ' + _R + r' Post Pascha', lambda m: f'{n(m["n"])}º Domingo depois da Páscoa'),
+    (r'Dominica ' + _R + r' et Ultima Post Pentecosten',
+     lambda m: f'{n(m["n"])}º e último Domingo depois de Pentecostes'),
+    (r'Dominica ' + _R + r' Post Pentecosten', lambda m: f'{n(m["n"])}º Domingo depois de Pentecostes'),
+    (r'Dominica ' + _R + r' in Quadragesima', lambda m: f'{n(m["n"])}º Domingo da Quaresma'),
+    (r'Dominica Pentecostes', lambda m: 'Domingo de Pentecostes'),
+    (r'Dominica Resurrectionis', lambda m: 'Domingo da Ressurreição'),
+    (r'Dominica Sanctissimæ Trinitatis', lambda m: 'Domingo da Santíssima Trindade'),
+    (r'Dominica in Albis in Octava Paschæ', lambda m: 'Domingo in Albis, na Oitava da Páscoa'),
+    (r'Dominica in (?P<p>Septuagesima|Sexagesima|Quinquagesima)',
+     lambda m: f'Domingo da {m["p"].replace("gesima", "gésima")}'),
+    (r'Dominica post Ascensionem', lambda m: 'Domingo depois da Ascensão'),
+    (r'Feria IV Cinerum', lambda m: 'Quarta-feira de Cinzas'),
+    (r'Feria ' + _WD + r' Quattuor Temporum (?P<t>' + '|'.join(EMBER) + ')',
+     lambda m: f'{wd(m["wd"])} das Têmporas {EMBER[m["t"]]}'),
+    (r'Sabbato Quattuor Temporum (?P<t>' + '|'.join(EMBER) + ')',
+     lambda m: f'Sábado das Têmporas {EMBER[m["t"]]}'),
+    (r'Feria ' + _WD + r' infra Hebdomadam ' + _R + r' Adventus',
+     lambda m: f'{wd(m["wd"])} da {n(m["n"])}ª semana do Advento'),
+    (r'Sabbato infra Hebdomadam ' + _R + r' Adventus', lambda m: f'Sábado da {n(m["n"])}ª semana do Advento'),
+    (r'Feria ' + _WD + r' infra Hebdomadam ' + _R + r' post Epiphaniam',
+     lambda m: f'{wd(m["wd"])} da {n(m["n"])}ª semana depois da Epifania'),
+    (r'Feria ' + _WD + r' infra Hebdomadam ' + _R + r' post Octavam Pentecostes',
+     lambda m: f'{wd(m["wd"])} da {n(m["n"])}ª semana depois da Oitava de Pentecostes'),
+    (r'Feria ' + _WD + r' infra Hebdomadam ' + _R + r' post Octavam Paschæ',
+     lambda m: f'{wd(m["wd"])} da {n(m["n"])}ª semana depois da Oitava da Páscoa'),
+    (r'Feria ' + _WD + r' infra Hebdomadam (?P<p>' + '|'.join(PRE_LENT) + ')',
+     lambda m: f'{wd(m["wd"])} da semana da {PRE_LENT[m["p"]]}'),
+    (r'Feria ' + _WD + r' infra Hebdomadam post Ascensionem',
+     lambda m: f'{wd(m["wd"])} da semana depois da Ascensão'),
+    (r'Feria ' + _WD + r' post Ascensionem', lambda m: f'{wd(m["wd"])} depois da Ascensão'),
+    (r'Feria ' + _WD + r' post Cineres', lambda m: f'{wd(m["wd"])} depois das Cinzas'),
+    (r'Sabbato post Cineres', lambda m: 'Sábado depois das Cinzas'),
+    (r'Feria ' + _WD + r' Hebdomadæ Sanctæ', lambda m: f'{wd(m["wd"])} da Semana Santa'),
+    (r'Feria [Qq]uinta in Cena Domini', lambda m: 'Quinta-feira da Ceia do Senhor'),
+    (r'Feria [Ss]exta in Passione et Morte Domini', lambda m: 'Sexta-feira da Paixão e Morte do Senhor'),
+    (r'Feria ' + _WD + r' in Rogationibus', lambda m: f'{wd(m["wd"])} das Rogações'),
+    (r'Feria ' + _WD + r' infra Hebdomadam ' + _R + r' in Quadragesima',
+     lambda m: f'{wd(m["wd"])} da {n(m["n"])}ª semana da Quaresma'),
+    (r'Sabbato infra Hebdomadam ' + _R + r' in Quadragesima',
+     lambda m: f'Sábado da {n(m["n"])}ª semana da Quaresma'),
+    (r'Feria ' + _WD + r' infra Hebdomadam Passionis', lambda m: f'{wd(m["wd"])} da semana da Paixão'),
+    (r'Sabbato infra Hebdomadam Passionis', lambda m: 'Sábado da semana da Paixão'),
+    (r'In Vigilia Ascensionis', lambda m: 'Vigília da Ascensão'),
+    (r'In Vigilia Assumptionis B\.M\.[NV]\.', lambda m: 'Vigília da Assunção da Bem-aventurada Virgem Maria'),
+    (r'In Vigilia Nativitatis Domini', lambda m: 'Vigília do Natal do Senhor'),
+    (r'In Vigilia S\. Ioannis Baptistæ', lambda m: 'Vigília de São João Batista'),
+    (r'In Vigilia S\. Laurentii Mart\.', lambda m: 'Vigília de São Lourenço, Mártir'),
+    (r'In Vigilia Ss\. Petri et Pauli Apostolorum', lambda m: 'Vigília dos Santos Apóstolos Pedro e Paulo'),
+    (r'Sabbato Sancto', lambda m: 'Sábado Santo'),
+    (r'Sabbato in Albis', lambda m: 'Sábado in Albis'),
+    (r'Sabbato in Vigilia Pentecostes', lambda m: 'Sábado, Vigília de Pentecostes'),
+]
+TEMPORA = [(re.compile('^' + p + '$'), f) for p, f in TEMPORA]
+
+BVM = 'Bem-aventurada Virgem Maria'
+DNJC = 'Nosso Senhor Jesus Cristo'
+BCD = 'Bispo, Confessor e Doutor da Igreja'
+
+SANTOS = {
+    # Nosso Senhor, Nossa Senhora e festas
+    'Beatæ Mariæ Virginis Reginæ': f'{BVM} Rainha',
+    'Beatæ Mariæ Virginis a Rosario': f'{BVM} do Rosário',
+    'Beatæ Mariæ Virginis de Mercede': f'{BVM} das Mercês',
+    'Beatæ Mariæ Virginis de Monte Carmelo': f'{BVM} do Monte Carmelo',
+    'Commemoratio Baptismatis Domini Nostri Jesu Christi': f'Comemoração do Batismo de {DNJC}',
+    'Domini Nostri Jesu Christi Regis': f'{DNJC} Rei',
+    'Festum Sanctissimi Corporis Christi': 'Festa do Santíssimo Corpo de Cristo',
+    'Immaculati Cordis Beatæ Mariæ Virginis': f'Imaculado Coração da {BVM}',
+    'Impressionis Stigmatum S. Francisci': 'Impressão dos Estigmas de São Francisco',
+    'In Annuntiatione Beatæ Mariæ Virginis': f'Anunciação da {BVM}',
+    'In Apparitione Beatæ Mariæ Virginis Immaculatæ': f'Aparição da {BVM} Imaculada',
+    'In Ascensione Domini': 'Ascensão do Senhor',
+    'In Assumptione Beatæ Mariæ Virginis': f'Assunção da {BVM}',
+    'In Cathedra S. Petri Apostoli': 'Cátedra de São Pedro, Apóstolo',
+    'In Commemoratione Omnium Fidelium Defunctorum': 'Comemoração de Todos os Fiéis Defuntos',
+    'In Commemoratione S. Pauli Apostoli': 'Comemoração de São Paulo, Apóstolo',
+    'In Conceptione Immaculata Beatæ Mariæ Virginis': f'Imaculada Conceição da {BVM}',
+    'In Conversione S. Pauli Apostoli': 'Conversão de São Paulo, Apóstolo',
+    'In Decollatione S. Joannis Baptistæ': 'Degolação de São João Batista',
+    'In Dedicatione Archibasilicæ Ss. Salvatoris': 'Dedicação da Arquibasílica do Santíssimo Salvador',
+    'In Dedicatione Basilicarum Ss. Apostolorum Petri et Pauli':
+        'Dedicação das Basílicas dos Santos Apóstolos Pedro e Paulo',
+    'In Dedicatione S. Michaëlis Archangelis': 'Dedicação de São Miguel Arcanjo',
+    'In Epiphania Domini': 'Epifania do Senhor',
+    'In Exaltatione Sanctæ Crucis': 'Exaltação da Santa Cruz',
+    'In Nativitate Beatæ Mariæ Virginis': f'Natividade da {BVM}',
+    'In Nativitate Domini': 'Natal do Senhor',
+    'In Nativitate S. Joannis Baptistæ': 'Natividade de São João Batista',
+    'In Præsentatione Beatæ Mariæ Virginis': f'Apresentação da {BVM}',
+    'In Purificatione Beatæ Mariæ Virginis': f'Purificação da {BVM}',
+    'In Transfiguratione Domini Nostri Jesu Christi': f'Transfiguração de {DNJC}',
+    'In Visitatione Beatæ Mariæ Virginis': f'Visitação da {BVM}',
+    'Maternitatis Beatæ Mariæ Virginis': f'Maternidade da {BVM}',
+    'Omnium Sanctorum': 'Todos os Santos',
+    'Pretiosissimi Sanguinis Domini Nostri Jesu Christi': f'Preciosíssimo Sangue de {DNJC}',
+    'Sacratissimi Cordis Domini Nostri Jesu Christi': f'Sacratíssimo Coração de {DNJC}',
+    'Sanctissimi Nominis Jesu': 'Santíssimo Nome de Jesus',
+    'Sanctæ Familiæ Jesu Mariæ Joseph': 'Sagrada Família de Jesus, Maria e José',
+    'Sanctæ Mariæ Sabbato': 'Santa Maria no Sábado',
+    'Sanctæ Mariæ Virginis ad Nives': 'Santa Maria Virgem das Neves',
+    'Septem Dolorum Beatæ Mariæ Virginis': f'Sete Dores da {BVM}',
+    'S. Nominis Beatæ Mariæ Virginis': f'Santíssimo Nome da {BVM}',
+    'Ss. Angelorum Custodum': 'Santos Anjos da Guarda',
+    'Ss. Innocentium': 'Santos Inocentes',
+    'SS. Apostolorum Petri et Pauli': 'Santos Apóstolos Pedro e Paulo',
+    'Ss. Martyrum Machabæorum': 'Santos Mártires Macabeus',
+    'Ss. Quadraginta Martyrum': 'Santos Quarenta Mártires',
+    'Ss. Quatuor Coronatorum Martyrum': 'Santos Quatro Coroados, Mártires',
+    'Ss. Duodecim Fratrum Mártyrum': 'Santos Doze Irmãos, Mártires',
+    'Ss. Septem Fundatorum Ordinis Servorum B. M. V.':
+        f'Santos Sete Fundadores da Ordem dos Servos da {BVM}',
+    # Santos
+    'S. Abdon et Sennen Martyrum': 'Santos Abdon e Senén, Mártires',
+    'S. Agapiti Martyris': 'Santo Agapito, Mártir',
+    'S. Agathæ Virginis et Martyris': 'Santa Águeda, Virgem e Mártir',
+    'S. Agnetis Virginis et Martyris': 'Santa Inês, Virgem e Mártir',
+    'S. Agnetis Virginis et Martyris secundo': 'Santa Inês, Virgem e Mártir (segunda festa)',
+    'S. Alberti Magni Episcopi Confessoris et Ecclesiæ Doctoris': f'Santo Alberto Magno, {BCD}',
+    'S. Alexii Confessoris': 'Santo Aleixo, Confessor',
+    'S. Alfonsi Mariæ de Ligorio Episcopi Confessoris et Ecclesiæ Doctoris':
+        f'Santo Afonso Maria de Ligório, {BCD}',
+    'S. Aloisii Gonzagæ Confessoris': 'São Luís Gonzaga, Confessor',
+    'S. Ambrosii Episcopi Confessoris et Ecclesiæ Doctoris': f'Santo Ambrósio, {BCD}',
+    'S. Andreæ Apostoli': 'Santo André, Apóstolo',
+    'S. Andreæ Avellini Confessoris': 'Santo André Avelino, Confessor',
+    'S. Andreæ Corsini Episcopi et Confessoris': 'Santo André Corsini, Bispo e Confessor',
+    'S. Angelæ Mericiæ Virginis': 'Santa Ângela Merici, Virgem',
+    'S. Aniceti Papæ et Martyris': 'Santo Aniceto, Papa e Mártir',
+    'S. Annæ Matris B.M.V.': f'Santa Ana, Mãe da {BVM}',
+    'S. Anselmi Episcopi Confessoris et Ecclesiæ Doctoris': f'Santo Anselmo, {BCD}',
+    'S. Antonii Abbatis': 'Santo Antão, Abade',
+    'S. Antonii Mariæ Claret Episcopi et Confessoris': 'Santo Antônio Maria Claret, Bispo e Confessor',
+    'S. Antonii Mariæ Zaccaria Confessoris': 'Santo Antônio Maria Zaccaria, Confessor',
+    'S. Antonii de Padua Confessoris et Ecclesiæ Doctoris':
+        'Santo Antônio de Pádua, Confessor e Doutor da Igreja',
+    'S. Antonini Episcopi et Confessoris': 'Santo Antonino, Bispo e Confessor',
+    'S. Apollinaris Episcopi et Martyris': 'Santo Apolinário, Bispo e Mártir',
+    'S. Apolloniæ Virginis et Martyris': 'Santa Apolônia, Virgem e Mártir',
+    'S. Athanasii Episcopi Confessoris et Ecclesiæ Doctoris': f'Santo Atanásio, {BCD}',
+    'S. Augustini Episcopi et Confessoris': 'Santo Agostinho, Bispo e Confessor',
+    'S. Augustini Episcopi et Confessoris et Ecclesiæ Doctoris': f'Santo Agostinho, {BCD}',
+    'S. Barbaræ Virginis et Martyris': 'Santa Bárbara, Virgem e Mártir',
+    'S. Barnabæ Apostoli': 'São Barnabé, Apóstolo',
+    'S. Bartholomæi Apostoli': 'São Bartolomeu, Apóstolo',
+    'S. Basilii Magni, Episcopis Confessoris et Ecclesiæ Doctoris': f'São Basílio Magno, {BCD}',
+    'S. Bedæ Venerabilis Confessoris et Ecclesiæ Doctoris':
+        'São Beda, o Venerável, Confessor e Doutor da Igreja',
+    'S. Benedicti Abbatis': 'São Bento, Abade',
+    'S. Bernardi Abbatis et Ecclesiæ Doctoris': 'São Bernardo, Abade e Doutor da Igreja',
+    'S. Bernardini Senensis Confessoris': 'São Bernardino de Sena, Confessor',
+    'S. Bibianæ Virginis et Martyris': 'Santa Bibiana, Virgem e Mártir',
+    'S. Birgittæ Viduæ': 'Santa Brígida, Viúva',
+    'S. Blasii Episcopi et Martyris': 'São Brás, Bispo e Mártir',
+    'S. Bonaventuræ Episcopi Confessoris et Ecclesiæ Doctoris': f'São Boaventura, {BCD}',
+    'S. Bonifatii Episcopi et Martyris': 'São Bonifácio, Bispo e Mártir',
+    'S. Bonifatii Martyris': 'São Bonifácio, Mártir',
+    'S. Brunonis Confessoris': 'São Bruno, Confessor',
+    'S. Cajetani Confessoris': 'São Caetano, Confessor',
+    'S. Callisti Papæ et Martyris': 'São Calisto, Papa e Mártir',
+    'S. Camilli de Lellis Confessoris': 'São Camilo de Lellis, Confessor',
+    'S. Canuti Regis et Martyrum': 'São Canuto, Rei e Mártir',
+    'S. Caroli Episcopi et Confessoris': 'São Carlos, Bispo e Confessor',
+    'S. Casimiri Confessoris': 'São Casimiro, Confessor',
+    'S. Catharinæ Senensis Virginis': 'Santa Catarina de Sena, Virgem',
+    'S. Catharinæ Virginis et Martyris': 'Santa Catarina, Virgem e Mártir',
+    'S. Christinæ Virginis et Martyris': 'Santa Cristina, Virgem e Mártir',
+    'S. Christophori Martyris': 'São Cristóvão, Mártir',
+    'S. Chrysogoni Martyris': 'São Crisógono, Mártir',
+    'S. Claræ Virginis': 'Santa Clara, Virgem',
+    'S. Clementis Papæ et Martyris': 'São Clemente, Papa e Mártir',
+    'S. Cyrilli Episc. Alexandrini Confessoris et Ecclesiæ Doctoris': f'São Cirilo de Alexandria, {BCD}',
+    'S. Cyrilli Episcopi Hierosolymitani Confessoris et Ecclesiæ Doctoris': f'São Cirilo de Jerusalém, {BCD}',
+    'S. Cæciliæ Virginis et Martyris': 'Santa Cecília, Virgem e Mártir',
+    'S. Damasi Papæ et Confessoris': 'São Dâmaso, Papa e Confessor',
+    'S. Didaci Confessoris': 'São Diogo, Confessor',
+    'S. Dominici Confessoris': 'São Domingos, Confessor',
+    'S. Donati Episcopi et Martyris': 'São Donato, Bispo e Mártir',
+    'S. Dorotheæ Virginis et Martyris': 'Santa Doroteia, Virgem e Mártir',
+    'S. Eduardi Regis Confessoris': 'Santo Eduardo, Rei e Confessor',
+    'S. Eleutherii Papæ et Martyris': 'Santo Eleutério, Papa e Mártir',
+    'S. Elisabeth Reg. Portugaliæ Viduæ': 'Santa Isabel, Rainha de Portugal, Viúva',
+    'S. Elisabeth Viduæ': 'Santa Isabel, Viúva',
+    'S. Emerentianæ Virginis et Martyris': 'Santa Emerenciana, Virgem e Mártir',
+    'S. Ephræm Syri Confessoris et Ecclesiæ Doctoris': 'Santo Efrém, o Sírio, Confessor e Doutor da Igreja',
+    'S. Eusebii Confessoris': 'Santo Eusébio, Confessor',
+    'S. Eusebii Episcopi et Martyris': 'Santo Eusébio, Bispo e Mártir',
+    'S. Evaristi Papæ et Martyris': 'Santo Evaristo, Papa e Mártir',
+    'S. Felicis I Papæ et Martyris': 'São Félix I, Papa e Mártir',
+    'S. Felicis Presbyteri et Martyris': 'São Félix, Presbítero e Mártir',
+    'S. Felicis de Valois Confessoris': 'São Félix de Valois, Confessor',
+    'S. Felicitatis Martyris': 'Santa Felicidade, Mártir',
+    'S. Fidelis de Sigmaringa Martyris': 'São Fidélis de Sigmaringa, Mártir',
+    'S. Francisci Borgiæ Confessoris': 'São Francisco de Borja, Confessor',
+    'S. Francisci Caracciolo Confessoris': 'São Francisco Caracciolo, Confessor',
+    'S. Francisci Confessoris': 'São Francisco, Confessor',
+    'S. Francisci Salesii Episcopi Confessoris et Ecclesiæ Doctoris': f'São Francisco de Sales, {BCD}',
+    'S. Francisci Xaverii Confessoris': 'São Francisco Xavier, Confessor',
+    'S. Francisci de Paula Confessoris': 'São Francisco de Paula, Confessor',
+    'S. Franciscæ Romanæ Viduæ': 'Santa Francisca Romana, Viúva',
+    'S. Gabrielis Archangeli': 'São Gabriel Arcanjo',
+    'S. Gabrielis a Virgine Perdolente Confessoris': 'São Gabriel da Virgem Dolorosa, Confessor',
+    'S. Georgii Martyris': 'São Jorge, Mártir',
+    'S. Gertrudis Virginis': 'Santa Gertrudes, Virgem',
+    'S. Gorgonii Martyris': 'São Gorgônio, Mártir',
+    'S. Gregorii Barbadici Episcopi et Confessoris': 'São Gregório Barbarigo, Bispo e Confessor',
+    'S. Gregorii Nazianzeni Episcopi Confessoris et Ecclesiæ Doctoris': f'São Gregório Nazianzeno, {BCD}',
+    'S. Gregorii Papæ Confessoris et Ecclesiæ Doctoris': 'São Gregório, Papa, Confessor e Doutor da Igreja',
+    'S. Gregorii Thaumaturgi Episcopi et Confessoris': 'São Gregório Taumaturgo, Bispo e Confessor',
+    'S. Gregorii VII Papæ et Confessoris': 'São Gregório VII, Papa e Confessor',
+    'S. Gulielmi Abbatis': 'São Guilherme, Abade',
+    'S. Hadriani Martyris': 'Santo Adriano, Mártir',
+    'S. Hedwigis Viduæ': 'Santa Edwiges, Viúva',
+    'S. Henrici Imperatoris Confessoris': 'Santo Henrique, Imperador e Confessor',
+    'S. Hermenegildi Martyris': 'Santo Hermenegildo, Mártir',
+    'S. Hermetis Martyris': 'Santo Hermes, Mártir',
+    'S. Hieronymi Presbyteris Confessoris et Ecclesiæ Doctoris':
+        'São Jerônimo, Presbítero, Confessor e Doutor da Igreja',
+    'S. Hieronymi Æmiliani Confessoris': 'São Jerônimo Emiliani, Confessor',
+    'S. Hilarii Episcopi Confessoris Ecclesiæ Doctoris': f'Santo Hilário, {BCD}',
+    'S. Hilarionis Abbatis': 'Santo Hilarião, Abade',
+    'S. Hyacinthi Confessoris': 'São Jacinto, Confessor',
+    'S. Hygini Papæ et Martyris': 'Santo Higino, Papa e Mártir',
+    'S. Jacobi Apostoli': 'São Tiago, Apóstolo',
+    'S. Januarii Episcopi et Sociorum Martyrum': 'São Januário, Bispo, e Companheiros, Mártires',
+    'S. Ignatii Confessoris': 'Santo Inácio, Confessor',
+    'S. Ignatii Episcopi et Martyris': 'Santo Inácio, Bispo e Mártir',
+    'S. Joachim Confessoris, Patris B. M. V.': f'São Joaquim, Confessor, Pai da {BVM}',
+    'S. Joannis Apostoli et Evangelistæ': 'São João, Apóstolo e Evangelista',
+    'S. Joannis Damasceni Confessoris et Ecclesiæ Doctoris': 'São João Damasceno, Confessor e Doutor da Igreja',
+    'S. Joannis Papæ et Martyris': 'São João, Papa e Mártir',
+    'S. Joannis a Capistrano Confessoris': 'São João de Capistrano, Confessor',
+    'S. Joannis de Deo Confessoris': 'São João de Deus, Confessor',
+    'S. Joannis de Matha Confessoris': 'São João da Mata, Confessor',
+    'S. Joseph Opificis': 'São José Operário',
+    'S. Joseph Sponsi B.M.V. Confessoris': f'São José, Esposo da {BVM}, Confessor',
+    'S. Josephi de Cupertino Confessoris': 'São José de Cupertino, Confessor',
+    'S. Irenæi Episcopi et Martyris': 'Santo Ireneu, Bispo e Mártir',
+    'S. Isidori Episcopi Confessoris et Ecclesiæ Doctoris': f'Santo Isidoro, {BCD}',
+    'S. Justini Martyris': 'São Justino, Mártir',
+    'S. Joannis Baptistæ de la Salle Confessoris': 'São João Batista de La Salle, Confessor',
+    'S. Joannis Bosco Confessoris': 'São João Bosco, Confessor',
+    'S. Joannis Cantii Confessoris': 'São João Câncio, Confessor',
+    'S. Joannis Chrysostomi Episcopi Confessoris et Ecclesiæ Doctoris': f'São João Crisóstomo, {BCD}',
+    'S. Joannis Eudes Confessoris': 'São João Eudes, Confessor',
+    'S. Joannis Gualberti Abbatis': 'São João Gualberto, Abade',
+    'S. Joannis Leonardi Confessoris': 'São João Leonardi, Confessor',
+    'S. Joannis Mariæ Vianney Confessoris': 'São João Maria Vianney, Confessor',
+    'S. Joannis a Cruce Confessoris et Ecclesiæ Doctoris': 'São João da Cruz, Confessor e Doutor da Igreja',
+    'S. Joannis a S. Facundo Confessoris': 'São João de São Facundo, Confessor',
+    'S. Joannæ Franciscæ Frémiot de Chantal Viduæ': 'Santa Joana Francisca Frémiot de Chantal, Viúva',
+    'S. Josaphat Episcopi et Martyris': 'São Josafá, Bispo e Mártir',
+    'S. Josephi Calasanctii Confessoris': 'São José Calasâncio, Confessor',
+    'S. Julianæ de Falconeriis Virginis': 'Santa Juliana Falconieri, Virgem',
+    'S. Laurentii Justiniani Episcopi et Confessoris': 'São Lourenço Justiniani, Bispo e Confessor',
+    'S. Laurentii Martyris': 'São Lourenço, Mártir',
+    'S. Laurentii a Brundusio Confessoris et Ecclesiæ Doctoris':
+        'São Lourenço de Brindisi, Confessor e Doutor da Igreja',
+    'S. Leonis I Papæ Confessoris et Ecclesiæ Doctoris': 'São Leão I, Papa, Confessor e Doutor da Igreja',
+    'S. Liborii Episcopi et Confessoris': 'São Libório, Bispo e Confessor',
+    'S. Lini Papæ et Martyris': 'São Lino, Papa e Mártir',
+    'S. Lucii I Papæ et Martyris': 'São Lúcio I, Papa e Mártir',
+    'S. Luciæ Virginis et Martyris': 'Santa Luzia, Virgem e Mártir',
+    'S. Lucæ Evangelistæ': 'São Lucas, Evangelista',
+    'S. Ludovici Regis Franciæ Confessoris': 'São Luís, Rei da França, Confessor',
+    'S. Marcelli Papæ et Martyris': 'São Marcelo, Papa e Mártir',
+    'S. Marci Evangelistæ': 'São Marcos, Evangelista',
+    'S. Marci Papæ Confessoris': 'São Marcos, Papa e Confessor',
+    'S. Margaritæ Mariæ Alacoque Virginis': 'Santa Margarida Maria Alacoque, Virgem',
+    'S. Margaritæ Reginæ Viduæ': 'Santa Margarida, Rainha, Viúva',
+    'S. Margaritæ, Virginis et Martyris': 'Santa Margarida, Virgem e Mártir',
+    'S. Mariæ Magdalenæ Pœnitentis': 'Santa Maria Madalena, Penitente',
+    'S. Mariæ Magdalenæ de Pazzis Virginis': 'Santa Maria Madalena de Pazzi, Virgem',
+    'S. Marthæ Virginis': 'Santa Marta, Virgem',
+    'S. Martini Episcopi et Confessoris': 'São Martinho, Bispo e Confessor',
+    'S. Martini I Papæ et Martyris': 'São Martinho I, Papa e Mártir',
+    'S. Martinæ Virginis et Martyris': 'Santa Martina, Virgem e Mártir',
+    'S. Matthiæ Apostoli': 'São Matias, Apóstolo',
+    'S. Matthæi Apostoli et Evangelistæ': 'São Mateus, Apóstolo e Evangelista',
+    'S. Mauri Abbatis': 'São Mauro, Abade',
+    'S. Melchiadis Papæ et Martyris': 'São Melquíades, Papa e Mártir',
+    'S. Mennæ Martyris': 'São Menas, Mártir',
+    'S. Monicæ Viduæ': 'Santa Mônica, Viúva',
+    'S. Nicolai Episcopi et Confessoris': 'São Nicolau, Bispo e Confessor',
+    'S. Nicolai de Tolentino Confessoris': 'São Nicolau de Tolentino, Confessor',
+    'S. Nicomedis Martyris': 'São Nicomedes, Mártir',
+    'S. Norberti Episcopi et Confessoris': 'São Norberto, Bispo e Confessor',
+    'S. Pantaleonis Martyris': 'São Pantaleão, Mártir',
+    'S. Paschalis Baylon Confessoris': 'São Pascoal Bailão, Confessor',
+    'S. Patricii Episcopi et Confessoris': 'São Patrício, Bispo e Confessor',
+    'S. Pauli Apostoli': 'São Paulo, Apóstolo',
+    'S. Pauli Primi Eremitæ et Confessoris': 'São Paulo, Primeiro Eremita e Confessor',
+    'S. Pauli a Cruce Confessoris': 'São Paulo da Cruz, Confessor',
+    'S. Paulini Episcopi et Confessoris': 'São Paulino, Bispo e Confessor',
+    'S. Petri Alexandrini Martyris': 'São Pedro de Alexandria, Mártir',
+    'S. Petri Apostoli': 'São Pedro, Apóstolo',
+    'S. Petri Canisii Confessoris et Ecclesiæ Doctoris': 'São Pedro Canísio, Confessor e Doutor da Igreja',
+    'S. Petri Celestini Papæ et Confessoris': 'São Pedro Celestino, Papa e Confessor',
+    'S. Petri Chrysologi Episcopi Confessoris et Ecclesiæ Doctoris': f'São Pedro Crisólogo, {BCD}',
+    'S. Petri Damiani Episcopi Confessoris et Ecclesiæ Doctoris': f'São Pedro Damião, {BCD}',
+    'S. Petri Martyris': 'São Pedro, Mártir',
+    'S. Petri Nolasci Confessoris': 'São Pedro Nolasco, Confessor',
+    'S. Petri de Alcantara Confessoris': 'São Pedro de Alcântara, Confessor',
+    'S. Petronillæ Virginis': 'Santa Petronila, Virgem',
+    'S. Philippi Benitii Confessoris': 'São Filipe Benício, Confessor',
+    'S. Philippi Neri Confessoris': 'São Filipe Néri, Confessor',
+    'S. Pii I Papæ et Martyris': 'São Pio I, Papa e Mártir',
+    'S. Pii V Papæ et Confessoris': 'São Pio V, Papa e Confessor',
+    'S. Pii X Papæ Confessoris': 'São Pio X, Papa e Confessor',
+    'S. Polycarpi Episcopi et Martyris': 'São Policarpo, Bispo e Mártir',
+    'S. Pontiani Papæ et Martyris': 'São Ponciano, Papa e Mártir',
+    'S. Praxedis Virginis': 'Santa Praxedes, Virgem',
+    'S. Priscæ Virginis et Martyris': 'Santa Prisca, Virgem e Mártir',
+    'S. Pudentianæ Virginis': 'Santa Pudenciana, Virgem',
+    'S. Raphaëlis Archangeli': 'São Rafael Arcanjo',
+    'S. Raymundi Nonnati Confessoris': 'São Raimundo Nonato, Confessor',
+    'S. Raymundi de Peñafort Confessoris': 'São Raimundo de Penhafort, Confessor',
+    'S. Remigii Episcopi et Confessoris': 'São Remígio, Bispo e Confessor',
+    'S. Roberti Bellarmino Episcopi Confessoris et Ecclesiæ Doctoris': f'São Roberto Belarmino, {BCD}',
+    'S. Romani Martyris': 'São Romano, Mártir',
+    'S. Romualdi Abbatis': 'São Romualdo, Abade',
+    'S. Rosæ a Sancta Maria Limanæ Virginis': 'Santa Rosa de Lima, Virgem',
+    'S. Sabbæ Abbatis': 'São Sabas, Abade',
+    'S. Sabinæ Martyris': 'Santa Sabina, Mártir',
+    'S. Saturnini Martyris': 'São Saturnino, Mártir',
+    'S. Scholasticæ Virginis': 'Santa Escolástica, Virgem',
+    'S. Silverii Papæ et Martyris': 'São Silvério, Papa e Mártir',
+    'S. Silvestri Abbatis': 'São Silvestre, Abade',
+    'S. Silvestri Papæ et Confessoris': 'São Silvestre, Papa e Confessor',
+    'S. Simeonis Episcopi et Martyris': 'São Simeão, Bispo e Mártir',
+    'S. Stanislai Episcopi et Martyris': 'Santo Estanislau, Bispo e Mártir',
+    'S. Stephani Hungariæ Regis Confessoris': 'Santo Estêvão, Rei da Hungria, Confessor',
+    'S. Stephani Papæ Martyris': 'Santo Estêvão, Papa e Mártir',
+    'S. Stephani Protomartyris': 'Santo Estêvão, Protomártir',
+    'S. Telesphori Papæ et Martyris': 'São Telésforo, Papa e Mártir',
+    'S. Teresiæ Virginis': 'Santa Teresa, Virgem',
+    'S. Theclæ Virginis et Martyris': 'Santa Tecla, Virgem e Mártir',
+    'S. Theodori Martyris': 'São Teodoro, Mártir',
+    'S. Theresiæ a Jesu Infante Virginis': 'Santa Teresinha do Menino Jesus, Virgem',
+    'S. Thomæ Apostoli': 'São Tomé, Apóstolo',
+    'S. Thomæ Cantuariensis Episcopi et Martyris': 'São Tomás de Cantuária, Bispo e Mártir',
+    'S. Thomæ de Aquino Confessoris et Ecclesiæ Doctoris': 'São Tomás de Aquino, Confessor e Doutor da Igreja',
+    'S. Thomæ de Villanova Episcopi et Confessoris': 'São Tomás de Vilanova, Bispo e Confessor',
+    'S. Timothei Episcopi et Martyris': 'São Timóteo, Bispo e Mártir',
+    'S. Titi Episcopi et Confessoris': 'São Tito, Bispo e Confessor',
+    'S. Ubaldi Episcopi et Confessoris': 'Santo Ubaldo, Bispo e Confessor',
+    'S. Urbanis Papæ et Martyris': 'Santo Urbano, Papa e Mártir',
+    'S. Valentini Presbyteri et Martyris': 'São Valentim, Presbítero e Mártir',
+    'S. Venantii Martyris': 'São Venâncio, Mártir',
+    'S. Vincentii Ferrerii Confessoris': 'São Vicente Ferrer, Confessor',
+    'S. Vincentii a Paulo Confessoris': 'São Vicente de Paulo, Confessor',
+    'S. Wenceslai Ducis et Martyris': 'São Venceslau, Duque e Mártir',
+    'S. Zephyrini Papæ et Martyris': 'São Zeferino, Papa e Mártir',
+    'S. Ægidii Abbatis': 'Santo Egídio, Abade',
+    'SS. Cleti et Marcellini Summorum Pontificum et Martyrum':
+        'Santos Cleto e Marcelino, Sumos Pontífices e Mártires',
+    'SS. Faustini et Iovitæ': 'Santos Faustino e Jovita',
+    'SS. Marci et Marcelliani Martyrum': 'Santos Marcos e Marceliano, Mártires',
+    'SS. Soteris et Caii Summorum Pontificum et Martyrum': 'Santos Sotero e Caio, Sumos Pontífices e Mártires',
+    'Ss. Alexandri I Papæ, Eventii et Theoduli Mm. ac Iuvenalis Ep. et Conf.':
+        'Santos Alexandre I, Papa, Evêncio e Teódulo, Mártires, e Juvenal, Bispo e Confessor',
+    'Ss. Basilidis, Cyrini, Naboris and Nazarii Martyrum': 'Santos Basílides, Cirino, Nabor e Nazário, Mártires',
+    'Ss. Chrysanthi et Dariæ Martyrum': 'Santos Crisanto e Dária, Mártires',
+    'Ss. Cornelii Papæ et Cypriani Episcopi, Martyrum': 'Santos Cornélio, Papa, e Cipriano, Bispo, Mártires',
+    'Ss. Cosmæ et Damiani Martyrum': 'Santos Cosme e Damião, Mártires',
+    'Ss. Cypriani et Iustinæ Virginis, Martyrum': 'Santos Cipriano e Justina, Virgem, Mártires',
+    'Ss. Cyriaci, Largi et Smaragdi Martyrum': 'Santos Ciríaco, Largo e Esmaragdo, Mártires',
+    'Ss. Cyrilli et Methodii Pont. et Conf.': 'Santos Cirilo e Metódio, Bispos e Confessores',
+    'Ss. Dionysii Epíscopi, Rustici et Eleutherii Martyrum':
+        'Santos Dionísio, Bispo, Rústico e Eleutério, Mártires',
+    'Ss. Euphemiæ, Luciæ et Geminiani Martyrum': 'Santos Eufêmia, Lúcia e Geminiano, Mártires',
+    'Ss. Eustachii et Sociorum Martyrum': 'Santo Eustáquio e Companheiros, Mártires',
+    'Ss. Fabiani et Sebastiani Martyrum': 'Santos Fabiano e Sebastião, Mártires',
+    'Ss. Felicis et Adaucti Martyrum': 'Santos Félix e Adauto, Mártires',
+    'Ss. Felicis, Simplicii, Faustini et Beatricis Martyrum':
+        'Santos Félix, Simplício, Faustino e Beatriz, Mártires',
+    'Ss. Gervasii et Protasii Martyrum': 'Santos Gervásio e Protásio, Mártires',
+    'Ss. Gordiani et Epimachi Martyrum': 'Santos Gordiano e Epímaco, Mártires',
+    'Ss. Hippolyti et Cassiani Martyrum': 'Santos Hipólito e Cassiano, Mártires',
+    'Ss. Joannis et Pauli Martyrum': 'Santos João e Paulo, Mártires',
+    'Ss. Marcellini, Petri, atque Erasmi, Episcopi, Martyrum':
+        'Santos Marcelino, Pedro e Erasmo, Bispo, Mártires',
+    'Ss. Marii, Marthæ, Audifacis, et Abachum Martyrum': 'Santos Mário, Marta, Audifaz e Ábaco, Mártires',
+    'Ss. Mauritii et Sociorum Martyrum': 'São Maurício e Companheiros, Mártires',
+    'Ss. Naboris et Felicis Martyrum': 'Santos Nabor e Félix, Mártires',
+    'Ss. Nazarii et Celsi Martyrum, Victoris I Papæ et Martyris ac Innocentii I Papæ et Confessoris':
+        'Santos Nazário e Celso, Mártires, Vítor I, Papa e Mártir, e Inocêncio I, Papa e Confessor',
+    'Ss. Nerei, Achillei et Domitillæ Virg. atque Pancratii Martyrum':
+        'Santos Nereu, Aquileu, Domitila, Virgem, e Pancrácio, Mártires',
+    'Ss. Perpetuæ et Felicitatis Martyrum': 'Santas Perpétua e Felicidade, Mártires',
+    'Ss. Philippi et Jacobi Apostolorum': 'Santos Filipe e Tiago, Apóstolos',
+    'Ss. Placidi et Sociorum Martyrum': 'São Plácido e Companheiros, Mártires',
+    'Ss. Primi et Feliciani Martyrum': 'Santos Primo e Feliciano, Mártires',
+    'Ss. Processi et Martiniani Martyrum': 'Santos Processo e Martiniano, Mártires',
+    'Ss. Proti et Hyacinthi Martyrum': 'Santos Proto e Jacinto, Mártires',
+    'Ss. Septem Fratrum Martyrum, ac Rufinæ et Secundæ Virginum et Martyrum':
+        'Santos Sete Irmãos, Mártires, e Santas Rufina e Segunda, Virgens e Mártires',
+    'Ss. Sergii, Bacchi, Marcelli et Apulei Martyrum': 'Santos Sérgio, Baco, Marcelo e Apuleio, Mártires',
+    'Ss. Simonis et Judæ Apostolorum': 'Santos Simão e Judas, Apóstolos',
+    'Ss. Symphorosæ et Septem Filiorum Martyrum': 'Santa Sinforosa e seus Sete Filhos, Mártires',
+    'Ss. Tiburtii et Susannæ Virginis, Martyrum': 'Santos Tibúrcio e Susana, Virgem, Mártires',
+    'Ss. Tiburtii, Valeriani, et Maximi Martyrum': 'Santos Tibúrcio, Valeriano e Máximo, Mártires',
+    'Ss. Timothei, Hippolyti et Symphoriani Martyres': 'Santos Timóteo, Hipólito e Sinforiano, Mártires',
+    'Ss. Tryphonis, Respicii, et Nymphæ Virg., Martyrum': 'Santos Trifão, Respício e Ninfa, Virgem, Mártires',
+    'Ss. Ursulæ et Sociarum Virg. et Mart.': 'Santa Úrsula e Companheiras, Virgens e Mártires',
+    'Ss. Vincentii et Anastasii Martyrum': 'Santos Vicente e Anastácio, Mártires',
+    'Ss. Vitalis et Agricolæ, Martyrum': 'Santos Vital e Agrícola, Mártires',
+    'Ss. Viti, Modesti atque Crescentiæ Martyrum': 'Santos Vito, Modesto e Crescência, Mártires',
+    'Ss. Xysti II Papæ, Felicissimi et Agapiti Martyrum': 'Santos Sisto II, Papa, Felicíssimo e Agapito, Mártires',
+}
+SANTOS = {key(k): v for k, v in SANTOS.items()}
+
+
+class Translator:
+    def __init__(self):
+        self.hit = {'santos': 0, 'tempo': 0}
+        self.missing = {}
+
+    def title(self, la):
+        k = key(la)
+        if k in SANTOS:
+            self.hit['santos'] += 1
+            return SANTOS[k]
+        suffix = ''
+        m = _MONTH_SUFFIX.search(k)
+        if m:
+            suffix = f' ({n(m["mn"])}ª semana de {MONTH[m["m"]]})'
+            k = k[:m.start()]
+        for rx, f in TEMPORA:
+            mm = rx.match(k)
+            if mm:
+                self.hit['tempo'] += 1
+                return f(mm) + suffix
+        self.missing[la] = self.missing.get(la, 0) + 1
+        return None
+
+    def stats(self):
+        return {'santos': self.hit['santos'], 'tempo': self.hit['tempo'],
+                'sem_traducao': sum(self.missing.values()), 'titulos_sem_traducao': sorted(self.missing)}

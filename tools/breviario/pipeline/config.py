@@ -13,7 +13,7 @@ DO_COMMIT = 'd6c806624c9dcff6c715ef2d4abc3c9dee25d412'
 DO_VERSION = 'Rubrics 1960 - 1960'
 
 # Versão do formato do banco. Aumentar quando o esquema mudar.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: tabela day (Etapa 4)
 # Versão do analisador (parse.py). Aumentar quando a extração mudar, para invalidar o cache.
 PARSER_VERSION = 1
 

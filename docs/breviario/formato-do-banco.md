@@ -1,7 +1,9 @@
 # Formato do banco do Breviário (`breviario.db`)
 
-> Gerado por `tools/breviario/pipeline/build_db.py`. Versão do esquema: **1**.
+> Gerado por `tools/breviario/pipeline/build_db.py` (ofícios) e `kalendarium.py` (calendário). Versão do esquema: **2**.
 > Este documento é a referência para o app (Etapa 8) e para os relatórios (Etapa 5).
+>
+> Versões: **1** (Etapa 3) ofícios; **2** (Etapa 4) acrescenta as tabelas `day` e `name` (calendário).
 
 ## Ideia geral
 
@@ -12,6 +14,8 @@ Cada texto é guardado **uma única vez**, porque salmos, ordinário e comum se 
 ```
 office (data, hora) ─► hour (lista de blocos) ─► block (linhas latinas + portuguesas) ─► line (texto + estilos)
          └─► header (festa, classe, comemorações)
+
+day (data) ─► name (título latino + português) — o calendário: festa, classe, cor, comemorações, Vésperas
 ```
 
 ## Tabelas
@@ -21,7 +25,7 @@ Pares `key` / `value`:
 
 | key | Exemplo | Significado |
 |---|---|---|
-| `schema_version` | `1` | versão deste formato |
+| `schema_version` | `2` | versão deste formato |
 | `parser_version` | `1` | versão do analisador de HTML |
 | `do_commit` | `d6c8066…` | commit do Divinum Officium usado |
 | `do_version` | `Rubrics 1960 - 1960` | rubricas |
@@ -48,7 +52,7 @@ As **Vésperas de uma data** são as que se rezam naquela tarde. Quando o dia se
  "commemorations": [[["i.color-maroon", "Commemoratio:"], ["i", " "], ["i.color-purple", "Feria III infra Hebdomadam II Adventus"]]]}
 ```
 
-O cabeçalho vem só em latim, como no site. A cor da fonte é a que o DO usa para cada cor litúrgica. O nome da festa em português e a cor litúrgica explícita ficam para a Etapa 4.
+O cabeçalho vem só em latim, como no site. A cor da fonte é a que o DO usa para cada cor litúrgica. Para o nome em português e a cor litúrgica, use a tabela `day` (abaixo). Atenção: o cabeçalho das Vésperas às vezes cita outra comemoração que não a rezada (ex.: 07/12/2026); as comemorações certas estão em `day`, tiradas do próprio texto da hora.
 
 ### `hour`
 `blocks`: ids de `block` separados por vírgula, na ordem de exibição.
@@ -98,6 +102,64 @@ O número de linhas latinas e portuguesas **pode ser diferente**: hinos e leitur
 | `n` | neutro (números, referências bíblicas, "Te Deum", "Deus", "Amen") | exibir normalmente |
 
 A revisão humana (Etapa 7) vai acrescentar um status de revisão **por linha portuguesa**: não revisado → revisado → aprovado. Isso será feito numa tabela separada, sem mudar este formato.
+
+## Calendário (Etapa 4)
+
+### `name`
+Cada título de celebração, guardado uma vez.
+
+| coluna | |
+|---|---|
+| `id` | |
+| `la` | título latino, como o DO exibe (`In Conceptione Immaculata Beatæ Mariæ Virginis`) |
+| `pt` | nome em português do Brasil (`Imaculada Conceição da Bem-aventurada Virgem Maria`), **não revisado**; `NULL` = mostrar o latim |
+
+### `day`
+Uma linha por data civil.
+
+| coluna | Exemplo (07/12/2026) | |
+|---|---|---|
+| `date` | `2026-12-07` | |
+| `week` | `Adv2` | semana litúrgica no código do DO |
+| `season` | `adventus` | tempo litúrgico (ver abaixo) |
+| `office` | `Sancti/12-07` | arquivo do DO do ofício do dia (Matinas a Noa) |
+| `title` | → `name.id` | festa do dia |
+| `rank_la` | `III. classis` | classe como o DO exibe (`Dies Octavæ I. classis` nas oitavas de Páscoa e Pentecostes) |
+| `class` | `3` | classe 1–4 |
+| `color` | `white` | cor litúrgica: `white`, `red`, `green`, `violet`, `rose`, `black` |
+| `commemorations` | `440` | ids de `name`, separados por vírgula, das comemorações de **Laudes** (vazio = nenhuma) |
+| `vespers_kind` | `first` | `first` = Primeiras Vésperas do dia seguinte; `second` = Vésperas do próprio dia |
+| `vespers_office` | `Sancti/12-08` | arquivo do DO do ofício das Vésperas |
+| `vespers_title` | → `name.id` | festa das Vésperas |
+| `vespers_rank_la`, `vespers_color` | `I. classis`, `white` | |
+| `vespers_commemorations` | `440` | comemorações de **Vésperas** |
+| `vespers_note_la` | `Vespera de sequenti; commemoratio de off. priv. tantum` | observação do DO sobre a concorrência (pode ser vazia) |
+
+As comemorações vêm do **texto** de Laudes e Vésperas ("Commemoratio …"), ou seja, são as que o usuário de fato reza.
+
+**Tempos (`season`)**, um por dia civil, conforme as Rubricas de 1960 (n. 71–77):
+
+| código | pt-BR | período |
+|---|---|---|
+| `adventus` | Tempo do Advento | 1º domingo do Advento a 24/12 |
+| `nativitatis` | Tempo do Natal | 25/12 a 05/01 |
+| `epiphaniae` | Tempo da Epifania | 06/01 a 13/01 |
+| `post_epiphaniam` | Tempo depois da Epifania | 14/01 ao sábado antes da Septuagésima |
+| `septuagesimae` | Tempo da Septuagésima | Septuagésima à terça antes das Cinzas |
+| `quadragesimae` | Tempo da Quaresma | Cinzas ao sábado antes do 1º domingo da Paixão |
+| `passionis` | Tempo da Paixão | 1º domingo da Paixão ao Sábado Santo |
+| `paschale` | Tempo Pascal | Páscoa ao sábado depois de Pentecostes |
+| `post_pentecosten` | Tempo depois de Pentecostes | Santíssima Trindade ao sábado antes do Advento |
+
+O mesmo cálculo está em `src/breviario/liturgicalCalendar.ts` (para datas fora do banco ou sem consultá-lo).
+
+**Exemplo — o dia de hoje no calendário:**
+
+```sql
+SELECT d.date, n.la, n.pt, d.rank_la, d.color, d.season
+FROM day d JOIN name n ON n.id = d.title
+WHERE d.date = '2026-12-08';
+```
 
 ## Exemplo de consulta (Laudes de 08/12/2026)
 
