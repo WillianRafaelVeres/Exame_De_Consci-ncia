@@ -14,16 +14,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { Button } from '../../src/components/Button';
-import { Sin, SinSourceType } from '../../src/types';
+import { Sin } from '../../src/types';
+import { SIN_SOURCE_LABEL } from '../../src/constants/sinSources';
 import { deleteSin, getSin, updateSin } from '../../src/db/queries/sins';
 import { useDatabase } from '../../src/hooks/useDatabase';
 
-const TYPE_LABELS: Record<SinSourceType, string> = {
-  commandment: 'Mandamento',
-  capital_sin: 'Pecado capital',
-  state_of_life: 'Estado de vida',
-  manual: 'Manual',
-};
 
 export default function SinDetailScreen() {
   const router = useRouter();
@@ -138,7 +133,7 @@ export default function SinDetailScreen() {
       >
         <View style={styles.metaCard}>
           <Text style={styles.metaLabel}>Origem</Text>
-          <Text style={styles.metaValue}>{TYPE_LABELS[sin.sourceType]}</Text>
+          <Text style={styles.metaValue}>{SIN_SOURCE_LABEL[sin.sourceType]}</Text>
           <Text style={styles.metaSub}>{sin.sourceTitle}</Text>
           <View style={styles.countRow}>
             <Feather name="repeat" size={14} color={theme.colors.accent} />

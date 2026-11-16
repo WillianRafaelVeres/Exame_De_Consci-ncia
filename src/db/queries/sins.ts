@@ -1,6 +1,7 @@
 import { Sin, SinSourceType } from '../../types';
 import { getJson, setJson } from '../../services/storage';
 import { todayISO } from '../../utils/date';
+import { SIN_SOURCE_LABEL, isSinSourceType } from '../../constants/sinSources';
 
 export type CreateSinInput = {
   id?: string;
@@ -43,14 +44,7 @@ function legacyText(raw: Record<string, unknown>): string {
 
 function normalizeSourceType(raw: Record<string, unknown>): SinSourceType {
   const value = raw.sourceType ?? raw.type;
-  if (
-    value === 'commandment' ||
-    value === 'capital_sin' ||
-    value === 'state_of_life' ||
-    value === 'manual'
-  ) {
-    return value;
-  }
+  if (isSinSourceType(value)) return value;
 
   if (raw.commandment) return 'commandment';
   if (raw.category) return 'capital_sin';
@@ -69,13 +63,7 @@ function normalizeSin(raw: unknown): Sin | null {
   if (!text) return null;
 
   const fallbackSource =
-    sourceType === 'commandment'
-      ? 'Mandamento'
-      : sourceType === 'capital_sin'
-      ? 'Pecado capital'
-      : sourceType === 'state_of_life'
-      ? 'Estado de vida'
-      : 'Anotação manual';
+    sourceType === 'manual' ? 'Anotação manual' : SIN_SOURCE_LABEL[sourceType];
 
   const sourceTitle =
     typeof obj.sourceTitle === 'string' && obj.sourceTitle.trim()

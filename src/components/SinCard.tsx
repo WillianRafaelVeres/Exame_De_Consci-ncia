@@ -1,7 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Sin, SinSourceType } from '../types';
+import { Sin } from '../types';
+import { SIN_SOURCE_LABEL } from '../constants/sinSources';
 import { theme } from '../constants/theme';
 
 interface SinCardProps {
@@ -10,12 +11,6 @@ interface SinCardProps {
   onDelete: () => void;
 }
 
-const TYPE_LABELS: Record<SinSourceType, string> = {
-  commandment: 'Mandamento',
-  capital_sin: 'Pecado capital',
-  state_of_life: 'Estado de vida',
-  manual: 'Manual',
-};
 
 export function SinCard({ sin, onPress, onDelete }: SinCardProps) {
   return (
@@ -43,7 +38,7 @@ export function SinCard({ sin, onPress, onDelete }: SinCardProps) {
 
       <View style={styles.meta}>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{TYPE_LABELS[sin.sourceType]}</Text>
+          <Text style={styles.badgeText}>{SIN_SOURCE_LABEL[sin.sourceType]}</Text>
         </View>
         <View style={[styles.badge, styles.sourceBadge]}>
           <Text style={[styles.badgeText, styles.sourceBadgeText]} numberOfLines={1}>

@@ -16,6 +16,7 @@ import { theme } from '../../src/constants/theme';
 import { PinInput } from '../../src/components/PinInput';
 import { Numpad } from '../../src/components/Numpad';
 import { Button } from '../../src/components/Button';
+import { ExamProfileSection } from '../../src/components/ExamProfileSection';
 import { AutoLockMinutes, useVaultAuth } from '../../src/context/VaultAuthContext';
 import {
   applyDownloadedUpdate,
@@ -265,6 +266,8 @@ export default function SettingsScreen() {
             <Text style={styles.errorText}>{vaultError}</Text>
           </View>
         )}
+
+        <ExamProfileSection />
 
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Privacidade dos Registros</Text>

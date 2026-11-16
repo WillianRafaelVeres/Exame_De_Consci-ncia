@@ -1,4 +1,4 @@
-import { SinSourceType } from '../types';
+import { QuestionAudience, SinSourceType } from '../types';
 
 /**
  * Fonte única do conteúdo do exame de consciência.
@@ -27,6 +27,15 @@ export interface ExamQuestion {
   id: string;
   text: string;
   roots?: CapitalSinId[];
+  /**
+   * Matéria grave. Só é pecado mortal com pleno conhecimento e consentimento
+   * deliberado; o app apenas sinaliza e lembra de levar à confissão.
+   */
+  grave?: boolean;
+  /** Palavra pastoral mostrada junto da pergunta. */
+  hint?: { text: string; show: 'always' | 'checked' };
+  /** Só para quem tem este estado de vida (ou filhos). Sem isso, vale para todos. */
+  audience?: QuestionAudience[];
 }
 
 export interface ExamSource {
@@ -40,6 +49,8 @@ export interface ExamSource {
   howToImprove: string[];
   /** Só nos pecados capitais: qual raiz esta tela representa. */
   rootId?: CapitalSinId;
+  /** Resumo do que este ponto examina, usado no exame diário rápido. */
+  summary?: string;
 }
 
 export const heavenReflectionIntro =
@@ -61,12 +72,13 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_1',
     type: 'commandment',
     title: '1º Mandamento',
+    summary: 'Oração, fé, confiança e o primeiro lugar de Deus',
     subtitle: 'Amar a Deus sobre todas as coisas',
     explanation:
       'Olhe para o centro do seu dia: Deus foi amado como Senhor, ou recebeu apenas o tempo que sobrou?',
     virtue: 'fé, esperança, caridade e adoração',
     questions: [
-      { id: 'c1_sem_tempo', text: 'Deixei de reservar um tempo real para Deus hoje?', roots: ['sloth'] },
+      { id: 'c1_sem_tempo', text: 'Deixei de reservar um tempo real para Deus?', roots: ['sloth'] },
       { id: 'c1_deixei_rezar', text: 'Deixei de rezar sem motivo justo?', roots: ['sloth'] },
       { id: 'c1_reza_distraida', text: 'Rezei de modo apressado ou distraído por descuido?', roots: ['sloth'] },
       { id: 'c1_telas', text: 'Troquei oração, silêncio ou leitura espiritual por redes sociais e distrações?', roots: ['sloth'] },
@@ -75,9 +87,14 @@ export const commandmentExam: ExamSource[] = [
       { id: 'c1_autossuficiencia', text: 'Confiei mais em mim ou nas criaturas do que em Deus diante das dificuldades?', roots: ['pride'] },
       { id: 'c1_revolta', text: 'Reclamei ou me revoltei contra Deus e a Sua vontade?', roots: ['pride'] },
       { id: 'c1_duvida', text: 'Alimentei dúvidas contra a fé sem procurar resposta sincera?' },
+      { id: 'c1_negar_fe', text: 'Neguei a fé ou rejeitei de propósito uma verdade ensinada pela Igreja?', roots: ['pride'], grave: true },
+      { id: 'c1_desespero', text: 'Desesperei da misericórdia de Deus, achando que não tenho perdão?' },
+      { id: 'c1_presuncao', text: 'Pequei contando com o perdão de Deus, sem intenção real de mudar?', roots: ['pride'] },
       { id: 'c1_vergonha_fe', text: 'Tive vergonha de mostrar minha fé?', roots: ['pride'] },
-      { id: 'c1_ocultismo', text: 'Pratiquei superstição, simpatias, horóscopo, tarô ou outras práticas de ocultismo?' },
+      { id: 'c1_ocultismo', text: 'Pratiquei superstição, simpatias, horóscopo, tarô, espiritismo ou outras práticas de ocultismo?', grave: true },
       { id: 'c1_ajuda_espiritual', text: 'Deixei de buscar ajuda espiritual quando precisava?', roots: ['pride'] },
+      { id: 'c1_votos', text: 'Fui infiel aos votos, promessas ou compromissos da minha consagração?', audience: ['consecrated'] },
+      { id: 'c1_oficio', text: 'Descuidei da Liturgia das Horas ou das orações próprias do meu estado?', roots: ['sloth'], audience: ['consecrated'] },
     ],
     howToImprove: [
       'Reservar um horário breve e fixo de oração.',
@@ -89,16 +106,18 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_2',
     type: 'commandment',
     title: '2º Mandamento',
+    summary: 'Respeito ao nome de Deus, juramentos e promessas',
     subtitle: 'Não tomar seu santo nome em vão',
     explanation: 'Examine o respeito ao nome de Deus e às coisas santas.',
     virtue: 'reverência e santo temor',
     questions: [
       { id: 'c2_nome_vao', text: 'Usei o nome de Deus, de Jesus ou de Maria sem respeito, por hábito ou por raiva?', roots: ['wrath'] },
-      { id: 'c2_blasfemia', text: 'Blasfemei ou disse palavras ofensivas contra Deus?', roots: ['wrath'] },
+      { id: 'c2_blasfemia', text: 'Blasfemei ou disse palavras ofensivas contra Deus?', roots: ['wrath'], grave: true },
       { id: 'c2_desprezo', text: 'Falei com desprezo da Igreja, dos santos ou das coisas sagradas?', roots: ['pride'] },
       { id: 'c2_piadas', text: 'Fiz piadas ou ironias com coisas sagradas?' },
       { id: 'c2_pragas', text: 'Roguei pragas contra alguém?', roots: ['wrath'] },
-      { id: 'c2_juramento', text: 'Jurei falsamente ou sem necessidade?' },
+      { id: 'c2_perjurio', text: 'Jurei em nome de Deus algo que era falso?', grave: true },
+      { id: 'c2_juramento', text: 'Jurei sem necessidade, por hábito ou por pouca coisa?' },
       { id: 'c2_promessa', text: 'Fiz promessa a Deus sem intenção de cumprir, ou deixei de cumprir uma promessa feita?' },
     ],
     howToImprove: [
@@ -111,15 +130,17 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_3',
     type: 'commandment',
     title: '3º Mandamento',
+    summary: 'A Missa e o domingo',
     subtitle: 'Guardar domingos e festas',
     explanation:
       'Examine se o dia do Senhor foi vivido como encontro com Deus, e não apenas como descanso ou rotina. Pense no último domingo ou dia santo.',
     virtue: 'culto, gratidão e descanso ordenado',
     questions: [
-      { id: 'c3_faltei_missa', text: 'Faltei à Missa de domingo ou de dia santo sem motivo grave?', roots: ['sloth'] },
+      { id: 'c3_faltei_missa', text: 'Faltei à Missa de domingo ou de dia santo sem motivo grave?', roots: ['sloth'], grave: true },
       { id: 'c3_atraso', text: 'Cheguei atrasado ou saí antes da Missa por culpa minha?', roots: ['sloth'] },
       { id: 'c3_distracao', text: 'Fiquei distraído de propósito na Missa, inclusive com o celular?', roots: ['sloth'] },
-      { id: 'c3_comunhao', text: 'Comunguei sem preparação, ou estando em pecado grave sem ter me confessado?' },
+      { id: 'c3_sacrilegio', text: 'Comunguei consciente de um pecado grave, sem ter me confessado?', grave: true },
+      { id: 'c3_preparacao', text: 'Comunguei sem preparação ou sem guardar o jejum de uma hora antes da Comunhão?', roots: ['sloth'] },
       { id: 'c3_domingo_comum', text: 'Fiz do domingo um dia igual aos outros, sem tempo para Deus, para a família e para o descanso?', roots: ['sloth'] },
       { id: 'c3_trabalho', text: 'Trabalhei ou fiz outros trabalharem no domingo sem necessidade?', roots: ['greed'] },
     ],
@@ -133,6 +154,7 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_4',
     type: 'commandment',
     title: '4º Mandamento',
+    summary: 'Família, pais, filhos e autoridades',
     subtitle: 'Honrar pai e mãe',
     explanation:
       'Examine a caridade concreta com família, autoridades legítimas e pessoas confiadas aos seus cuidados.',
@@ -145,7 +167,12 @@ export const commandmentExam: ExamSource[] = [
       { id: 'c4_ausente', text: 'Estive ausente em casa, mesmo estando fisicamente presente?', roots: ['sloth'] },
       { id: 'c4_dependentes', text: 'Negligenciei o cuidado, a atenção ou a formação de quem depende de mim?', roots: ['sloth'] },
       { id: 'c4_idosos', text: 'Negligenciei pais idosos ou doentes que precisam de mim?', roots: ['sloth'] },
+      { id: 'c4_conjuge', text: 'Descuidei do meu cônjuge, sem tempo, carinho ou diálogo?', roots: ['sloth'], audience: ['married'] },
+      { id: 'c4_filhos_fe', text: 'Descuidei da educação dos meus filhos na fé?', roots: ['sloth'], audience: ['parent'] },
+      { id: 'c4_corrigir_filhos', text: 'Deixei de corrigir meus filhos quando era preciso?', roots: ['sloth'], audience: ['parent'] },
       { id: 'c4_desobediencia', text: 'Desobedeci a pais ou autoridades legítimas sem motivo justo?', roots: ['pride'] },
+      { id: 'c4_autoridades', text: 'Faltei com respeito a professores, chefes ou outras autoridades?', roots: ['pride'] },
+      { id: 'c4_civicos', text: 'Descuidei dos meus deveres de cidadão, como votar com consciência?' },
       { id: 'c4_mau_exemplo', text: 'Dei mau exemplo em casa?' },
     ],
     howToImprove: [
@@ -158,6 +185,7 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_5',
     type: 'commandment',
     title: '5º Mandamento',
+    summary: 'Ira, rancor, violência e cuidado com a vida',
     subtitle: 'Não matar',
     explanation: 'Examine ira, rancor, violência, escândalo e o cuidado com a vida.',
     virtue: 'mansidão, paciência e misericórdia',
@@ -168,10 +196,31 @@ export const commandmentExam: ExamSource[] = [
       { id: 'c5_humilhacao', text: 'Ofendi ou humilhei alguém?', roots: ['wrath', 'pride'] },
       { id: 'c5_palavras', text: 'Fui agressivo nas palavras ou gritei com alguém?', roots: ['wrath'] },
       { id: 'c5_violencia', text: 'Fui violento em atitudes ou gestos?', roots: ['wrath'] },
+      { id: 'c5_controle', text: 'No namoro, manipulei, controlei ou fui possessivo com a outra pessoa?', roots: ['pride'], audience: ['dating'] },
       { id: 'c5_indiferenca', text: 'Fui cruel ou indiferente ao sofrimento alheio?' },
       { id: 'c5_escandalo', text: 'Levei alguém a pecar com minhas palavras ou meu exemplo?' },
-      { id: 'c5_perigo', text: 'Coloquei a mim ou a outros em perigo, por exemplo dirigindo com imprudência?' },
-      { id: 'c5_saude', text: 'Descuidei da minha saúde ou tive comportamentos autodestrutivos?' },
+      { id: 'c5_cooperacao', text: 'Ajudei, incentivei ou acobertei o pecado grave de outra pessoa?' },
+      {
+        id: 'c5_aborto',
+        text: 'Fiz, procurei, aconselhei ou ajudei alguém a fazer um aborto?',
+        grave: true,
+        hint: {
+          text: 'Deus perdoa também este pecado. Qualquer sacerdote pode absolvê-lo na confissão.',
+          show: 'checked',
+        },
+      },
+      { id: 'c5_eutanasia', text: 'Apoiei, pedi ou colaborei com eutanásia ou suicídio assistido?', grave: true },
+      { id: 'c5_drogas', text: 'Usei drogas?', roots: ['gluttony'], grave: true },
+      { id: 'c5_embriaguez', text: 'Bebi até me embriagar?', roots: ['gluttony'], grave: true },
+      { id: 'c5_perigo', text: 'Coloquei a mim ou a outros em perigo, por exemplo dirigindo com imprudência ou depois de beber?' },
+      {
+        id: 'c5_saude',
+        text: 'Descuidei da minha saúde ou tive comportamentos autodestrutivos?',
+        hint: {
+          text: 'Se você está pensando em se machucar ou em tirar a própria vida, não fique sozinho: ligue 188 (CVV, gratuito, 24 horas) ou procure alguém de confiança.',
+          show: 'always',
+        },
+      },
     ],
     howToImprove: [
       'Calar antes de responder com raiva.',
@@ -183,17 +232,21 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_6',
     type: 'commandment',
     title: '6º Mandamento',
+    summary: 'Castidade nos atos, nas palavras e nas ocasiões',
     subtitle: 'Não pecar contra a castidade',
     explanation:
       'Examine os atos, as palavras e as ocasiões. Pensamentos, olhares e desejos interiores ficam no 9º mandamento.',
     virtue: 'castidade e domínio de si',
     questions: [
-      { id: 'c6_pornografia', text: 'Procurei pornografia ou conteúdo impuro?', roots: ['lust'] },
-      { id: 'c6_masturbacao', text: 'Pratiquei masturbação?', roots: ['lust'] },
-      { id: 'c6_atos', text: 'Tive atos sexuais fora do matrimônio, ou no matrimônio de modo fechado à vida sem razão séria?', roots: ['lust'] },
+      { id: 'c6_pornografia', text: 'Procurei pornografia ou conteúdo impuro?', roots: ['lust'], grave: true },
+      { id: 'c6_masturbacao', text: 'Pratiquei masturbação?', roots: ['lust'], grave: true },
+      { id: 'c6_atos', text: 'Tive relações ou atos sexuais fora do matrimônio?', roots: ['lust'], grave: true },
+      { id: 'c6_contracepcao', text: 'Usei métodos contraceptivos ou fiz esterilização voluntária?', roots: ['lust'], grave: true, audience: ['married'] },
+      { id: 'c6_intimidade_conjugal', text: 'Neguei ao meu cônjuge, sem motivo justo, a intimidade conjugal?', audience: ['married'] },
+      { id: 'c6_nudes', text: 'Enviei, pedi ou guardei fotos ou vídeos íntimos (nudes)?', roots: ['lust'], grave: true },
       { id: 'c6_ocasiao', text: 'Busquei a ocasião de pecado ou deixei de fugir dela?', roots: ['lust'] },
       { id: 'c6_redes', text: 'Usei redes sociais ou o celular de modo perigoso para a pureza?', roots: ['lust'] },
-      { id: 'c6_namoro', text: 'Fui imprudente nos limites do namoro ou noivado?', roots: ['lust'] },
+      { id: 'c6_namoro', text: 'Fui imprudente nos limites do namoro ou noivado?', roots: ['lust'], audience: ['dating'] },
       { id: 'c6_objeto', text: 'Tratei alguém como objeto de prazer?', roots: ['lust'] },
       { id: 'c6_palavras', text: 'Falei ou fiz piadas de conotação sexual?', roots: ['lust'] },
       { id: 'c6_modestia', text: 'Fui descuidado com a modéstia?', roots: ['lust', 'pride'] },
@@ -208,6 +261,7 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_7',
     type: 'commandment',
     title: '7º Mandamento',
+    summary: 'Honestidade com bens, dinheiro e trabalho',
     subtitle: 'Não furtar',
     explanation:
       'Examine justiça, honestidade, bens, dinheiro, trabalho, ajuda ao necessitado e qualquer restituição que seja devida.',
@@ -216,6 +270,12 @@ export const commandmentExam: ExamSource[] = [
       { id: 'c7_furto', text: 'Peguei ou usei algo que não era meu, mesmo de pouco valor?', roots: ['greed'] },
       { id: 'c7_engano', text: 'Enganei ou fui desonesto com alguém em negócio, compra ou venda?', roots: ['greed'] },
       { id: 'c7_dividas', text: 'Deixei de pagar o que devia ou adiei uma restituição?', roots: ['greed'] },
+      { id: 'c7_devolver', text: 'Deixei de devolver algo que achei ou que me emprestaram?', roots: ['greed'] },
+      { id: 'c7_dividas_irresponsaveis', text: 'Fiz dívidas sem responsabilidade, sem ter como pagar?', roots: ['greed'] },
+      { id: 'c7_apostas', text: 'Gastei com apostas e jogos de azar o que fazia falta, ou apostei de modo compulsivo?', roots: ['greed'] },
+      { id: 'c7_impostos', text: 'Sonegei impostos ou fraudei governo, benefícios ou seguros?', roots: ['greed'] },
+      { id: 'c7_suborno', text: 'Ofereci ou aceitei suborno, propina ou algum "jeitinho" desonesto?', roots: ['greed'] },
+      { id: 'c7_pirataria', text: 'Usei pirataria de filmes, músicas, programas ou contas sem pagar a quem tem direito?', roots: ['greed'] },
       { id: 'c7_prejuizo', text: 'Prejudiquei alguém financeiramente?', roots: ['greed'] },
       { id: 'c7_salario', text: 'Fui injusto em salário, contrato ou pagamento?', roots: ['greed'] },
       { id: 'c7_compromissos', text: 'Deixei de cumprir contratos ou compromissos justos que assumi?' },
@@ -234,6 +294,7 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_8',
     type: 'commandment',
     title: '8º Mandamento',
+    summary: 'Verdade, fofoca, julgamentos e segredos',
     subtitle: 'Não levantar falso testemunho',
     explanation:
       'Examine se suas palavras serviram à verdade e à caridade, ou se feriram reputações e relações.',
@@ -244,8 +305,11 @@ export const commandmentExam: ExamSource[] = [
       { id: 'c8_detracao', text: 'Revelei defeitos reais de alguém sem necessidade?' },
       { id: 'c8_calunia', text: 'Inventei ou exagerei defeitos de alguém?', roots: ['envy'] },
       { id: 'c8_juizo', text: 'Julguei sem conhecer ou alimentei suspeitas injustas?', roots: ['pride'] },
+      { id: 'c8_reparar_fama', text: 'Deixei de reparar a fama de alguém que prejudiquei com minhas palavras?', roots: ['pride'] },
       { id: 'c8_omissao', text: 'Calei a verdade quando devia falar?' },
-      { id: 'c8_segredo', text: 'Revelei um segredo que devia guardar?' },
+      { id: 'c8_segredo', text: 'Revelei um segredo, inclusive profissional, que devia guardar?' },
+      { id: 'c8_privacidade', text: 'Invadi a privacidade de alguém, lendo suas mensagens ou bisbilhotando sua vida?' },
+      { id: 'c8_bajulacao', text: 'Bajulei alguém ou elogiei falsamente para conseguir vantagem?', roots: ['greed'] },
       { id: 'c8_hipocrisia', text: 'Fui hipócrita, fingindo ser o que não sou?', roots: ['pride'] },
       { id: 'c8_documentos', text: 'Fui desonesto em documentos, declarações ou avaliações?' },
     ],
@@ -259,12 +323,13 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_9',
     type: 'commandment',
     title: '9º Mandamento',
+    summary: 'Pureza de pensamentos, olhares e desejos',
     subtitle: 'Não desejar a pessoa do próximo',
     explanation:
       'Examine a pureza interior: pensamentos, olhares, lembranças, desejos e afetos.',
     virtue: 'pureza de coração e fidelidade',
     questions: [
-      { id: 'c9_pensamentos', text: 'Consenti pensamentos, fantasias ou desejos impuros?', roots: ['lust'] },
+      { id: 'c9_pensamentos', text: 'Consenti pensamentos, fantasias ou desejos impuros?', roots: ['lust'], grave: true },
       { id: 'c9_olhar', text: 'Procurei olhar com malícia o que não devia?', roots: ['lust'] },
       { id: 'c9_lembrancas', text: 'Alimentei de propósito lembranças ou imagens impuras?', roots: ['lust'] },
       { id: 'c9_comprometida', text: 'Desejei ou alimentei afeto por pessoa comprometida?', roots: ['lust'] },
@@ -280,6 +345,7 @@ export const commandmentExam: ExamSource[] = [
     id: 'commandment_10',
     type: 'commandment',
     title: '10º Mandamento',
+    summary: 'Inveja, apego e ingratidão',
     subtitle: 'Não cobiçar as coisas alheias',
     explanation: 'Examine inveja, comparação, apego e ingratidão.',
     virtue: 'desapego, gratidão e contentamento',
@@ -295,6 +361,84 @@ export const commandmentExam: ExamSource[] = [
       'Agradecer três bens concretos.',
       'Alegrar-se pelo bem de outra pessoa.',
       'Praticar um gesto de generosidade.',
+    ],
+  },
+];
+
+export const churchPreceptExam: ExamSource[] = [
+  {
+    id: 'church_precepts',
+    type: 'church_precept',
+    title: 'Preceitos da Igreja',
+    subtitle: 'O mínimo que a Igreja pede aos fiéis',
+    explanation:
+      'Os preceitos garantem o mínimo de oração, sacramentos e penitência. A Missa de domingo já foi examinada no 3º mandamento.',
+    virtue: 'fidelidade e obediência filial à Igreja',
+    questions: [
+      { id: 'p_confissao_anual', text: 'Deixei passar mais de um ano sem me confessar?', roots: ['sloth'], grave: true },
+      { id: 'p_comunhao_pascal', text: 'Deixei de comungar ao menos uma vez no tempo da Páscoa?', roots: ['sloth'], grave: true },
+      { id: 'p_jejum', text: 'Deixei de jejuar na Quarta-feira de Cinzas ou na Sexta-feira Santa sem motivo justo (obrigação dos 18 aos 59 anos)?', roots: ['gluttony'], grave: true },
+      { id: 'p_abstinencia', text: 'Deixei de fazer, nas sextas-feiras, a abstinência de carne ou outra penitência que a substitua?', roots: ['gluttony'] },
+      { id: 'p_ajudar_igreja', text: 'Deixei de ajudar a Igreja nas suas necessidades (dízimo, ofertas ou serviço), podendo fazê-lo?', roots: ['greed'] },
+    ],
+    howToImprove: [
+      'Marcar na agenda a próxima confissão.',
+      'Escolher uma penitência fixa para as sextas-feiras.',
+      'Contribuir com a paróquia de forma regular.',
+    ],
+  },
+];
+
+export const omissionExam: ExamSource[] = [
+  {
+    id: 'omissions',
+    type: 'omission',
+    title: 'Omissões',
+    subtitle: 'O bem que eu podia ter feito',
+    explanation:
+      'Também se peca deixando de fazer. Pense nas oportunidades concretas de amar que passaram por você.',
+    virtue: 'caridade ativa e coragem',
+    questions: [
+      { id: 'o_bem', text: 'Deixei de fazer, por comodismo, um bem claro que estava ao meu alcance?', roots: ['sloth'] },
+      { id: 'o_correcao', text: 'Deixei de corrigir com caridade alguém que estava errando, quando me cabia fazê-lo?', roots: ['sloth'] },
+      { id: 'o_defender', text: 'Deixei de defender alguém que era atacado ou injustiçado na minha presença?' },
+      { id: 'o_obras', text: 'Deixei de visitar, consolar ou acompanhar alguém doente, sozinho ou sofrendo, podendo fazê-lo?', roots: ['sloth'] },
+      { id: 'o_oracao_outros', text: 'Deixei de rezar por quem me pediu ou depende das minhas orações?', roots: ['sloth'] },
+    ],
+    howToImprove: [
+      'Fazer hoje o bem que ficou pendente.',
+      'Praticar uma obra de misericórdia nesta semana.',
+      'Rezar pelas pessoas que pediram oração.',
+    ],
+  },
+];
+
+export const lastConfessionExam: ExamSource[] = [
+  {
+    id: 'last_confession',
+    type: 'confession',
+    title: 'Última confissão',
+    subtitle: 'Como foi a última vez que me confessei',
+    explanation:
+      'Olhe para a última confissão com confiança: o que ficou pendente pode ser resolvido na próxima.',
+    virtue: 'sinceridade e perseverança',
+    questions: [
+      {
+        id: 'uc_omiti',
+        text: 'Omiti de propósito um pecado grave na última confissão, por vergonha ou medo?',
+        grave: true,
+        hint: {
+          text: 'Diga isso ao padre na próxima confissão: ele vai orientar como refazê-la. A misericórdia de Deus é maior que a vergonha.',
+          show: 'checked',
+        },
+      },
+      { id: 'uc_penitencia', text: 'Deixei de cumprir a penitência da última confissão?', roots: ['sloth'] },
+      { id: 'uc_proposito', text: 'Voltei, sem lutar, às ocasiões de pecado que prometi evitar?', roots: ['sloth'] },
+    ],
+    howToImprove: [
+      'Cumprir a penitência logo depois da confissão.',
+      'Anotar o propósito feito na confissão.',
+      'Confessar-se com regularidade.',
     ],
   },
 ];
@@ -428,7 +572,6 @@ export const capitalSinExam: ExamSource[] = [
     questions: [
       { id: 'cs_sloth_adiar', text: 'Adiei o que devia fazer?' },
       { id: 'cs_sloth_tempo', text: 'Perdi tempo sem necessidade, inclusive no celular?' },
-      { id: 'cs_sloth_bem', text: 'Deixei de fazer o bem que podia por comodismo?' },
       { id: 'cs_sloth_conversao', text: 'Deixei de dar passos necessários à minha conversão por inércia ou medo do esforço?' },
     ],
     howToImprove: [
@@ -600,8 +743,11 @@ export const stateOfLifeExam: ExamSource[] = [
   },
 ];
 
-export const fullExamContent = [
+export const fullExamContent: ExamSource[] = [
   ...commandmentExam,
+  ...churchPreceptExam,
+  ...omissionExam,
+  ...lastConfessionExam,
   ...capitalSinExam,
 ];
 
@@ -615,14 +761,36 @@ export function capitalSinTitle(root: CapitalSinId): string {
   return capitalSinTitles[root];
 }
 
+/** Texto com que uma pergunta marcada é guardada nos registros. */
+export function questionRecordText(question: string): string {
+  return question.endsWith('?') ? question.slice(0, -1) + '.' : question;
+}
+
+/** Raízes de um registro salvo a partir de uma pergunta do exame. */
+const rootsByRecord: Map<string, CapitalSinId[]> = new Map(
+  fullExamContent.flatMap((source) =>
+    source.questions.map((question): [string, CapitalSinId[]] => [
+      `${source.id}|${questionRecordText(question.text)}`,
+      source.rootId ? [source.rootId] : question.roots ?? [],
+    ])
+  )
+);
+
+export function rootsForRecord(sourceId: string, text: string): CapitalSinId[] {
+  return rootsByRecord.get(`${sourceId}|${text}`) ?? [];
+}
+
 /** Chave estável de uma pergunta dentro do exame. */
 export function questionKey(sourceId: string, questionId: string): string {
   return `${sourceId}:${questionId}`;
 }
 
-/** Faltas dos mandamentos ligadas a cada raiz (pecado capital). */
+/**
+ * Faltas ligadas a cada raiz (pecado capital), vindas de todos os blocos que
+ * não são os próprios pecados capitais.
+ */
 export const questionsByRoot: Record<CapitalSinId, { key: string; text: string }[]> =
-  commandmentExam.reduce((acc, source) => {
+  fullExamContent.filter((source) => source.type !== 'capital_sin').reduce((acc, source) => {
     for (const question of source.questions) {
       for (const root of question.roots ?? []) {
         (acc[root] ??= []).push({
