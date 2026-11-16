@@ -1,0 +1,112 @@
+# Formato do banco do Breviário (`breviario.db`)
+
+> Gerado por `tools/breviario/pipeline/build_db.py`. Versão do esquema: **1**.
+> Este documento é a referência para o app (Etapa 8) e para os relatórios (Etapa 5).
+
+## Ideia geral
+
+O banco guarda os ofícios **já montados** pelo motor do Divinum Officium, nas rubricas de 1960. O app não calcula nada de liturgia: para uma data e uma hora, ele busca a lista de blocos e exibe.
+
+Cada texto é guardado **uma única vez**, porque salmos, ordinário e comum se repetem muito. A hierarquia é:
+
+```
+office (data, hora) ─► hour (lista de blocos) ─► block (linhas latinas + portuguesas) ─► line (texto + estilos)
+         └─► header (festa, classe, comemorações)
+```
+
+## Tabelas
+
+### `meta`
+Pares `key` / `value`:
+
+| key | Exemplo | Significado |
+|---|---|---|
+| `schema_version` | `1` | versão deste formato |
+| `parser_version` | `1` | versão do analisador de HTML |
+| `do_commit` | `d6c8066…` | commit do Divinum Officium usado |
+| `do_version` | `Rubrics 1960 - 1960` | rubricas |
+| `hours` | `Matutinum,Laudes,…` | ordem das horas (o índice é o campo `office.hour`) |
+| `range_start` / `range_end` | `2025-01-01` / `2045-12-31` | período coberto |
+| `built_at` | `2026-11-16T…Z` | quando foi gerado |
+| `pt_status_counts` | `{"t":…,"l":…}` | contagem de status (ver abaixo) |
+
+### `office`
+| coluna | tipo | |
+|---|---|---|
+| `date` | TEXT `AAAA-MM-DD` | data civil |
+| `hour` | INTEGER 0–7 | 0 Matinas, 1 Laudes, 2 Prima, 3 Terça, 4 Sexta, 5 Noa, 6 Vésperas, 7 Completas |
+| `hour_id` | → `hour.id` | conteúdo |
+| `header_id` | → `header.id` | cabeçalho |
+
+As **Vésperas de uma data** são as que se rezam naquela tarde. Quando o dia seguinte é festa com Primeiras Vésperas, o motor já entrega as Primeiras Vésperas da festa.
+
+### `header`
+`data` é um JSON `{"title": runs, "commemorations": [runs, …]}`. Exemplo:
+
+```json
+{"title": [["color-blue", "In Conceptione Immaculata Beatæ Mariæ Virginis ~ I. classis"]],
+ "commemorations": [[["i.color-maroon", "Commemoratio:"], ["i", " "], ["i.color-purple", "Feria III infra Hebdomadam II Adventus"]]]}
+```
+
+O cabeçalho vem só em latim, como no site. A cor da fonte é a que o DO usa para cada cor litúrgica. O nome da festa em português e a cor litúrgica explícita ficam para a Etapa 4.
+
+### `hour`
+`blocks`: ids de `block` separados por vírgula, na ordem de exibição.
+
+### `block`
+Um bloco do ofício (Início, Salmos, Capítulo, Hino, Oração, Conclusão…), igual a uma linha da tabela do site.
+
+| coluna | |
+|---|---|
+| `la` | ids de `line` (latim), separados por vírgula |
+| `pt` | ids de `line` (português), separados por vírgula |
+| `pt_status` | um caractere por linha de `pt`, na mesma ordem |
+
+O número de linhas latinas e portuguesas **pode ser diferente**: hinos e leituras nem sempre se dividem igual. O pareamento seguro é **por bloco**. O pareamento linha a linha só deve ser usado quando as duas colunas têm o mesmo número de linhas e os mesmos tipos (`kind`).
+
+### `line`
+| coluna | |
+|---|---|
+| `kind` | tipo da linha, para a interface (ver abaixo) |
+| `runs` | JSON: lista de `[estilo, texto]` |
+
+**Estilos** (marcas separadas por ponto; vazio = texto normal):
+
+| marca | Significado | Uso no app |
+|---|---|---|
+| `red` | vermelho | rubricas e rótulos (℣., ℟., Ant.) — usar a cor de destaque do tema |
+| `black` | preto dentro de rubrica vermelha | texto citado dentro da rubrica |
+| `b`, `i` | negrito, itálico | |
+| `z+2` | capitular grande | primeira letra de oração ou hino |
+| `z+1` | título | títulos de bloco ("Psalmi", "Oratio") e capitulares menores |
+| `z-1` | nota pequena | ex.: `{ex Proprio Sanctorum}`, `[1]` |
+| `z1` | muito pequeno | número de verso (`92:1`) ou rubrica pequena |
+| `cross` | sinal da cruz ✠ destacado | |
+| `color-*` | outras cores do DO (só no cabeçalho) | |
+| `link:<Hora>` | menção a outra hora | ex.: "…nisi Laudes separandæ sint" |
+
+**Tipos (`kind`):** `heading`, `initial` (começa com capitular), `versicle` (℣.), `response` (℟.), `antiphon`, `verse` (verso de salmo numerado), `title` (linha toda em vermelho, ex.: "Psalmus 92"), `rubric` (instrução pequena), `labeled` (rótulo vermelho + texto), `text`.
+
+## Status da tradução (`block.pt_status`)
+
+| código | Significado | O que o app faz |
+|---|---|---|
+| `t` | traduzido — **ainda não revisado** (Etapa 1) | mostra o português com a marca "em revisão" |
+| `l` | a coluna portuguesa contém **latim** (não há tradução) | mostra "tradução pendente" e o latim |
+| `m` | misto: rótulo em português, conteúdo latino | igual a `l` |
+| `e` | **inglês** colado num arquivo português | **nunca exibir**; tratar como `l` |
+| `n` | neutro (números, referências bíblicas, "Te Deum", "Deus", "Amen") | exibir normalmente |
+
+A revisão humana (Etapa 7) vai acrescentar um status de revisão **por linha portuguesa**: não revisado → revisado → aprovado. Isso será feito numa tabela separada, sem mudar este formato.
+
+## Exemplo de consulta (Laudes de 08/12/2026)
+
+```sql
+SELECT h.blocks, hd.data FROM office o
+JOIN hour h ON h.id = o.hour_id JOIN header hd ON hd.id = o.header_id
+WHERE o.date = '2026-12-08' AND o.hour = 1;
+-- depois, para cada id de bloco:
+SELECT la, pt, pt_status FROM block WHERE id = ?;
+-- e para cada id de linha:
+SELECT kind, runs FROM line WHERE id IN (...);
+```

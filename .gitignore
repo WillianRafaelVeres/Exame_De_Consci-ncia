@@ -9,3 +9,7 @@ node_modules/
 
 # Breviário: cópia local do Divinum Officium (não versionar)
 vendor/
+# Breviário: cache e banco gerados (não versionar)
+build/
+# Python
+__pycache__/
