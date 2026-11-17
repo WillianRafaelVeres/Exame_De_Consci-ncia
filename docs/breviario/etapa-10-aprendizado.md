@@ -34,7 +34,7 @@
 
 ## 3. Pendências
 
-- **Revisão dos textos explicativos.** Foram escritos por mim, com base nas Rubricas de 1960 e no próprio banco, mas ainda não passaram por revisão humana. Vale incluir na revisão: guia e explicações somam cerca de 3 mil palavras.
+- **Revisão dos textos explicativos.** Foram escritos por mim, com base nas Rubricas de 1960 e no próprio banco, mas ainda não passaram por revisão humana. Vale incluir na revisão: guia e explicações somam cerca de 2 mil palavras.
 - **Teste no celular**, como nas Etapas 8 e 9.
 
 ## 4. Como reproduzir
