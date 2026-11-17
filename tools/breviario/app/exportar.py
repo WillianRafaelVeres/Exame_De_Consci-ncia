@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / 'build' / 'breviario' / 'breviario-app.db'
 DST = ROOT / 'assets' / 'breviario' / 'breviario.db'
 MANIFEST = ROOT / 'src' / 'breviario' / 'dbManifest.ts'
+PATCH = ROOT / 'src' / 'breviario' / 'contentPatch.json'
 
 
 def main():
@@ -71,6 +72,10 @@ def main():
         '// Identidade do banco em assets/breviario/breviario.db.\n'
         f'export const BREVIARIO_DB = {body} as const;\n',
         encoding='utf-8', newline='\n')
+    # banco novo: o pacote de atualização (Etapa 11) recomeça vazio, porque as revisões já estão no banco
+    PATCH.write_text(json.dumps({'base': sha, 'version': 0, 'builtAt': '', 'ptLayerBuiltAt': info['ptLayerBuiltAt'],
+                                 'reviews': info['ptReviews'], 'lines': [], 'blocks': {}, 'names': {}},
+                                separators=(',', ':')) + '\n', encoding='utf-8', newline='\n')
     print(json.dumps({'copiado': str(DST.relative_to(ROOT)), 'MB': round(len(data) / 1048576, 2), **info},
                      ensure_ascii=False))
 

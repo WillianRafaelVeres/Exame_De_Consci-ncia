@@ -11,7 +11,15 @@ import * as SQLite from 'expo-sqlite';
 import { Asset } from 'expo-asset';
 import { getString, setString } from '../services/storage';
 import { BREVIARIO_DB } from './dbManifest';
-import { BreviarioRepository, type SqlAdapter } from './repository';
+import { BreviarioRepository, type ContentPatch, type SqlAdapter } from './repository';
+import contentPatchJson from './contentPatch.json';
+
+/** Pacote de atualização de conteúdo (Etapa 11), enviado junto com o código. */
+export const CONTENT_PATCH = contentPatchJson as unknown as ContentPatch;
+
+function repository(db: SQLite.SQLiteDatabase): BreviarioRepository {
+  return new BreviarioRepository(adapter(db), { patch: CONTENT_PATCH, baseSha256: BREVIARIO_DB.sha256 });
+}
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const DB_ASSET: number = require('../../assets/breviario/breviario.db');
@@ -52,7 +60,7 @@ async function openBreviario(): Promise<BreviarioRepository> {
     }
   }
   await removePreviousVersion(name);
-  return new BreviarioRepository(adapter(db));
+  return repository(db);
 }
 
 /**
@@ -70,7 +78,7 @@ async function openOnWeb(): Promise<BreviarioRepository> {
     const bytes = new Uint8Array(await res.arrayBuffer());
     const db = await SQLite.deserializeDatabaseAsync(bytes);
     if (!(await matchesManifest(db))) throw new Error('banco não confere com o manifesto');
-    return new BreviarioRepository(adapter(db));
+    return repository(db);
   } catch (err) {
     if (__DEV__) console.warn('Breviário (web):', err);
     throw new BreviarioUnavailableError(unavailable);

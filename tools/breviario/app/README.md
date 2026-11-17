@@ -3,6 +3,9 @@
 | Arquivo | Para quê |
 |---|---|
 | `exportar.py` | Copia `build/breviario/breviario-app.db` para `assets/breviario/breviario.db` e gera `src/breviario/dbManifest.ts`. Antes de copiar, confere a integridade do SQLite, roda `conferir.py` e garante que nenhuma linha em inglês ficou. |
+| `gerar_atualizacao.py` | Etapa 11: gera `src/breviario/contentPatch.json`, o pacote de atualização enviado por OTA, comparando o banco novo com o banco empacotado. Veja `docs/breviario/etapa-11-atualizacoes.md`. |
+| `testar_atualizacao.mjs` | Confere que banco empacotado + pacote = banco novo, em todas as horas. |
+| `testar_aprendizado.mjs` | Etapa 10: confere as explicações do modo de aprendizado em todas as horas. |
 | `testar_repositorio.mjs` | Testa `src/breviario/repository.ts` contra o banco real, com `node:sqlite` (Node 22.6 ou mais novo). Compara cada hora com uma leitura independente do banco e confere o calendário, os casos de borda e o tempo das consultas. |
 
 ```bash

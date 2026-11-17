@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { BREVIARIO_DB } from '../../src/breviario';
+import { CONTENT_PATCH } from '../../src/breviario/database';
 import { breviarioColors } from '../../src/breviario/ui/colors';
 import { formatNumericDate } from '../../src/breviario/ui/format';
 
@@ -17,6 +18,11 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+
+// pacote de atualização de conteúdo (Etapa 11), se for deste banco
+const PATCH = CONTENT_PATCH.base === BREVIARIO_DB.sha256 ? CONTENT_PATCH : null;
+const REVIEWS = PATCH?.reviews ?? BREVIARIO_DB.ptReviews;
+const PT_BUILT = PATCH?.ptLayerBuiltAt || BREVIARIO_DB.ptLayerBuiltAt;
 
 function isoDay(ts: string): string {
   return ts ? formatNumericDate(ts.slice(0, 10)) : '—';
@@ -61,7 +67,7 @@ export default function CreditosScreen() {
             label={`Rascunho de tradução feito por inteligência artificial (Claude, da Anthropic) a partir do latim — ainda não revisado. São ${BREVIARIO_DB.ptDrafts.toLocaleString('pt-BR')} trechos, marcados na margem quando a opção "Destacar rascunhos de tradução" está ligada.`}
           />
           <P>
-            Trechos revisados e aprovados até agora: {BREVIARIO_DB.ptReviews.toLocaleString('pt-BR')}. A revisão
+            Trechos revisados e aprovados até agora: {REVIEWS.toLocaleString('pt-BR')}. A revisão
             continua e chega pelas atualizações do app.
           </P>
         </Section>
@@ -84,7 +90,8 @@ export default function CreditosScreen() {
 
         <Section title="Versão do conteúdo">
           <Text style={styles.small}>
-            Banco {BREVIARIO_DB.sha256.slice(0, 12)} · tradução de {isoDay(BREVIARIO_DB.ptLayerBuiltAt)} · motor{' '}
+            Banco {BREVIARIO_DB.sha256.slice(0, 12)} · tradução de {isoDay(PT_BUILT)}
+            {PATCH && PATCH.version > 0 ? ` · atualização ${PATCH.version}` : ''} · motor{' '}
             {BREVIARIO_DB.engineId.slice(0, 7)}
           </Text>
         </Section>

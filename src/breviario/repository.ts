@@ -99,6 +99,30 @@ export interface DbInfo {
   ptLayerBuiltAt: string | null;
   ptDrafts: number;
   ptReviews: number;
+  /** versão do pacote de atualização aplicado (0 = só o banco empacotado) */
+  contentVersion: number;
+}
+
+/**
+ * Pacote de atualização de conteúdo (Etapa 11): diferenças da coluna portuguesa e dos nomes em
+ * relação ao banco empacotado, geradas por tools/breviario/app/gerar_atualizacao.py e enviadas
+ * junto com o código (EAS Update). Só vale para o banco cujo SHA-256 é `base`.
+ */
+export interface ContentPatch {
+  base: string;
+  version: number;
+  builtAt?: string;
+  ptLayerBuiltAt?: string;
+  reviews?: number;
+  /** linhas novas: [kind, runs em JSON]; referenciadas como -1, -2, … em `blocks` */
+  lines: [string, string][];
+  /**
+   * id do bloco -> [ids das linhas portuguesas separados por vírgula, pt_status], ou só o pt_status
+   * quando as linhas não mudaram (aprovações)
+   */
+  blocks: Record<string, [string, string] | string>;
+  /** id do nome -> nome em português */
+  names: Record<string, string | null>;
 }
 
 // ---------------------------------------------------------------- utilidades
@@ -169,10 +193,25 @@ export class BreviarioRepository {
   private info: DbInfo | null = null;
   /** limite do cache de linhas (as linhas do ordinário e do saltério se repetem muito) */
   private readonly maxLines: number;
+  private readonly patch: ContentPatch | null;
 
-  constructor(db: SqlAdapter, options: { maxCachedLines?: number } = {}) {
+  /**
+   * @param options.patch pacote de atualização de conteúdo; só é usado se `patch.base` for igual a
+   *   `options.baseSha256` (o SHA-256 do banco aberto). Caso contrário, é ignorado.
+   */
+  constructor(
+    db: SqlAdapter,
+    options: { maxCachedLines?: number; patch?: ContentPatch | null; baseSha256?: string } = {},
+  ) {
     this.db = db;
     this.maxLines = options.maxCachedLines ?? 20000;
+    const p = options.patch;
+    this.patch = p && options.baseSha256 && p.base === options.baseSha256 ? p : null;
+  }
+
+  /** O pacote de atualização está em uso? */
+  get patchVersion(): number {
+    return this.patch?.version ?? 0;
   }
 
   /** Metadados do banco (período coberto, versão, origem). */
@@ -186,9 +225,10 @@ export class BreviarioRepository {
       rangeEnd: m.get('range_end') ?? '',
       engineId: m.get('engine_id') ?? m.get('do_commit') ?? '',
       builtAt: m.get('built_at') ?? '',
-      ptLayerBuiltAt: m.get('pt_layer_built_at') ?? null,
+      ptLayerBuiltAt: this.patch?.ptLayerBuiltAt || (m.get('pt_layer_built_at') ?? null),
       ptDrafts: Number(m.get('pt_layer_drafts') ?? 0),
-      ptReviews: Number(m.get('pt_layer_reviews') ?? 0),
+      ptReviews: this.patch?.reviews ?? Number(m.get('pt_layer_reviews') ?? 0),
+      contentVersion: this.patch?.version ?? 0,
     };
     return this.info;
   }
@@ -253,6 +293,17 @@ export class BreviarioRepository {
         `SELECT id, la, pt, pt_status FROM block WHERE id IN (${placeholders(missing.length)})`,
         missing,
       );
+      if (this.patch) {
+        for (const r of rows) {
+          const p = this.patch.blocks[String(r.id)];
+          if (typeof p === 'string') {
+            r.pt_status = p;
+          } else if (p) {
+            r.pt = p[0];
+            r.pt_status = p[1];
+          }
+        }
+      }
       const lineIds = new Set<number>();
       for (const r of rows) {
         for (const id of ids(r.la)) lineIds.add(id);
@@ -283,6 +334,12 @@ export class BreviarioRepository {
     const out = new Map<number, Line>();
     const missing: number[] = [];
     for (const id of lineIds) {
+      if (id < 0) {
+        // linha nova trazida pelo pacote de atualização
+        const p = this.patch?.lines[-id - 1];
+        if (p) out.set(id, { kind: p[0] as LineKind, runs: JSON.parse(p[1]) as Run[] });
+        continue;
+      }
       const l = this.lines.get(id);
       if (l) out.set(id, l);
       else missing.push(id);
@@ -324,6 +381,12 @@ export class BreviarioRepository {
   private async loadNames(): Promise<Map<number, NameRow>> {
     if (this.names) return this.names;
     const rows = await this.db.getAll<NameRow>('SELECT id, la, pt FROM name', []);
+    if (this.patch) {
+      for (const r of rows) {
+        const key = String(r.id);
+        if (key in this.patch.names) r.pt = this.patch.names[key];
+      }
+    }
     this.names = new Map(rows.map((r) => [r.id, r]));
     return this.names;
   }
