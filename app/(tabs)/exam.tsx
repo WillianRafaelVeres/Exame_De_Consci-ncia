@@ -1,13 +1,21 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
+import { getExamProfile, isProfileSet } from '../../src/services/examProfile';
 
 export default function ExamTabScreen() {
   const router = useRouter();
+  const [profileMissing, setProfileMissing] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      getExamProfile().then((profile) => setProfileMissing(!isProfileSet(profile)));
+    }, [])
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -25,20 +33,53 @@ export default function ExamTabScreen() {
           end={{ x: 1, y: 1 }}
           style={styles.primaryCard}
         >
-          <Text style={styles.primaryTitle}>Iniciar Novo Exame</Text>
+          <Text style={styles.primaryTitle}>Exame diário</Text>
           <Text style={styles.primaryText}>
-            Oracao inicial, reflexao do dia, dez mandamentos, pecados capitais
-            e ato de contricao.
+            Os dez mandamentos, omissões, raízes e ato de contrição.
           </Text>
           <TouchableOpacity
             style={styles.primaryPill}
-            onPress={() => router.push('/exam')}
+            onPress={() => router.push('/exam?mode=daily')}
             activeOpacity={0.82}
           >
             <Feather name="play" size={16} color={theme.colors.black} />
-            <Text style={styles.primaryPillText}>Comecar agora</Text>
+            <Text style={styles.primaryPillText}>Começar agora</Text>
           </TouchableOpacity>
         </LinearGradient>
+
+        <TouchableOpacity
+          style={styles.profileCard}
+          onPress={() => router.push('/exam?mode=confession')}
+          activeOpacity={0.76}
+        >
+          <Feather name="shield" size={20} color={theme.colors.accent} />
+          <View style={styles.profileText}>
+            <Text style={styles.infoTitle}>Exame para a confissão</Text>
+            <Text style={styles.infoSub}>
+              Completo, desde a última confissão: além do exame diário, inclui os
+              preceitos da Igreja e a última confissão.
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={theme.colors.textMuted} />
+        </TouchableOpacity>
+
+        {profileMissing && (
+          <TouchableOpacity
+            style={styles.profileCard}
+            onPress={() => router.push('/(tabs)/settings')}
+            activeOpacity={0.76}
+          >
+            <Feather name="user" size={20} color={theme.colors.accent} />
+            <View style={styles.profileText}>
+              <Text style={styles.infoTitle}>Personalize seu exame</Text>
+              <Text style={styles.infoSub}>
+                Informe seu estado de vida para ver só as perguntas que se aplicam
+                a você.
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={theme.colors.textMuted} />
+          </TouchableOpacity>
+        )}
 
         <View style={styles.grid}>
           <ExamInfoCard
@@ -102,6 +143,20 @@ function ExamInfoCard({
 }
 
 const styles = StyleSheet.create({
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.accent + '44',
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  profileText: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

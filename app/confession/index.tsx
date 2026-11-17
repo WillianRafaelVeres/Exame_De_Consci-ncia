@@ -23,20 +23,17 @@ import { createConfession, getLastConfession } from '../../src/db/queries/confes
 import { daysBetween, formatRelative, todayISO } from '../../src/utils/date';
 import { useAppStore } from '../../src/store/appStore';
 import { useVaultAuth } from '../../src/context/VaultAuthContext';
+import {
+  CapitalSinId,
+  capitalSinExam,
+  rootsForRecord,
+} from '../../src/data/examContent';
+import {
+  SIN_SOURCE_GROUP_LABEL,
+  SIN_SOURCE_ORDER,
+} from '../../src/constants/sinSources';
 
-const TYPE_ORDER: SinSourceType[] = [
-  'commandment',
-  'capital_sin',
-  'state_of_life',
-  'manual',
-];
 
-const TYPE_LABELS: Record<SinSourceType, string> = {
-  commandment: 'Mandamentos',
-  capital_sin: 'Pecados Capitais',
-  state_of_life: 'Estado de Vida',
-  manual: 'Outras anotacoes',
-};
 
 const QUICK_GUIDE = [
   'Faca o sinal da cruz.',
@@ -71,6 +68,31 @@ function groupSins(sins: Sin[]) {
   }, {} as Record<SinSourceType, Record<string, Sin[]>>);
 }
 
+const MAX_FREQUENT = 3;
+
+/** Faltas marcadas em mais de um exame desde a última confissão. */
+function frequentSins(sins: Sin[]): Sin[] {
+  return sins
+    .filter((sin) => sin.count >= 2)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, MAX_FREQUENT);
+}
+
+/** Raiz (pecado capital) mais presente, pesando quantas vezes cada falta voltou. */
+function mainRoot(sins: Sin[]) {
+  const counts: Partial<Record<CapitalSinId, number>> = {};
+  for (const sin of sins) {
+    for (const root of rootsForRecord(sin.sourceId, sin.text)) {
+      counts[root] = (counts[root] ?? 0) + sin.count;
+    }
+  }
+  const [top] = (Object.entries(counts) as [CapitalSinId, number][]).sort(
+    (a, b) => b[1] - a[1]
+  );
+  if (!top || top[1] < 2) return null;
+  return capitalSinExam.find((source) => source.rootId === top[0]) ?? null;
+}
+
 export default function ConfessionScreen() {
   const router = useRouter();
   const { resetAfterConfession } = useAppStore();
@@ -99,6 +121,8 @@ export default function ConfessionScreen() {
   }, [vaultUnlocked, loadData]);
 
   const grouped = useMemo(() => groupSins(sins), [sins]);
+  const repeated = useMemo(() => frequentSins(sins), [sins]);
+  const rootSource = useMemo(() => mainRoot(sins), [sins]);
   const daysSince = lastConfessionDate
     ? daysBetween(lastConfessionDate, todayISO())
     : null;
@@ -191,6 +215,32 @@ export default function ConfessionScreen() {
           </Text>
         </View>
 
+        {(repeated.length > 0 || rootSource) && (
+          <View style={styles.sinsSection}>
+            <Text style={styles.sectionTitle}>Sua luta principal</Text>
+            <View style={styles.groupCard}>
+              <Text style={styles.patternIntro}>
+                O que mais se repete costuma revelar o pecado principal. Vale
+                falar disso com o confessor.
+              </Text>
+              {repeated.map((sin) => (
+                <View key={sin.id} style={styles.sinRow}>
+                  <Text style={styles.sinBullet}>-</Text>
+                  <Text style={styles.sinText}>
+                    {sin.text} (marcada em {sin.count} exames)
+                  </Text>
+                </View>
+              ))}
+              {rootSource && (
+                <Text style={styles.patternRoot}>
+                  Raiz mais presente: {rootSource.title}. Virtude a cultivar:{' '}
+                  {rootSource.virtue}. Um passo: {rootSource.howToImprove[0]}
+                </Text>
+              )}
+            </View>
+          </View>
+        )}
+
         <View style={styles.sinsSection}>
           <Text style={styles.sectionTitle}>Registros para confessar</Text>
           {sins.length === 0 ? (
@@ -201,9 +251,9 @@ export default function ConfessionScreen() {
               </Text>
             </View>
           ) : (
-            TYPE_ORDER.filter((type) => grouped[type]).map((type) => (
+            SIN_SOURCE_ORDER.filter((type) => grouped[type]).map((type) => (
               <View key={type} style={styles.typeBlock}>
-                <Text style={styles.typeTitle}>{TYPE_LABELS[type]}</Text>
+                <Text style={styles.typeTitle}>{SIN_SOURCE_GROUP_LABEL[type]}</Text>
                 {Object.entries(grouped[type]).map(([group, groupSins]) => (
                   <View key={group} style={styles.groupCard}>
                     <Text style={styles.groupTitle}>{group}</Text>
@@ -343,6 +393,20 @@ const styles = StyleSheet.create({
   },
   sinsSection: {
     marginBottom: theme.spacing.md,
+  },
+  patternIntro: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSize.sm,
+    lineHeight: 20,
+    fontStyle: 'italic',
+    marginBottom: theme.spacing.sm,
+  },
+  patternRoot: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.sm,
+    lineHeight: 20,
+    fontWeight: '600',
+    marginTop: theme.spacing.sm,
   },
   typeBlock: {
     marginBottom: theme.spacing.sm,

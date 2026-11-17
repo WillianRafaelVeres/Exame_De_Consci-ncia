@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { Button } from '../../src/components/Button';
@@ -23,15 +23,54 @@ import {
   gratitudeReflections,
   heavenReflectionIntro,
   questionKey,
+  questionRecordText,
   questionsByRoot,
 } from '../../src/data/examContent';
 import { upsertExam } from '../../src/db/queries/exams';
 import { createSin, decrementSin, getSin } from '../../src/db/queries/sins';
-import { Sin } from '../../src/types';
-import { todayISO } from '../../src/utils/date';
+import { getLastConfession } from '../../src/db/queries/confessions';
+import { ExamProfile, Sin, SinSourceType } from '../../src/types';
+import { formatRelative, todayISO } from '../../src/utils/date';
 import { useDatabase } from '../../src/hooks/useDatabase';
+import { SIN_SOURCE_GROUP_LABEL } from '../../src/constants/sinSources';
+import {
+  appliesToProfile,
+  getExamProfile,
+} from '../../src/services/examProfile';
+import {
+  ExamPurpose,
+  PURPOSE_REVIEW_OPTIONS,
+  PurposeReview,
+  addPurpose,
+  getLastUnfinishedPurpose,
+  getPendingPurpose,
+  reviewPurpose,
+} from '../../src/services/examPurpose';
 
 type Stage = 'opening' | 'gratitude' | 'content' | 'contrition';
+
+/**
+ * daily: exame rápido do dia (mandamentos em resumo, omissões e raízes).
+ * confession: exame completo, desde a última confissão, com preceitos da
+ * Igreja e a revisão da última confissão.
+ */
+export type ExamMode = 'daily' | 'confession';
+
+type ExamStep =
+  | { kind: 'source'; id: string; source: ExamSource }
+  | {
+      kind: 'group';
+      id: string;
+      title: string;
+      subtitle: string;
+      sources: ExamSource[];
+    };
+
+interface NoteTarget {
+  type: SinSourceType;
+  id: string;
+  title: string;
+}
 
 const openingPrayer = `Em nome do Pai, do Filho e do Espírito Santo. Amém.
 
@@ -57,13 +96,79 @@ Amém.`;
 
 function sourceSection(source: ExamSource): string {
   if (source.type === 'commandment') return 'Dez Mandamentos';
-  if (source.type === 'capital_sin') return 'Pecados Capitais';
-  return 'Exame diário';
+  return SIN_SOURCE_GROUP_LABEL[source.type];
 }
 
-function normalizeQuestionText(question: string): string {
-  return question.endsWith('?') ? question.slice(0, -1) + '.' : question;
+/** Blocos que só entram no exame para a confissão. */
+const CONFESSION_ONLY_TYPES: SinSourceType[] = ['church_precept', 'confession'];
+
+/**
+ * Monta o exame desta pessoa: tira as perguntas que não se aplicam ao seu
+ * estado de vida e, no modo diário, os blocos próprios da confissão.
+ * Os dez mandamentos aparecem sempre, nos dois modos.
+ */
+function buildExamSources(profile: ExamProfile, mode: ExamMode): ExamSource[] {
+  return fullExamContent
+    .filter((source) => mode === 'confession' || !CONFESSION_ONLY_TYPES.includes(source.type))
+    .map((source) => ({
+      ...source,
+      questions: source.questions.filter((question) =>
+        appliesToProfile(question.audience, profile)
+      ),
+    }))
+    .filter((source) => source.questions.length > 0);
 }
+
+/**
+ * Cada mandamento e cada bloco é uma tela, com todas as perguntas à vista.
+ * Só no modo diário os pecados capitais ficam juntos na tela "Raízes".
+ */
+function buildSteps(sources: ExamSource[], mode: ExamMode): ExamStep[] {
+  if (mode === 'confession') {
+    return sources.map((source) => ({ kind: 'source', id: source.id, source }));
+  }
+  const capitals = sources.filter((source) => source.type === 'capital_sin');
+  const others = sources.filter((source) => source.type !== 'capital_sin');
+  return [
+    ...others.map((source): ExamStep => ({ kind: 'source', id: source.id, source })),
+    {
+      kind: 'group',
+      id: 'roots',
+      title: 'Raízes',
+      subtitle:
+        'Veja de onde vieram as faltas deste exame e, se quiser, examine as motivações de cada raiz.',
+      sources: capitals,
+    },
+  ];
+}
+
+function nextButtonTitle(steps: ExamStep[], index: number): string {
+  const current = steps[index];
+  const next = steps[index + 1];
+  if (!next) return 'Ato de contrição';
+  if (next.kind === 'group') return next.title;
+  if (next.source.type === 'commandment') return 'Próximo mandamento';
+  if (current.kind === 'group' || next.source.type !== current.source.type) {
+    return sourceSection(next.source);
+  }
+  return 'Próximo';
+}
+
+function noteTargetFor(step: ExamStep): NoteTarget {
+  if (step.kind === 'source') {
+    return { type: step.source.type, id: step.source.id, title: step.source.title };
+  }
+  return { type: 'manual', id: `daily_${step.id}`, title: 'Anotação do exame' };
+}
+
+/** Perguntas de matéria grave, pela chave usada no exame. */
+const graveQuestionKeys = new Set(
+  fullExamContent.flatMap((source) =>
+    source.questions
+      .filter((question) => question.grave)
+      .map((question) => questionKey(source.id, question.id))
+  )
+);
 
 /** Para cada pergunta do exame, as raízes (pecados capitais) a que ela pertence. */
 const rootsByQuestionKey: Record<string, CapitalSinId[]> = (() => {
@@ -83,39 +188,96 @@ const rootsByQuestionKey: Record<string, CapitalSinId[]> = (() => {
   return map;
 })();
 
+const MAX_PURPOSE_SUGGESTIONS = 4;
+
+/**
+ * Sugestões de propósito: primeiro manter um propósito não cumprido, depois
+ * as dos pontos em que houve faltas e as da raiz mais presente. Sem faltas,
+ * as do 1º mandamento.
+ */
+function purposeSuggestions(
+  sources: ExamSource[],
+  checked: Record<string, string>,
+  topRoot: CapitalSinId | undefined,
+  unfinished: ExamPurpose | null
+): string[] {
+  const withFaults = sources
+    .map((source) => ({
+      source,
+      count: source.questions.filter((q) => checked[questionKey(source.id, q.id)]).length,
+    }))
+    .filter((item) => item.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .map((item) => item.source);
+  const rootSource = capitalSinExam.find((source) => source.rootId === topRoot);
+  const fromFaults = [
+    ...withFaults.flatMap((source) => source.howToImprove.slice(0, 2)),
+    ...(rootSource ? rootSource.howToImprove.slice(0, 2) : []),
+  ];
+  const pool = [
+    ...(unfinished ? [unfinished.text] : []),
+    ...(fromFaults.length ? fromFaults : fullExamContent[0].howToImprove),
+  ];
+  return Array.from(new Set(pool)).slice(0, MAX_PURPOSE_SUGGESTIONS);
+}
+
 export default function ExamScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const mode: ExamMode = params.mode === 'confession' ? 'confession' : 'daily';
   const { refreshAppState } = useDatabase();
   const [stage, setStage] = useState<Stage>('opening');
-  const [sourceIndex, setSourceIndex] = useState(0);
+  const [stepIndex, setStepIndex] = useState(0);
   const [freeText, setFreeText] = useState('');
-  const [recordsBySource, setRecordsBySource] = useState<Record<string, Sin[]>>({});
+  const [recordsByTarget, setRecordsByTarget] = useState<Record<string, Sin[]>>({});
   const [checkedRecords, setCheckedRecords] = useState<Record<string, string>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [sessionId] = useState(() => `${todayISO()}_${Date.now()}`);
+  const [sources, setSources] = useState<ExamSource[] | null>(null);
+  const [lastConfessionDate, setLastConfessionDate] = useState<string | null>(null);
+  const [pendingPurpose, setPendingPurpose] = useState<ExamPurpose | null>(null);
+  const [pendingReview, setPendingReview] = useState<PurposeReview | null>(null);
+  const [unfinishedPurpose, setUnfinishedPurpose] = useState<ExamPurpose | null>(null);
+  const [chosenPurpose, setChosenPurpose] = useState<string | null>(null);
+  const [customPurpose, setCustomPurpose] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      getExamProfile(),
+      getLastConfession(),
+      getPendingPurpose(),
+      getLastUnfinishedPurpose(),
+    ]).then(([profile, lastConfession, pending, unfinished]) => {
+      if (!active) return;
+      setSources(buildExamSources(profile, mode));
+      setLastConfessionDate(lastConfession?.date ?? null);
+      setPendingPurpose(pending);
+      setUnfinishedPurpose(unfinished);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mode]);
+
+  const steps = useMemo(() => buildSteps(sources ?? [], mode), [sources, mode]);
 
   const reflection = useMemo(
     () => gratitudeReflections[Math.floor(Math.random() * gratitudeReflections.length)],
     []
   );
 
-  const currentSource = fullExamContent[sourceIndex];
-  const totalSteps = fullExamContent.length + 3;
+  const currentStepData = steps[stepIndex];
+  const totalSteps = steps.length + 3;
   const currentStep = useMemo(() => {
     if (stage === 'opening') return 1;
     if (stage === 'gratitude') return 2;
-    if (stage === 'content') return sourceIndex + 3;
+    if (stage === 'content') return stepIndex + 3;
     return totalSteps;
-  }, [sourceIndex, stage, totalSteps]);
+  }, [stepIndex, stage, totalSteps]);
   const progress = currentStep / totalSteps;
-  const currentRecords = currentSource
-    ? recordsBySource[currentSource.id] ?? []
-    : [];
-
-  const markedForCurrentRoot = currentSource?.rootId
-    ? (questionsByRoot[currentSource.rootId] ?? []).filter(
-        (item) => checkedRecords[item.key]
-      )
-    : [];
+  const noteTarget = currentStepData ? noteTargetFor(currentStepData) : null;
+  const currentRecords = noteTarget ? recordsByTarget[noteTarget.id] ?? [] : [];
 
   const rootSummary = useMemo(() => {
     const counts: Partial<Record<CapitalSinId, number>> = {};
@@ -129,21 +291,54 @@ export default function ExamScreen() {
       .map(([root, count]) => ({ root, title: capitalSinTitle(root), count }));
   }, [checkedRecords]);
 
-  const addRecordToState = (sourceId: string, record: Sin) => {
-    setRecordsBySource((prev) => ({
+  const hasGraveMarked = Object.keys(checkedRecords).some((key) =>
+    graveQuestionKeys.has(key)
+  );
+
+  /** Propósito anterior que não foi cumprido por inteiro, para oferecer manter. */
+  const purposeToKeep =
+    pendingPurpose && (pendingReview === 'partly' || pendingReview === 'missed')
+      ? pendingPurpose
+      : pendingPurpose
+      ? null
+      : unfinishedPurpose;
+
+  const suggestions = useMemo(
+    () =>
+      purposeSuggestions(sources ?? [], checkedRecords, rootSummary[0]?.root, purposeToKeep),
+    [sources, checkedRecords, rootSummary, purposeToKeep]
+  );
+
+  const handleReviewPurpose = async (review: PurposeReview) => {
+    if (!pendingPurpose) return;
+    setPendingReview(review);
+    await reviewPurpose(pendingPurpose.id, review);
+  };
+
+  const purposeToSave = chosenPurpose === 'custom' ? customPurpose.trim() : chosenPurpose;
+
+  const markedForRoot = (root: CapitalSinId) =>
+    (questionsByRoot[root] ?? []).filter((item) => checkedRecords[item.key]);
+
+  const checkedCount = (source: ExamSource) =>
+    source.questions.filter((question) => checkedRecords[questionKey(source.id, question.id)])
+      .length;
+
+  const addRecordToState = (targetId: string, record: Sin) => {
+    setRecordsByTarget((prev) => ({
       ...prev,
-      [sourceId]: [
-        ...(prev[sourceId] ?? []).filter((item) => item.id !== record.id),
+      [targetId]: [
+        ...(prev[targetId] ?? []).filter((item) => item.id !== record.id),
         record,
       ],
     }));
   };
 
   const removeRecordFromState = (recordId: string) => {
-    setRecordsBySource((prev) => {
+    setRecordsByTarget((prev) => {
       const next: Record<string, Sin[]> = {};
-      for (const [sourceId, records] of Object.entries(prev)) {
-        next[sourceId] = records.filter((record) => record.id !== recordId);
+      for (const [targetId, records] of Object.entries(prev)) {
+        next[targetId] = records.filter((record) => record.id !== recordId);
       }
       return next;
     });
@@ -173,7 +368,7 @@ export default function ExamScreen() {
         sourceType: source.type,
         sourceId: source.id,
         sourceTitle: source.title,
-        text: normalizeQuestionText(question.text),
+        text: questionRecordText(question.text),
         fromQuestion: true,
         needsConfession: true,
       });
@@ -190,13 +385,13 @@ export default function ExamScreen() {
 
   const handleAddFreeNote = async () => {
     const text = freeText.trim();
-    if (!currentSource || !text) return;
+    if (!noteTarget || !text) return;
 
     const id = await createSin({
       date: todayISO(),
-      sourceType: currentSource.type,
-      sourceId: currentSource.id,
-      sourceTitle: currentSource.title,
+      sourceType: noteTarget.type,
+      sourceId: noteTarget.id,
+      sourceTitle: noteTarget.title,
       text,
       fromQuestion: false,
       needsConfession: true,
@@ -204,7 +399,7 @@ export default function ExamScreen() {
 
     const record = await getSin(id);
     if (record) {
-      addRecordToState(currentSource.id, record);
+      addRecordToState(noteTarget.id, record);
     }
     setFreeText('');
     await refreshAppState();
@@ -225,20 +420,34 @@ export default function ExamScreen() {
 
   const handleNext = () => {
     setFreeText('');
-    if (sourceIndex < fullExamContent.length - 1) {
-      setSourceIndex((prev) => prev + 1);
+    if (stepIndex < steps.length - 1) {
+      setStepIndex((prev) => prev + 1);
       return;
     }
     setStage('contrition');
   };
 
   const handleComplete = async () => {
+    if (purposeToSave) {
+      await addPurpose(purposeToSave);
+    }
     await upsertExam(todayISO(), {
       stepReached: totalSteps,
       completed: true,
       notes: null,
     });
     await refreshAppState();
+    if (mode === 'confession') {
+      Alert.alert(
+        'Exame concluído',
+        'Suas faltas marcadas já estão na lista para a confissão.',
+        [
+          { text: 'Agora não', onPress: () => router.replace('/(tabs)') },
+          { text: 'Ver lista', onPress: () => router.replace('/confession') },
+        ]
+      );
+      return;
+    }
     Alert.alert('Exame concluído', 'Exame de consciência concluído.', [
       { text: 'OK', onPress: () => router.replace('/(tabs)') },
     ]);
@@ -250,6 +459,99 @@ export default function ExamScreen() {
       { text: 'Sair', onPress: () => router.back() },
     ]);
   };
+
+  const renderQuestions = (source: ExamSource) =>
+    source.questions.map((question) => {
+      const checked = Boolean(checkedRecords[questionKey(source.id, question.id)]);
+      return (
+        <TouchableOpacity
+          key={question.id}
+          style={[styles.questionRow, checked && styles.questionRowChecked]}
+          activeOpacity={0.75}
+          onPress={() => handleToggleQuestion(source, question)}
+        >
+          <View style={[styles.checkBox, checked && styles.checkBoxActive]}>
+            {checked && <Feather name="check" size={14} color={theme.colors.background} />}
+          </View>
+          <View style={styles.questionBody}>
+            <Text style={[styles.questionText, checked && styles.questionTextChecked]}>
+              {question.text}
+            </Text>
+            {question.grave && <Text style={styles.graveTag}>Matéria grave</Text>}
+            {question.hint && (question.hint.show === 'always' || checked) && (
+              <Text style={styles.questionHint}>{question.hint.text}</Text>
+            )}
+          </View>
+        </TouchableOpacity>
+      );
+    });
+
+  const renderRootCard = (root: CapitalSinId) => {
+    const marked = markedForRoot(root);
+    return (
+      <View style={styles.rootCard}>
+        <Text style={styles.rootCardTitle}>Faltas deste exame que nascem desta raiz</Text>
+        {marked.length > 0 ? (
+          marked.map((item) => (
+            <Text key={item.key} style={styles.rootCardItem}>
+              • {questionRecordText(item.text)}
+            </Text>
+          ))
+        ) : (
+          <Text style={styles.rootCardEmpty}>
+            Nenhuma falta marcada está ligada a esta raiz.
+          </Text>
+        )}
+      </View>
+    );
+  };
+
+  const renderGroupRow = (source: ExamSource) => {
+    const isOpen = Boolean(expanded[source.id]);
+    const count = checkedCount(source) + (source.rootId ? markedForRoot(source.rootId).length : 0);
+    return (
+      <View key={source.id} style={[styles.groupRow, isOpen && styles.groupRowOpen]}>
+        <TouchableOpacity
+          style={styles.groupHeader}
+          activeOpacity={0.75}
+          onPress={() => setExpanded((prev) => ({ ...prev, [source.id]: !prev[source.id] }))}
+        >
+          <View style={styles.groupHeaderText}>
+            <Text style={styles.groupTitle}>{source.title}</Text>
+            <Text style={styles.groupSummary}>{source.subtitle}</Text>
+          </View>
+          {count > 0 && (
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>{count}</Text>
+            </View>
+          )}
+          <Feather
+            name={isOpen ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={theme.colors.textMuted}
+          />
+        </TouchableOpacity>
+        {isOpen && (
+          <View style={styles.groupBody}>
+            {source.rootId ? (
+              <>
+                {renderRootCard(source.rootId)}
+                <Text style={styles.sectionTitle}>Motivações e disposições</Text>
+              </>
+            ) : null}
+            {renderQuestions(source)}
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  const openingSubtitle =
+    mode === 'confession'
+      ? `Preparação para a confissão: examine todo o período desde a última confissão${
+          lastConfessionDate ? ` (${formatRelative(lastConfessionDate)})` : ''
+        }.`
+      : 'Exame diário: um olhar sincero sobre o dia, mandamento por mandamento.';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -279,7 +581,7 @@ export default function ExamScreen() {
         {stage === 'opening' && (
           <View>
             <Text style={styles.stepTitle}>Oração inicial</Text>
-            <Text style={styles.stepSubtitle}>Comece com calma e recolhimento.</Text>
+            <Text style={styles.stepSubtitle}>{openingSubtitle}</Text>
             <Text style={styles.prayerText}>{openingPrayer}</Text>
             <Button
               title="Começar"
@@ -292,10 +594,39 @@ export default function ExamScreen() {
 
         {stage === 'gratitude' && (
           <View>
-            <Text style={styles.stepTitle}>Gratidão do dia</Text>
+            <Text style={styles.stepTitle}>Gratidão</Text>
             <Text style={styles.stepSubtitle}>
-              Reconheça a graça recebida e olhe seu dia à luz da eternidade.
+              Reconheça a graça recebida e olhe sua vida à luz da eternidade.
             </Text>
+            {pendingPurpose && (
+              <View style={styles.purposeCard}>
+                <Text style={styles.rootCardTitle}>
+                  Seu propósito ({formatRelative(pendingPurpose.date)})
+                </Text>
+                <Text style={styles.purposeText}>{pendingPurpose.text}</Text>
+                {pendingReview ? (
+                  <Text style={styles.purposeReply}>
+                    {PURPOSE_REVIEW_OPTIONS.find((o) => o.value === pendingReview)?.reply}
+                  </Text>
+                ) : (
+                  <>
+                    <Text style={styles.purposeQuestion}>Como foi?</Text>
+                    <View style={styles.reviewRow}>
+                      {PURPOSE_REVIEW_OPTIONS.map((option) => (
+                        <TouchableOpacity
+                          key={option.value}
+                          style={styles.reviewButton}
+                          onPress={() => handleReviewPurpose(option.value)}
+                          activeOpacity={0.75}
+                        >
+                          <Text style={styles.reviewButtonText}>{option.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
+                )}
+              </View>
+            )}
             <View style={styles.reflectionCard}>
               <Feather name="sunrise" size={22} color={theme.colors.accent} />
               <Text style={styles.reflectionBody}>{heavenReflectionIntro}</Text>
@@ -305,67 +636,49 @@ export default function ExamScreen() {
               title="Continuar"
               variant="primary"
               onPress={() => setStage('content')}
+              disabled={!sources}
               style={styles.actionButton}
             />
           </View>
         )}
 
-        {stage === 'content' && currentSource && (
+        {stage === 'content' && currentStepData && (
           <View>
-            <Text style={styles.sourceKind}>{sourceSection(currentSource)}</Text>
-            <Text style={styles.stepTitle}>{currentSource.title}</Text>
-            <Text style={styles.sourceSubtitle}>{currentSource.subtitle}</Text>
-            <Text style={styles.explanation}>{currentSource.explanation}</Text>
+            {currentStepData.kind === 'source' ? (
+              <>
+                <Text style={styles.sourceKind}>{sourceSection(currentStepData.source)}</Text>
+                <Text style={styles.stepTitle}>{currentStepData.source.title}</Text>
+                <Text style={styles.sourceSubtitle}>{currentStepData.source.subtitle}</Text>
+                <Text style={styles.explanation}>{currentStepData.source.explanation}</Text>
 
-            <View style={styles.virtueCard}>
-              <Text style={styles.virtueLabel}>Virtude</Text>
-              <Text style={styles.virtueText}>{currentSource.virtue}</Text>
-            </View>
+                <View style={styles.virtueCard}>
+                  <Text style={styles.virtueLabel}>Virtude</Text>
+                  <Text style={styles.virtueText}>{currentStepData.source.virtue}</Text>
+                </View>
 
-            {currentSource.rootId && (
-              <View style={styles.rootCard}>
-                <Text style={styles.rootCardTitle}>
-                  Faltas de hoje que nascem desta raiz
+                {currentStepData.source.rootId && renderRootCard(currentStepData.source.rootId)}
+
+                <Text style={styles.sectionTitle}>
+                  {currentStepData.source.rootId ? 'Motivações e disposições' : 'Perguntas'}
                 </Text>
-                {markedForCurrentRoot.length > 0 ? (
-                  markedForCurrentRoot.map((item) => (
-                    <Text key={item.key} style={styles.rootCardItem}>
-                      • {normalizeQuestionText(item.text)}
+                {renderQuestions(currentStepData.source)}
+              </>
+            ) : (
+              <>
+                <Text style={styles.sourceKind}>Exame diário</Text>
+                <Text style={styles.stepTitle}>{currentStepData.title}</Text>
+                <Text style={styles.explanation}>{currentStepData.subtitle}</Text>
+                {currentStepData.id === 'roots' && rootSummary.length > 0 && (
+                  <View style={styles.rootCard}>
+                    <Text style={styles.rootCardTitle}>Raízes mais presentes neste exame</Text>
+                    <Text style={styles.rootCardItem}>
+                      {rootSummary.map((item) => `${item.title} (${item.count})`).join(' · ')}
                     </Text>
-                  ))
-                ) : (
-                  <Text style={styles.rootCardEmpty}>
-                    Nenhuma falta marcada nos mandamentos está ligada a esta raiz.
-                  </Text>
-                )}
-              </View>
-            )}
-
-            <Text style={styles.sectionTitle}>
-              {currentSource.rootId ? 'Motivações e disposições' : 'Perguntas'}
-            </Text>
-            {currentSource.questions.map((question) => {
-              const checked = Boolean(
-                checkedRecords[questionKey(currentSource.id, question.id)]
-              );
-              return (
-                <TouchableOpacity
-                  key={question.id}
-                  style={[styles.questionRow, checked && styles.questionRowChecked]}
-                  activeOpacity={0.75}
-                  onPress={() => handleToggleQuestion(currentSource, question)}
-                >
-                  <View style={[styles.checkBox, checked && styles.checkBoxActive]}>
-                    {checked && (
-                      <Feather name="check" size={14} color={theme.colors.background} />
-                    )}
                   </View>
-                  <Text style={[styles.questionText, checked && styles.questionTextChecked]}>
-                    {question.text}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+                )}
+                {currentStepData.sources.map(renderGroupRow)}
+              </>
+            )}
 
             <Text style={styles.sectionTitle}>Adicionar anotação</Text>
             <TextInput
@@ -387,9 +700,7 @@ export default function ExamScreen() {
 
             {currentRecords.length > 0 && (
               <View style={styles.currentNotesCard}>
-                <Text style={styles.currentNotesTitle}>
-                  Anotações deste item
-                </Text>
+                <Text style={styles.currentNotesTitle}>Anotações desta etapa</Text>
                 {currentRecords.map((record) => (
                   <View key={record.id} style={styles.currentNoteRow}>
                     <Text style={styles.currentNoteText}>
@@ -408,13 +719,7 @@ export default function ExamScreen() {
             )}
 
             <Button
-              title={
-                sourceIndex < fullExamContent.length - 1
-                  ? currentSource.type === 'commandment'
-                    ? 'Próximo mandamento'
-                    : 'Próximo'
-                  : 'Ato de contrição'
-              }
+              title={nextButtonTitle(steps, stepIndex)}
               variant="primary"
               onPress={handleNext}
               style={styles.actionButton}
@@ -427,13 +732,64 @@ export default function ExamScreen() {
             <Text style={styles.stepTitle}>Ato de contrição</Text>
             {rootSummary.length > 0 && (
               <View style={styles.rootCard}>
-                <Text style={styles.rootCardTitle}>Raízes mais presentes hoje</Text>
+                <Text style={styles.rootCardTitle}>Raízes mais presentes neste exame</Text>
                 <Text style={styles.rootCardItem}>
                   {rootSummary.map((item) => `${item.title} (${item.count})`).join(' · ')}
                 </Text>
               </View>
             )}
+            {hasGraveMarked && (
+              <View style={styles.graveCard}>
+                <Text style={styles.graveCardTitle}>Procure a confissão</Text>
+                <Text style={styles.rootCardItem}>
+                  Você marcou faltas em matéria grave. Se houve pleno conhecimento e
+                  consentimento deliberado, confesse-se antes de comungar. Até lá,
+                  faça um ato de contrição sincero e confie na misericórdia de Deus.
+                </Text>
+              </View>
+            )}
             <Text style={styles.prayerText}>{contritionPrayer}</Text>
+
+            <Text style={styles.sectionTitle}>Propósito para os próximos dias</Text>
+            <Text style={styles.explanation}>
+              Escolha um passo concreto. No próximo exame você poderá dizer como foi.
+            </Text>
+            {[...suggestions, 'custom'].map((option) => {
+              const active = chosenPurpose === option;
+              const label =
+                option === 'custom'
+                  ? 'Escrever o meu propósito'
+                  : option === purposeToKeep?.text
+                  ? `Manter: ${option}`
+                  : option;
+              return (
+                <TouchableOpacity
+                  key={option}
+                  style={[styles.questionRow, active && styles.purposeOptionActive]}
+                  onPress={() => setChosenPurpose(active ? null : option)}
+                  activeOpacity={0.75}
+                >
+                  <View style={[styles.radioCircle, active && styles.radioCircleActive]}>
+                    {active && <View style={styles.radioDot} />}
+                  </View>
+                  <Text style={[styles.questionText, active && styles.questionTextChecked]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            {chosenPurpose === 'custom' && (
+              <TextInput
+                style={styles.noteInput}
+                placeholder="Meu propósito é..."
+                placeholderTextColor={theme.colors.textMuted}
+                value={customPurpose}
+                onChangeText={setCustomPurpose}
+                multiline
+                textAlignVertical="top"
+              />
+            )}
+
             <Button
               title="Concluir exame"
               variant="primary"
@@ -449,6 +805,117 @@ export default function ExamScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
+  purposeCard: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.accent + '66',
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    gap: theme.spacing.xs,
+  },
+  purposeText: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.md,
+    fontWeight: '600',
+    lineHeight: 22,
+  },
+  purposeQuestion: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.fontSize.sm,
+    marginTop: theme.spacing.xs,
+  },
+  purposeReply: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSize.sm,
+    fontStyle: 'italic',
+    marginTop: theme.spacing.xs,
+  },
+  reviewRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+  },
+  reviewButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.background,
+  },
+  reviewButtonText: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.sm,
+    fontWeight: '600',
+  },
+  purposeOptionActive: {
+    borderColor: theme.colors.accent,
+  },
+  radioCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: theme.colors.textMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioCircleActive: { borderColor: theme.colors.accent },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: theme.colors.accent,
+  },
+  groupRow: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    marginBottom: theme.spacing.sm,
+  },
+  groupRowOpen: {
+    borderColor: theme.colors.accent + '44',
+  },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    padding: theme.spacing.md,
+  },
+  groupHeaderText: {
+    flex: 1,
+    gap: 2,
+  },
+  groupTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSize.md,
+    fontWeight: '700',
+  },
+  groupSummary: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.fontSize.sm,
+    lineHeight: 19,
+  },
+  groupBody: {
+    paddingHorizontal: theme.spacing.sm,
+    paddingBottom: theme.spacing.xs,
+  },
+  countBadge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    backgroundColor: theme.colors.warning,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countBadgeText: {
+    color: theme.colors.background,
+    fontSize: theme.fontSize.xs,
+    fontWeight: '800',
+  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -628,8 +1095,41 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.warning,
     borderColor: theme.colors.warning,
   },
-  questionText: {
+  questionBody: {
     flex: 1,
+    gap: 4,
+  },
+  graveTag: {
+    alignSelf: 'flex-start',
+    color: theme.colors.error,
+    fontSize: theme.fontSize.xs,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  questionHint: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSize.sm,
+    lineHeight: 19,
+    fontStyle: 'italic',
+  },
+  graveCard: {
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.sm,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.error + '66',
+    marginBottom: theme.spacing.md,
+    gap: theme.spacing.xs,
+  },
+  graveCardTitle: {
+    color: theme.colors.error,
+    fontSize: theme.fontSize.xs,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  questionText: {
     color: theme.colors.textSecondary,
     fontSize: theme.fontSize.md,
     lineHeight: 22,

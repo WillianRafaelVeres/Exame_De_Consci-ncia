@@ -1,10 +1,24 @@
 export type SinSourceType =
   | 'commandment'
+  | 'church_precept'
+  | 'omission'
   | 'capital_sin'
+  | 'confession'
   | 'state_of_life'
   | 'manual';
 
 export type SinStatus = 'active';
+
+/** Estado de vida informado pela pessoa, usado para filtrar o exame. */
+export type Vocation = 'single' | 'dating' | 'married' | 'consecrated';
+
+export interface ExamProfile {
+  vocation: Vocation | null;
+  hasChildren: boolean;
+}
+
+/** Para quem uma pergunta do exame se aplica. */
+export type QuestionAudience = Vocation | 'parent';
 
 export interface SinRecord {
   id: string;

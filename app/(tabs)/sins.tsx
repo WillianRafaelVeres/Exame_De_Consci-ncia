@@ -15,6 +15,10 @@ import { theme } from '../../src/constants/theme';
 import { SinCard } from '../../src/components/SinCard';
 import { VaultLockScreen } from '../../src/components/VaultLockScreen';
 import { Sin, SinSourceType } from '../../src/types';
+import {
+  SIN_SOURCE_GROUP_LABEL,
+  SIN_SOURCE_ORDER,
+} from '../../src/constants/sinSources';
 import { deleteSin, getSins } from '../../src/db/queries/sins';
 import { useDatabase } from '../../src/hooks/useDatabase';
 import { useVaultAuth } from '../../src/context/VaultAuthContext';
@@ -23,9 +27,9 @@ type Filter = 'all' | Exclude<SinSourceType, 'manual'>;
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Todos' },
-  { id: 'commandment', label: 'Mandamentos' },
-  { id: 'capital_sin', label: 'Pecados Capitais' },
-  { id: 'state_of_life', label: 'Estado de Vida' },
+  ...SIN_SOURCE_ORDER.filter(
+    (type): type is Exclude<SinSourceType, 'manual'> => type !== 'manual'
+  ).map((type) => ({ id: type, label: SIN_SOURCE_GROUP_LABEL[type] })),
 ];
 
 export default function SinsScreen() {

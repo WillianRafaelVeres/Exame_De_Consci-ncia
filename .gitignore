@@ -13,3 +13,5 @@ vendor/
 build/
 # Python
 __pycache__/
+# EAS Update export output
+dist/
