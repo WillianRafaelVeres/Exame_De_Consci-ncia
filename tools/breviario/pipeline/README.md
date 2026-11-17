@@ -80,6 +80,15 @@ python -I tools/breviario/pipeline/check_vulgate.py   # latim bíblico x Vulgata
 (https://ebible.org/Scriptures/latVUC_usfm.zip, domínio público; SHA-256 `5d73ce34…9b4e6c`).
 O texto oficial das Rubricas (AAS 52, 1960) está em https://www.vatican.va/archive/aas/documents/AAS-52-1960-ocr.pdf.
 
+## Tradução e revisão (Etapa 7)
+
+O banco gerado aqui (`breviario.db`) é a cópia fiel do Divinum Officium. O banco que vai para o app é `breviario-app.db`. Ele é gerado por `tools/breviario/traducao/aplicar.py` com:
+- o português do DO convertido para a ortografia do Brasil;
+- as lacunas preenchidas pelos rascunhos de tradução;
+- as revisões humanas.
+
+Veja `tools/breviario/traducao/README.md`.
+
 ## Cache
 
 `build/breviario/cache/<variante>/DO_COMMIT` registra a identidade do motor (commit + patches). Se ela mudar, o gerador se recusa a misturar: apague (ou renomeie) a pasta da variante e gere de novo.

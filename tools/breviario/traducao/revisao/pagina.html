@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão do Breviário</title>
+<style>
+:root { --bg:#fbfaf7; --fg:#1d1b18; --muted:#6b665e; --line:#e4e0d8; --red:#a4161a; --card:#fff;
+        --ok:#1f7a3a; --okbg:#e5f4ea; --ia:#7a4b00; --iabg:#fff1d6; --do:#33507a; --dobg:#e6eef9; --pend:#7a1f1f; --pendbg:#f9e6e6; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16151a; --fg:#ece9e3; --muted:#a19b91; --line:#2c2a31; --red:#ff7b7b; --card:#1e1d23;
+        --ok:#7fd69a; --okbg:#1c3324; --ia:#ffc766; --iabg:#3a2d12; --do:#9cbcf0; --dobg:#1d2a40; --pend:#ff9d9d; --pendbg:#3d1f1f; } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 Georgia, 'Times New Roman', serif }
+header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 16px;
+         display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-family:system-ui, sans-serif; font-size:14px }
+header h1 { font-size:16px; margin:0 12px 0 0 }
+input, select, button, textarea { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:5px 9px }
+button { cursor:pointer } button:hover { border-color:var(--muted) }
+#resumo { color:var(--muted); margin-left:auto }
+main { max-width:1200px; margin:0 auto; padding:12px 16px 80px }
+h2 { font-family:system-ui, sans-serif; font-size:18px; margin:16px 0 4px } .dia { color:var(--muted); font-family:system-ui, sans-serif; margin-bottom:12px }
+.bloco { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:12px 0; padding:4px 0 }
+.bloco-acoes { text-align:right; padding:4px 12px; font-family:system-ui, sans-serif; font-size:13px }
+.row { display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:6px 12px; border-top:1px solid var(--line) }
+.row:first-of-type { border-top:0 }
+@media (max-width:720px) { .row { grid-template-columns:1fr; gap:4px } .la { color:var(--muted) } }
+.red { color:var(--red) } .b { font-weight:bold } .i { font-style:italic } .big { font-size:1.35em } .small { font-size:.85em }
+.tag { display:inline-block; font:12px system-ui, sans-serif; border-radius:10px; padding:1px 8px; margin-right:6px; vertical-align:1px }
+.st-t { color:var(--do); background:var(--dobg) } .st-r { color:var(--ia); background:var(--iabg) } .st-a { color:var(--ok); background:var(--okbg) }
+.st-p { color:var(--pend); background:var(--pendbg) }
+.acoes { margin-top:4px; font-family:system-ui, sans-serif; font-size:13px; display:flex; gap:6px; flex-wrap:wrap; align-items:center }
+.acoes button { padding:2px 9px; font-size:13px }
+.feito { color:var(--ok) } .coment { color:var(--muted); font-style:italic }
+textarea { width:100%; min-height:70px; font-family:Georgia, serif; font-size:15px }
+.vazio { color:var(--muted); padding:40px 0; text-align:center; font-family:system-ui, sans-serif }
+</style>
+</head>
+<body>
+<header>
+  <h1>Revisão do Breviário</h1>
+  <button id="ant" title="Hora anterior">◀</button>
+  <input type="date" id="data" min="2025-01-01" max="2045-12-31">
+  <select id="hora"></select>
+  <button id="prox" title="Próxima hora">▶</button>
+  <button id="hoje">Hoje</button>
+  <label>Revisor <input id="revisor" size="12" placeholder="seu nome"></label>
+  <span id="resumo"></span>
+</header>
+<main id="conteudo"><p class="vazio">Carregando…</p></main>
+<script>
+const HORAS = ['Matinas','Laudes','Prima','Terça','Sexta','Noa','Vésperas','Completas'];
+const $ = s => document.querySelector(s);
+const hora = $('#hora');
+HORAS.forEach((h, i) => hora.add(new Option(h, i)));
+const store = { get(k){ try { return localStorage.getItem(k) } catch(e) { return null } },
+                set(k,v){ try { localStorage.setItem(k,v) } catch(e) {} } };
+$('#revisor').value = store.get('revisor') || '';
+$('#revisor').addEventListener('change', e => store.set('revisor', e.target.value.trim()));
+const hoje = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+$('#data').value = store.get('data') || hoje();
+hora.value = store.get('hora') || '1';
+
+function runsHTML(runs) {
+  const f = document.createDocumentFragment();
+  for (const [st, t] of runs || []) {
+    const s = document.createElement('span');
+    s.textContent = t;
+    for (const m of (st || '').split('.')) {
+      if (m === 'red') s.classList.add('red');
+      else if (m === 'b') s.classList.add('b');
+      else if (m === 'i') s.classList.add('i');
+      else if (m.startsWith('z+')) s.classList.add('big');
+      else if (m.startsWith('z-')) s.classList.add('small');
+    }
+    f.appendChild(s);
+  }
+  return f;
+}
+const TAGS = { t:['st-t','DO · não revisado'], r:['st-r','rascunho IA'], a:['st-a','aprovado'],
+               l:['st-p','tradução pendente'], m:['st-p','tradução pendente'], e:['st-p','tradução pendente'] };
+
+async function post(row, acao, extra) {
+  const revisor = $('#revisor').value.trim();
+  if (!revisor) { alert('Escreva seu nome no campo "Revisor" antes de revisar.'); $('#revisor').focus(); return null; }
+  const latim = (row.la || []).map(r => r[1]).join('');
+  const body = Object.assign({ par: row.par, acao, original: row.corpo, latim, revisor,
+                               onde: $('#data').value + ' ' + HORAS[+hora.value] }, extra || {});
+  const r = await fetch('/api/revisar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { alert(j.erro || 'Erro ao salvar'); return null; }
+  resumo();
+  return j.revisao;
+}
+
+function actions(row, cell) {
+  const box = document.createElement('div');
+  box.className = 'acoes';
+  const rv = row.revisao;
+  const decided = rv && (rv.acao === 'aprovar' || rv.acao === 'corrigir');
+  if (decided) {
+    const s = document.createElement('span');
+    s.className = 'feito';
+    s.textContent = rv.acao === 'corrigir' ? '✓ corrigido: ' + rv.novo : '✓ aprovado';
+    box.appendChild(s);
+    box.appendChild(btn('Desfazer', async () => { const n = await post(row, 'desfazer'); if (n) { row.revisao = n; redraw(row, cell); } }));
+  } else {
+    box.appendChild(btn('Aprovar', async () => { const n = await post(row, 'aprovar'); if (n) { row.revisao = n; redraw(row, cell); } }));
+    box.appendChild(btn('Corrigir', () => editor(row, cell)));
+  }
+  box.appendChild(btn('Comentar', async () => {
+    const c = prompt('Comentário sobre esta linha:', rv && rv.comentario || '');
+    if (c === null) return;
+    const n = await post(row, 'comentar', { comentario: c }); if (n) { row.revisao = n; redraw(row, cell); }
+  }));
+  if (rv && rv.comentario) { const s = document.createElement('span'); s.className = 'coment'; s.textContent = '“' + rv.comentario + '”'; box.appendChild(s); }
+  return box;
+}
+function btn(label, fn) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; return b; }
+
+function editor(row, cell) {
+  cell.querySelector('.acoes').remove();
+  const ta = document.createElement('textarea');
+  ta.value = (row.revisao && row.revisao.acao === 'corrigir') ? row.revisao.novo : row.corpo;
+  const box = document.createElement('div'); box.className = 'acoes';
+  box.appendChild(btn('Salvar correção', async () => {
+    const novo = ta.value.replace(/\s+/g, ' ').trim();
+    if (!novo) return;
+    const n = await post(row, 'corrigir', { novo }); if (n) { row.revisao = n; redraw(row, cell); }
+  }));
+  box.appendChild(btn('Cancelar', () => redraw(row, cell)));
+  cell.appendChild(ta); cell.appendChild(box); ta.focus();
+}
+
+function redraw(row, cell) {
+  cell.replaceChildren();
+  const st = (row.revisao && (row.revisao.acao === 'aprovar' || row.revisao.acao === 'corrigir')) ? 'a' : row.status;
+  const tg = TAGS[st];
+  if (tg) { const t = document.createElement('span'); t.className = 'tag ' + tg[0]; t.textContent = tg[1]; cell.appendChild(t); }
+  cell.appendChild(runsHTML(row.pt));
+  if (row.nota) { const n = document.createElement('div'); n.className = 'coment'; n.textContent = 'Dúvida do tradutor: ' + row.nota; cell.appendChild(n); }
+  if (row.par) cell.appendChild(actions(row, cell));
+}
+
+async function carregar() {
+  store.set('data', $('#data').value); store.set('hora', hora.value);
+  const main = $('#conteudo');
+  const r = await fetch(`/api/hora?data=${$('#data').value}&hora=${hora.value}`);
+  if (!r.ok) { main.innerHTML = '<p class="vazio">Data fora do período (2025–2045).</p>'; return; }
+  const j = await r.json();
+  main.replaceChildren();
+  const h = document.createElement('h2'); h.textContent = `${j.hora_pt} — ${j.data.split('-').reverse().join('/')}`;
+  const d = document.createElement('div'); d.className = 'dia'; d.textContent = j.dia;
+  main.append(h, d);
+  for (const rows of j.blocos) {
+    const b = document.createElement('section'); b.className = 'bloco';
+    const pend = rows.filter(x => x.par && !(x.revisao && ['aprovar','corrigir'].includes(x.revisao.acao)));
+    if (pend.length > 1) {
+      const a = document.createElement('div'); a.className = 'bloco-acoes';
+      a.appendChild(btn(`Aprovar as ${pend.length} linhas deste bloco`, async () => {
+        if (!confirm(`Aprovar as ${pend.length} linhas não revisadas deste bloco? Confira o texto antes.`)) return;
+        for (const x of pend) { const n = await post(x, 'aprovar'); if (!n) return; x.revisao = n; }
+        carregar();
+      }));
+      b.appendChild(a);
+    }
+    for (const row of rows) {
+      const el = document.createElement('div'); el.className = 'row';
+      const la = document.createElement('div'); la.className = 'la'; la.appendChild(runsHTML(row.la));
+      const pt = document.createElement('div'); pt.className = 'pt';
+      el.append(la, pt); b.appendChild(el);
+      if (row.pt) redraw(row, pt);
+    }
+    main.appendChild(b);
+  }
+  window.scrollTo(0, 0);
+}
+function mover(delta) {
+  let h = +hora.value + delta, d = new Date($('#data').value + 'T12:00:00');
+  if (h > 7) { h = 0; d.setDate(d.getDate() + 1); }
+  if (h < 0) { h = 7; d.setDate(d.getDate() - 1); }
+  $('#data').value = d.toISOString().slice(0,10); hora.value = h; carregar();
+}
+async function resumo() {
+  const j = await (await fetch('/api/resumo')).json();
+  const s = j.revisoes_salvas || {};
+  $('#resumo').textContent = `aprovadas ${s.aprovar || 0} · corrigidas ${s.corrigir || 0} · comentários ${s.comentar || 0} · textos a revisar: ${j.a_revisar.toLocaleString('pt-BR')}`;
+}
+$('#ant').onclick = () => mover(-1); $('#prox').onclick = () => mover(1);
+$('#hoje').onclick = () => { $('#data').value = hoje(); carregar(); };
+$('#data').onchange = carregar; hora.onchange = carregar;
+carregar(); resumo();
+</script>
+</body>
+</html>

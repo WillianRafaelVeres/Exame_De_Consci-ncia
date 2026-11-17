@@ -102,8 +102,27 @@ O número de linhas latinas e portuguesas **pode ser diferente**: hinos e leitur
 | `m` | misto: rótulo em português, conteúdo latino | igual a `l` |
 | `e` | **inglês** colado num arquivo português | **nunca exibir**; tratar como `l` |
 | `n` | neutro (números, referências bíblicas, "Te Deum", "Deus", "Amen") | exibir normalmente |
+| `r` | **rascunho de tradução feito por IA**, não revisado (só no banco do app, Etapa 7) | mostra o português com a marca "em revisão" / "tradução provisória" |
+| `a` | **revisado e aprovado** por revisor humano (só no banco do app, Etapa 7) | mostra o português, sem marca |
 
-A revisão humana (Etapa 7) vai acrescentar um status de revisão **por linha portuguesa**: não revisado → revisado → aprovado. Isso será feito numa tabela separada, sem mudar este formato.
+### Banco do motor x banco do app (Etapa 7)
+
+São dois arquivos com **o mesmo esquema**:
+- `breviario.db` é o banco do motor: a cópia fiel do Divinum Officium, conferida contra o motor por `verify.py`. A coluna portuguesa traz a grafia de Portugal e só os status `t`, `l`, `m`, `e` e `n`.
+- `breviario-app.db` é **o que vai para o app**. Ele é gerado por `tools/breviario/traducao/aplicar.py` e muda **só** `block.pt` e `block.pt_status`:
+  - o português do DO passa para a ortografia do Brasil;
+  - as lacunas que já têm rascunho passam a `r`;
+  - as linhas aprovadas na revisão passam a `a`.
+
+Latim, horas, calendário e cabeçalhos são idênticos nos dois bancos, e `tools/breviario/traducao/conferir.py` garante isso.
+
+O banco do app tem estas chaves a mais em `meta`:
+- `pt_layer_built_at`
+- `pt_layer_drafts` (número de rascunhos)
+- `pt_layer_reviews` (número de revisões)
+- `pt_orthography`
+
+A revisão foi registrada **no próprio `pt_status`**, como `a`, e não numa tabela separada, como estava previsto. Assim, o app lê um único campo.
 
 ## Calendário (Etapa 4)
 

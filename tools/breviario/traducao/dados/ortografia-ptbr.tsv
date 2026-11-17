@@ -1,0 +1,70 @@
+# Conversão do português do Divinum Officium (grafia de Portugal, anterior ao Acordo de 1990) para a do Brasil.
+# Uma palavra por linha: forma de Portugal<TAB>forma do Brasil (em minúsculas; a maiúscula inicial é preservada).
+# Lista revisada à mão a partir de todas as palavras do português do DO (Etapa 7). Ficam como estão as formas
+# que o Brasil também usa (aspecto, intacto, invicto, corrupção, facção, respectivo, expectação, lactentes, cripta)
+# e os nomes próprios (Optato, Octávio, Polieucto, Abdias...).
+# Regras gerais (em ortografia.py): é/ó antes de m/n + vogal -> ê/ô (António, género, prémio, Unigénito);
+# -ámos -> -amos; "há-de" -> "há de"; meses com minúscula depois de "de".
+abjecção	abjeção
+acção	ação
+acções	ações
+actas	atas
+acto	ato
+actos	atos
+adopção	adoção
+adoptastes	adotastes
+adoptivos	adotivos
+afectados	afetados
+afecto	afeto
+afectos	afetos
+atractivos	atrativos
+baptismo	batismo
+baptista	batista
+baptistério	batistério
+baptizada	batizada
+baptizado	batizado
+baptizados	batizados
+baptizaram	batizaram
+baptizassem	batizassem
+baptizava	batizava
+baptizou	batizou
+ceptro	cetro
+ceptros	cetros
+connosco	conosco
+cousa	coisa
+cousas	coisas
+dilecto	dileto
+direcções	direções
+dous	dois
+efectivamente	efetivamente
+egipto	egito
+excepto	exceto
+excepção	exceção
+facto	fato
+fractura	fratura
+genuflecte	genuflete
+heróico	heroico
+nocturno	noturno
+nocturnos	noturnos
+objecto	objeto
+omnipotente	onipotente
+omnipotentes	onipotentes
+projecto	projeto
+projectos	projetos
+protecção	proteção
+protector	protetor
+quotidianamente	cotidianamente
+recta	reta
+rectamente	retamente
+rectas	retas
+rectidão	retidão
+recto	reto
+rectos	retos
+reflecti	refleti
+reflectia	refletia
+reflectirei	refletirei
+registar	registrar
+registo	registro
+tecto	teto
+óptima	ótima
+óptimo	ótimo
