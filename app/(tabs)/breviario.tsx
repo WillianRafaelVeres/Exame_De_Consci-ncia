@@ -6,6 +6,8 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useBreviarioDay } from '../../src/breviario/ui/hooks';
+import { countPrayed, isPrayed, usePrayedHours } from '../../src/breviario/ui/progress';
+import { useBreviarioPrefs } from '../../src/breviario/ui/prefs';
 import {
   COLOR_NAMES,
   COLOR_SWATCH,
@@ -50,6 +52,8 @@ export default function BreviarioScreen() {
   const [retry, setRetry] = useState(0);
   const [now, setNow] = useState(new Date());
   const result = useBreviarioDay(date, retry);
+  const [prayedMask] = usePrayedHours(date);
+  const [prefs] = useBreviarioPrefs();
 
   // ao voltar para a aba, atualiza "hoje" (o app pode ter ficado aberto de um dia para o outro)
   useFocusEffect(
@@ -66,6 +70,8 @@ export default function BreviarioScreen() {
   );
 
   const isToday = date === today;
+  // o convite ao guia aparece até a pessoa ligar o modo de aprendizado ou marcar a primeira hora de hoje
+  const firstVisit = !prefs.learn && prayedMask === 0 && isToday;
   const currentHour = isToday ? hourForClock(now) : null;
 
   const openHour = (hour: HourIndex) =>
@@ -78,6 +84,14 @@ export default function BreviarioScreen() {
           <Text style={styles.headerTitle}>Breviário</Text>
           <Text style={styles.headerSub}>Ofício Divino · Breviário Romano de 1962</Text>
         </View>
+        <TouchableOpacity
+          onPress={() => router.push('/breviario/guia')}
+          style={styles.iconButton}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityLabel="Como rezar o Breviário"
+        >
+          <Feather name="compass" size={20} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
         <TouchableOpacity
           onPress={() => router.push('/breviario/creditos')}
           style={styles.iconButton}
@@ -152,11 +166,22 @@ export default function BreviarioScreen() {
 
         {result.state === 'ready' && (
           <>
-            <DayCard day={result.data.day} />
+            <DayCard day={result.data.day} prayedCount={countPrayed(prayedMask)} />
+            {firstVisit && (
+              <TouchableOpacity style={styles.learnCard} onPress={() => router.push('/breviario/guia')} activeOpacity={0.8}>
+                <Feather name="compass" size={20} color="#8FB3D9" />
+                <View style={styles.learnText}>
+                  <Text style={styles.learnTitle}>Primeira vez no Breviário?</Text>
+                  <Text style={styles.learnSub}>Veja como o Ofício é organizado e ligue o modo de aprendizado.</Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={theme.colors.textMuted} />
+              </TouchableOpacity>
+            )}
             <Text style={styles.sectionTitle}>Horas do Ofício</Text>
             {HOUR_NAMES_PT.map((name, i) => {
               const hour = i as HourIndex;
               const active = hour === currentHour;
+              const done = isPrayed(prayedMask, hour);
               const sub =
                 hour === 6 && result.data.day.vespers.kind === 'first'
                   ? `I Vésperas: ${titleOf(result.data.day.vespers)}`
@@ -167,7 +192,7 @@ export default function BreviarioScreen() {
                   style={[styles.hourCard, active && styles.hourCardActive]}
                   onPress={() => openHour(hour)}
                   activeOpacity={0.78}
-                  accessibilityLabel={`${name}. ${sub}`}
+                  accessibilityLabel={`${name}. ${sub}${done ? '. Rezada' : ''}`}
                 >
                   <View style={[styles.hourIcon, active && styles.hourIconActive]}>
                     <MaterialCommunityIcons name={HOUR_INFO[i].icon} size={22} color={theme.colors.accent} />
@@ -181,7 +206,11 @@ export default function BreviarioScreen() {
                       {sub}
                     </Text>
                   </View>
-                  <Feather name="chevron-right" size={20} color={theme.colors.textMuted} />
+                  {done ? (
+                    <Feather name="check-circle" size={20} color={theme.colors.success} />
+                  ) : (
+                    <Feather name="chevron-right" size={20} color={theme.colors.textMuted} />
+                  )}
                 </TouchableOpacity>
               );
             })}
@@ -203,7 +232,7 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function DayCard({ day }: { day: Day }) {
+function DayCard({ day, prayedCount }: { day: Day; prayedCount: number }) {
   const comms = day.commemorations;
   return (
     <View style={styles.dayCard}>
@@ -222,6 +251,16 @@ function DayCard({ day }: { day: Day }) {
               Comemoração: {c.pt ?? c.la}
             </Text>
           ))}
+        </View>
+      )}
+      {prayedCount > 0 && (
+        <View style={styles.progressRow}>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${(100 * prayedCount) / 8}%` }]} />
+          </View>
+          <Text style={styles.progressText}>
+            {prayedCount === 8 ? 'Todas as horas rezadas' : `${prayedCount} de 8 horas rezadas`}
+          </Text>
         </View>
       )}
     </View>
@@ -307,6 +346,24 @@ const styles = StyleSheet.create({
   dayLatin: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm, fontStyle: 'italic', marginTop: 4 },
   comms: { marginTop: theme.spacing.sm, gap: 2 },
   commText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 19 },
+  progressRow: { marginTop: theme.spacing.md, gap: 6 },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: theme.colors.cardSoft, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: theme.colors.success },
+  progressText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.xs, fontWeight: '700' },
+  learnCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    marginTop: theme.spacing.md,
+    padding: 12,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(143,179,217,0.3)',
+    backgroundColor: 'rgba(143,179,217,0.08)',
+  },
+  learnText: { flex: 1 },
+  learnTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800' },
+  learnSub: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 18, marginTop: 2 },
   sectionTitle: {
     color: theme.colors.textMuted,
     fontSize: theme.fontSize.xs,

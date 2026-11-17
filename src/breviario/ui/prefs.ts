@@ -10,9 +10,11 @@ export interface BreviarioPrefs {
   fontScale: number;
   /** destacar as linhas que são rascunho de tradução por IA */
   markDrafts: boolean;
+  /** modo de aprendizado: explica cada parte da hora */
+  learn: boolean;
 }
 
-export const DEFAULT_PREFS: BreviarioPrefs = { mode: 'bilingual', fontScale: 1, markDrafts: true };
+export const DEFAULT_PREFS: BreviarioPrefs = { mode: 'bilingual', fontScale: 1, markDrafts: true, learn: false };
 export const FONT_SCALE_MIN = 0.85;
 export const FONT_SCALE_MAX = 1.6;
 
@@ -36,7 +38,12 @@ function load(): Promise<void> {
 function sanitize(p: BreviarioPrefs): BreviarioPrefs {
   const mode: ReadingMode = p.mode === 'pt' || p.mode === 'la' ? p.mode : 'bilingual';
   const fontScale = Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, Number(p.fontScale) || 1));
-  return { mode, fontScale: Math.round(fontScale * 100) / 100, markDrafts: p.markDrafts !== false };
+  return {
+    mode,
+    fontScale: Math.round(fontScale * 100) / 100,
+    markDrafts: p.markDrafts !== false,
+    learn: p.learn === true,
+  };
 }
 
 export function updatePrefs(patch: Partial<BreviarioPrefs>): void {

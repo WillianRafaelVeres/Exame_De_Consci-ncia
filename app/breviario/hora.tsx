@@ -15,6 +15,11 @@ import {
   type ReadingMode,
 } from '../../src/breviario/ui/prefs';
 import { addDays, formatLongDate, localTodayISO, titleOf } from '../../src/breviario/ui/format';
+import { learningNotes } from '../../src/breviario/learn';
+import { HourIntro, SectionNote } from '../../src/breviario/ui/Learn';
+import { isPrayed, usePrayedHours } from '../../src/breviario/ui/progress';
+
+const LEARN_BLUE = '#8FB3D9';
 
 const MODES: { key: ReadingMode; label: string }[] = [
   { key: 'pt', label: 'Português' },
@@ -49,6 +54,12 @@ export default function HoraScreen() {
   const next = () => (hour === 7 ? go(addDays(date, 1), 0) : go(date, (hour + 1) as HourIndex));
 
   const onHourLink = useCallback((h: HourIndex) => go(date, h), [go, date]);
+  const [prayedMask, togglePrayed] = usePrayedHours(date);
+  const prayed = isPrayed(prayedMask, hour);
+  const notes = useMemo(
+    () => (result.state === 'ready' ? learningNotes(result.data.office.blocks) : []),
+    [result],
+  );
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
@@ -66,6 +77,15 @@ export default function HoraScreen() {
             {formatLongDate(date)}
           </Text>
         </View>
+        <TouchableOpacity
+          onPress={() => setPrefs({ learn: !prefs.learn })}
+          style={[styles.headerButton, prefs.learn && styles.learnOn]}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityLabel={prefs.learn ? 'Desligar modo de aprendizado' : 'Ligar modo de aprendizado'}
+          accessibilityState={{ selected: prefs.learn }}
+        >
+          <Feather name="compass" size={20} color={prefs.learn ? LEARN_BLUE : theme.colors.textPrimary} />
+        </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setShowSettings((s) => !s)}
           style={styles.headerButton}
@@ -112,6 +132,15 @@ export default function HoraScreen() {
             </View>
           </View>
           <View style={styles.settingsRow}>
+            <Text style={styles.settingsLabel}>Modo de aprendizado (explica cada parte)</Text>
+            <Switch
+              value={prefs.learn}
+              onValueChange={(v) => setPrefs({ learn: v })}
+              trackColor={{ true: theme.colors.accentDark, false: theme.colors.cardSoft }}
+              thumbColor={prefs.learn ? theme.colors.accent : theme.colors.textMuted}
+            />
+          </View>
+          <View style={styles.settingsRow}>
             <Text style={styles.settingsLabel}>Destacar rascunhos de tradução</Text>
             <Switch
               value={prefs.markDrafts}
@@ -154,9 +183,28 @@ export default function HoraScreen() {
             markDrafts={prefs.markDrafts}
             onInfo={() => router.push('/breviario/creditos')}
           />
+          {prefs.learn && <HourIntro hour={hour} onGuide={() => router.push('/breviario/guia')} />}
           {result.data.office.blocks.map((b, i) => (
-            <OfficeBlock key={`${b.id}-${i}`} block={b} prefs={prefs} onHourLink={onHourLink} />
+            <React.Fragment key={`${b.id}-${i}`}>
+              {prefs.learn && notes[i] && <SectionNote section={notes[i]!} />}
+              <OfficeBlock block={b} prefs={prefs} onHourLink={onHourLink} />
+            </React.Fragment>
           ))}
+          <TouchableOpacity
+            style={[styles.prayedButton, prayed && styles.prayedButtonOn]}
+            onPress={() => togglePrayed(hour, !prayed)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: prayed }}
+          >
+            <Feather
+              name={prayed ? 'check-circle' : 'circle'}
+              size={20}
+              color={prayed ? theme.colors.background : theme.colors.accent}
+            />
+            <Text style={[styles.prayedText, prayed && styles.prayedTextOn]}>
+              {prayed ? `${HOUR_NAMES_PT[hour]} rezada` : `Marcar ${HOUR_NAMES_PT[hour]} como rezada`}
+            </Text>
+          </TouchableOpacity>
           <View style={styles.navRow}>
             <TouchableOpacity style={styles.navButton} onPress={prev}>
               <Feather name="chevron-left" size={18} color={theme.colors.accent} />
@@ -235,7 +283,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.cardBorder,
   },
-  headerButton: { padding: theme.spacing.xs },
+  headerButton: { padding: theme.spacing.xs, borderRadius: 10 },
+  learnOn: { backgroundColor: 'rgba(143,179,217,0.15)' },
+  prayedButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: theme.spacing.lg,
+    paddingVertical: 14,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.accentDark,
+  },
+  prayedButtonOn: { backgroundColor: theme.colors.accent, borderColor: theme.colors.accent },
+  prayedText: { color: theme.colors.accent, fontWeight: '800', fontSize: theme.fontSize.md },
+  prayedTextOn: { color: theme.colors.background },
   headerText: { flex: 1 },
   headerTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.lg, fontWeight: '800' },
   headerSub: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginTop: 1 },
