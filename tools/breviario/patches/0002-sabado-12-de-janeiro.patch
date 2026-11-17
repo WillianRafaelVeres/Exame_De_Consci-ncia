@@ -1,0 +1,36 @@
+diff --git a/web/cgi-bin/horas/specmatins.pl b/web/cgi-bin/horas/specmatins.pl
+index 083871eb..0c820f38 100644
+--- a/web/cgi-bin/horas/specmatins.pl
++++ b/web/cgi-bin/horas/specmatins.pl
+@@ -1764,6 +1764,7 @@ sub resolveitable {
+     $lim = $rule =~ /12 lect/
+       ? 4                                                 # Monastic 3 Nocturns up to 4 transferals
+       : $rule =~ /9 lect/ || $winner =~ /tempora/i ? 3    # Roman 3 Nocturns or Tempora, allow up to 3 transferals
++      : $version =~ /196/ && $winner =~ /C10/ ? 3          # Custodia: 1960 BVM Saturday, lesson 2 joins Scripture 2+3 (n. 221a)
+       : $rule !~ /1 et 2 lect/ ? 2                        # Simplex with single lesson of Saint
+       : 1;                                                # Simplex with 2 lessons for Saint
+     $start = 1;                                           # in general, start at 1
+diff --git a/web/www/Tabulae/Stransfer/f.txt b/web/www/Tabulae/Stransfer/f.txt
+index 2e23faba..cf2bf1a3 100644
+--- a/web/www/Tabulae/Stransfer/f.txt
++++ b/web/www/Tabulae/Stransfer/f.txt
+@@ -1,5 +1,5 @@
+ #= sunday letter: f, general rule
+-01-12=Epi1-0a;;1960
++01-12=Epi1-0a~R;;1960
+ 01-13=Epi1-0a;;1570 M1617 1888 1906 DA M1930
+ 01-14=Epi1-0a;;Newcal
+ 08-07=081-0;;1888 1906
+diff --git a/web/www/horas/Latin/Sancti/01-12.txt b/web/www/horas/Latin/Sancti/01-12.txt
+index 14b36e8f..5292a672 100644
+--- a/web/www/horas/Latin/Sancti/01-12.txt
++++ b/web/www/horas/Latin/Sancti/01-12.txt
+@@ -3,7 +3,7 @@ Septima die infra Octavam Epiphaniæ;;Semiduplex;;5.6;;ex Sancti/01-06
+ (sed rubrica tridentina aut rubrica 1930 omittitur)
+ 
+ [Rank] (rubrica 196 aut rubrica 1955)
+-Die Duodecima Januarii;;Feria;;1.8;;vide Sancti/01-06
++Die Duodecima Januarii;;Feria;;1.2;;vide Sancti/01-06
+ 
+ [Rule]
+ ex Sancti/01-06

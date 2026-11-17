@@ -86,9 +86,9 @@ def main():
 
     stamp = config.CACHE / args.variant / 'DO_COMMIT'
     stamp.parent.mkdir(parents=True, exist_ok=True)
-    if stamp.exists() and stamp.read_text().strip() != config.DO_COMMIT:
-        sys.exit(f'Cache de {args.variant} é de outro commit do DO. Apague {stamp.parent} antes.')
-    stamp.write_text(config.DO_COMMIT)
+    if stamp.exists() and stamp.read_text().strip() != config.ENGINE_ID:
+        sys.exit(f'Cache de {args.variant} é de outra versão do motor (commit ou patches). Apague {stamp.parent} antes.')
+    stamp.write_text(config.ENGINE_ID)
 
     jobs = [(args.variant, d.isoformat(), h) for d in dates(args.start, args.end) for h in config.HOURS]
     errors_file = config.CACHE / args.variant / 'errors.jsonl'

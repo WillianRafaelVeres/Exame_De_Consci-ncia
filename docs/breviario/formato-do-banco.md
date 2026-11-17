@@ -28,6 +28,8 @@ Pares `key` / `value`:
 | `schema_version` | `2` | versão deste formato |
 | `parser_version` | `1` | versão do analisador de HTML |
 | `do_commit` | `d6c8066…` | commit do Divinum Officium usado |
+| `engine_id` | `d6c8066…+9abdcb88e24a` | commit do DO + resumo dos patches locais (Etapa 6); o cache tem de ter o mesmo valor |
+| `do_patches` | `0001-…patch,0002-…patch` | patches locais aplicados ao DO (`tools/breviario/patches/`) |
 | `do_version` | `Rubrics 1960 - 1960` | rubricas |
 | `hours` | `Matutinum,Laudes,…` | ordem das horas (o índice é o campo `office.hour`) |
 | `range_start` / `range_end` | `2025-01-01` / `2045-12-31` | período coberto |

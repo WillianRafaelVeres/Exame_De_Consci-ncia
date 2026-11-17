@@ -1,8 +1,8 @@
 arquivo_do,secao,linhas_pendentes,palavras_pendentes,horas_que_usam_2025_2045,primeiro_uso,em_quais_horas,situacao_no_portugues,status,exemplo
-(motor),título ou rubrica do motor,150,955,1224,2025-01-11,Laudes Vésperas,não se aplica,m,Comemoração: Impressionis Stigmatum S. Francisci Imp. dos Estigmas em S. Francisco
+(motor),título ou rubrica do motor,150,955,1222,2025-01-11,Laudes Vésperas,não se aplica,m,Comemoração: Impressionis Stigmatum S. Francisci Imp. dos Estigmas em S. Francisco
 (não localizado),texto não encontrado nos arquivos do DO,53,659,244,2025-02-24,Matinas Laudes Terça Sexta Noa,não se aplica,lm,"Ergo invisibíliter vidétur. Nec, si non sit in nobis, potest esse in nobis ejus sciéntia: sic enim a nobis vidétur in nobis et nostra consciéntia. Nam fáciem vi"
 Commune/C6.txt,Hymnus Matutinum,15,59,393,2025-01-21,Matinas,seção não existe em português,l,Ut tibi puro resonémus almum
-Commune/C11.txt,Hymnus Matutinum,16,54,394,2025-01-04,Matinas,seção não existe em português,l,"Cui luna, sol, et ómnia"
+Commune/C11.txt,Hymnus Matutinum,16,54,397,2025-01-04,Matinas,seção não existe em português,l,"Cui luna, sol, et ómnia"
 Tempora/Pent01-3.txt,Responsory3_,4,43,432,2025-06-18,Matinas,seção não existe em português,l,"℟. Audi, Dómine, hymnum et oratiónem, quam servus tuus orat coram te hódie, ut sint óculi tui apérti, et aures tuæ inténtæ,"
 Tempora/Pent01-1.txt,Responsory2_,5,53,303,2025-06-16,Matinas,seção não existe em português,l,"℟. Deus ómnium exaudítor est: ipse misit Angelum suum, et tulit me de óvibus patris mei:"
 Commune/C10.txt,Versum 2,8,68,234,2025-01-01,Matinas Laudes Vésperas,"seção existe em português, mas com latim",l,"Ant. Benedícta tu * in muliéribus, et benedíctus fructus ventris tui."
@@ -21,9 +21,9 @@ Psalterium/Psalmorum/Psalm117.txt,,10,100,104,2025-02-16,Laudes,"seção existe 
 Psalterium/Psalmorum/Psalm18.txt,,4,56,184,2025-01-01,Matinas,"seção existe em português, mas com latim",l,"Ant. In omnem terram exívit sonus eórum, et in fines orbis terræ verba eórum."
 Tempora/Pasc3-0.txt,Oratio,1,33,311,2025-05-10,Matinas Laudes Terça Sexta Noa Vésperas,seção não existe em português,l,"Deus, qui errántibus, ut in viam possint redíre justítiæ, veritátis tuæ lumen osténdis: da cunctis, qui christiána professióne censéntur, et illa respúere, quæ "
 Tempora/Quadp2-0.txt,Ant Laudes,11,121,83,2025-02-23,Laudes Terça Vésperas,seção não existe em português,l,"Fratres: Libénter suffértis insipiéntes, cum sitis ipsi sapiéntes: sustinétis enim si quis vos in servitútem rédigit, si quis dévorat, si quis áccipit, si quis "
+Sancti/08-15.txt,Hymnus Vespera,4,17,578,2025-01-04,Matinas,"seção existe em português, mas com latim",l,"Cum Patre, et almo Spíritu"
 Commune/C1.txt,Hymnus Matutinum,16,51,192,2025-02-24,Matinas,seção não existe em português,l,Palmas et hymnos débitos
 Commune/C1.txt,Ant Matutinum,8,60,163,2025-02-24,Matinas,seção não existe em português,l,"Ant. Lux orta est * justo, allelúja, rectis corde lætítia, allelúja."
-Sancti/08-15.txt,Hymnus Vespera,4,17,575,2025-01-04,Matinas,"seção existe em português, mas com latim",l,"Cum Patre, et almo Spíritu"
 Tempora/113-0.txt,Ant 1,8,97,100,2025-11-07,Matinas Vésperas,seção não existe em português,l,"Ant. Super muros tuos, * Jerúsalem, constítui custódes; tota die et nocte non tacébunt laudáre nomen Dómini."
 Tempora/101-1.txt,Responsory2,6,44,216,2025-10-06,Matinas,seção não existe em português,l,"℟. Ornavérunt fáciem templi corónis áureis, et dedicavérunt altáre Dómino:"
 Tempora/Adv3-1.txt,Ant 3,8,54,174,2025-01-01,Matinas Sexta Noa Vésperas,seção não existe em português,l,"Ant. Beátam me dicent * omnes generatiónes, quia ancíllam húmilem respéxit Deus."
@@ -185,6 +185,7 @@ Sancti/08-19.txt,Lectio94,1,200,18,2025-08-19,Matinas,seção não existe em por
 Sancti/11-15.txt,Lectio94,1,200,18,2025-11-15,Matinas,seção não existe em português,l,"Albértus, ob singulárem doctrínam, cognoménto Magnus, Lauíngiæ ad Danúbium, in Suévia, natus, a púero diligénter institútus est. Studiórum causa e pátria discéd"
 Sancti/12-25.txt,Lectio3,6,116,31,2025-12-25,Matinas,seção não existe em português,l,"5 Et nunc quid mihi est hic, dicit Dóminus, quóniam ablátus est pópulus meus gratis? Dominatóres ejus iníque agunt, dicit Dóminus: et júgiter tota die nomen meu"
 Tempora/Quad5-5.txt,Commemoratio 2,2,37,97,2025-04-11,Matinas Laudes Terça Sexta Noa,seção não existe em português,l,"Córdibus nostris, quǽsumus, Dómine, grátiam tuam benígnus infúnde: ut peccáta nostra castigatióne voluntária cohibéntes, temporáliter pótius macerémur, quam sup"
+Commune/C10.txt,Lectio M01,3,94,38,2025-01-04,Matinas,seção não existe em português,l,"De via perversitátis prodúntur dícere: Virgo concépit, sed non virgo generávit. Pótuit ergo virgo concípere, non pótuit virgo generáre, cum semper concéptus præ"
 Sancti/02-05.txt,Ant Vespera,6,108,33,2025-02-05,Laudes Vésperas,seção não existe em português,l,"Ant. Grátias tibi ago, * Dómine Jesu Christe, quia memor es mei, et misísti ad me Apóstolum tuum curáre vúlnera mea."
 Tempora/Quad1-5.txt,Lectio2,1,178,20,2025-03-14,Matinas,seção não existe em português,l,"Sive ergo in Lege, sive in Prophétis, sive in Evangélio, quadragenárius númerus nobis in jejúnio commendátur. Jejúnium autem magnum et generále est, abstinére a"
 Tempora/091-0.txt,Responsory1,4,50,71,2025-09-07,Matinas,seção não existe em português,l,"℟. Dóminus dedit, Dóminus ábstulit; sicut Dómino plácuit, ita factum est: sit nomen Dómini benedíctum."
@@ -227,7 +228,6 @@ Sancti/10-24.txt,Ant Vespera,8,100,33,2025-10-24,Laudes Vésperas,seção não e
 Tempora/Quad1-1.txt,Lectio1,5,165,20,2025-03-10,Matinas,seção não existe em português,l,"Si mandátis non servátis, ad vitam veníri potest per solam fidem, quæ sine opéribus mórtua est: illud deínde quómodo verum erit, quod eis, quos ad sinístram pos"
 Tempora/Epi1-0.txt,Lectio4,3,157,21,2025-01-12,Matinas,seção não existe em português,l,"Miséricors Deus cum humánæ reparatiónis opus, quod diu sǽcula exspectábant, perfícere decrevísset, ita ejúsdem óperis ratiónem ordinémque dispósuit, ut prima ip"
 Sancti/02-11.txt,Capitulum Laudes,4,54,61,2025-02-11,Matinas Laudes Terça Vésperas,seção não existe em português,l,"Surge, amíca mea, speciósa mea, et veni, colúmba mea, in foramínibus petræ, in cavérna macériæ, osténde mihi fáciem tuam, sonet vox tua in áuribus meis."
-Commune/C10.txt,Lectio M01,3,94,35,2025-01-04,Matinas,seção não existe em português,l,"De via perversitátis prodúntur dícere: Virgo concépit, sed non virgo generávit. Pótuit ergo virgo concípere, non pótuit virgo generáre, cum semper concéptus præ"
 Commune/C10.txt,Lectio M10,3,106,31,2025-10-25,Matinas,seção não existe em português,l,"Amplectámur Maríæ vestígia, fratres mei, et devotíssima supplicatióne beátis illíus pédibus provolvámur. Teneámus eam nec dimittámus, donec benedíxerit nobis; p"
 Sancti/12-08.txt,Lectio2,4,82,40,2025-02-19,Matinas,seção não existe em português,l,"8 Et cum audíssent vocem Dómini Dei deambulántis in paradíso ad auram post merídiem, abscóndit se Adam et uxor ejus a fácie Dómini Dei in médio ligni paradísi."
 Sancti/08-15.txt,Lectio7,5,156,21,2025-08-15,Matinas,seção não existe em português,l,"Férias Deíparæ sacras, ut frequénter, ita reverénter perágit Ecclésia, certo intéllegens, Deo gratum, et christifidélibus dignum, hoc esse offícium, quo inter b"
@@ -550,7 +550,7 @@ Sancti/08-21.txt,Lectio94,1,132,18,2025-08-21,Matinas,seção não existe em por
 Sancti/08-22.txt,Lectio7,6,132,18,2025-08-22,Matinas,seção não existe em português,l,"Onus et jugum impósitum a Dómino sancto Joánni, ut Vírginis Matris curam géreret, vere fuit jugum suáve et onus leve. Quis enim non libentíssime cohabitáret Mat"
 Sancti/10-15.txt,Lectio94,1,132,18,2025-10-15,Matinas,seção não existe em português,l,"Terésia, piis nobilibúsque paréntibus Abulæ in Hispánia nata, adhuc puéllula, martýrii cupiditáte incénsa, domo aufúgiens, Africam pétere tentávit. Domum redúct"
 Sancti/11-13.txt,Lectio94,1,132,18,2025-11-13,Matinas,seção não existe em português,l,"Dídacus, Hispánus, ex óppido sancti Nicolái de Portu diœcésis Hispalénsis, ab ineúnte ætáte, pii sub sacerdótis disciplína, sanctióris vitæ tirocínium exércuit."
-Tempora/Epi6-2.txt,Lectio3,6,108,22,2025-04-18,Matinas,seção não existe em português,l,"12 Vivus est enim sermo Dei, et éfficax et penetrabílior omni gládio ancípiti: et pertíngens usque ad divisiónem ánimæ ac spíritus, compágum quoque ac medulláru"
+Tempora/Epi6-2.txt,Lectio3,6,108,22,2025-04-18,Matinas,seção não existe em português,l,"12 Vivus est enim sermo Dei, et éfficax et penetrabílior omni gládio ancípiti: et pertíngens usque ad divisiónem ánimæ ac spíritus: compágum quoque ac medulláru"
 Sancti/07-01.txt,Lectio4,3,113,21,2025-07-01,Matinas,seção não existe em português,l,"Vis sánguinis Christi audíre virtútem? Redeámus ad ejus exémplum, et priórem typum recordémur, et prístinam Scriptúram narrémus. In Ægýpto, nocte média, Ægýptii"
 Tempora/Pasc0-1.txt,Lectio1,5,113,21,2025-04-21,Matinas,seção não existe em português,l,"Audístis, fratres caríssimi, quia duóbus discípulis ambulántibus in via, non quidem credéntibus, sed tamen de se loquéntibus, Dóminus appáruit: sed eis spéciem,"
 Tempora/Pasc5-0.txt,Lectio7,6,113,21,2025-05-25,Matinas,seção não existe em português,l,"Dómini verba nunc ista tractánda sunt: Amen, amen, dico vobis: Si quid petiéritis Patrem in nómine meo, dabit vobis. Jam dictum est in superióribus hujus Domíni"
@@ -731,6 +731,7 @@ Tempora/Pasc2-3Feria.txt,Lectio2,7,103,21,2025-05-07,Matinas,seção não existe
 Tempora/Pent02-5.txt,Lectio2,6,103,21,2025-06-27,Matinas,seção não existe em português,l,"21 Et erit dux ejus ex eo, et princeps de médio ejus producétur; et, applicábo eum et accédet ad me. Quis enim iste est qui ápplicet cor suum ut appropínquet mi"
 Tempora/Quadp2-0.txt,Lectio3,7,103,21,2025-02-23,Matinas,seção não existe em português,l,"13 Dixit ad Noë: Finis univérsæ carnis venit coram me: repléta est terra iniquitáte a fácie eórum, et ego dispérdam eos cum terra."
 Tempora/Quadp3-3.txt,Lectio1,5,103,21,2025-03-05,Matinas,seção não existe em português,l,"Maniféstum est, his præcéptis omnem nostram intentiónem in interióra gáudia dírigi: ne foris quæréntes mercédem, huic sǽculo conformémur, et amittámus promissió"
+Sancti/01-10.txt,Ant 3,3,30,72,2025-01-06,Matinas Vésperas,seção não existe em português,l,"Ant. Omnes de Saba * vénient, aurum et thus deferéntes, allelúja, allelúja."
 Sancti/08-22.txt,Lectio9,1,120,18,2025-08-22,Matinas,seção não existe em português,l,"Quam bene nobis erit sub præsídio tantæ Matris? Quis nos detráhere audébit de sinu ejus? Quæ nos tentátio superáre póterit, confidéntes in patrocínio Matris Dei"
 Sancti/10-07.txt,Lectio5,1,120,18,2025-10-07,Matinas,seção não existe em português,l,"Innumerábiles porro fructus ex hac tam salutári institutióne in christiánam rempúblicam dimanárunt. Inter quos victória illa mérito numerátur, quam sanctíssimus"
 Tempora/Quadp2-1.txt,Responsory1,4,40,54,2025-02-26,Matinas,seção não existe em português,l,"℣. Deléta sunt univérsa de terra, remánsit autem solus Noë, et qui cum eo erant in arca."
@@ -802,7 +803,6 @@ Tempora/Pent08-0.txt,Lectio1,6,122,17,2026-07-19,Matinas,seção não existe em 
 Sancti/10-11.txt,Responsory4,6,56,37,2025-09-08,Matinas,seção não existe em português,l,℣. Christo canámus glóriam in hac sacra solemnitáte mirábilis Genetrícis Dei.
 Tempora/Quad3-6.txt,Lectio1,6,109,19,2025-03-29,Matinas,seção não existe em português,l,"Jesus perréxit in montem Olivéti, in montem fructuósum, in montem unguénti, in montem chrísmatis. Ubi enim decébat docére Christum, nisi in monte Olivéti? Chris"
 Tempora/Quad4-4.txt,Lectio2,1,109,19,2025-04-03,Matinas,seção não existe em português,l,"Qui quidem mórtuus in lóculo materiálibus quátuor ad sepúlcrum ferebátur eleméntis, sed spem resurgéndi habébat, quia ferebátur in ligno. Quod etsi nobis ante n"
-Sancti/01-10.txt,Ant 3,3,30,69,2025-01-06,Matinas Vésperas,seção não existe em português,l,"Ant. Omnes de Saba * vénient, aurum et thus deferéntes, allelúja, allelúja."
 Sancti/05-20.txt,Lectio94,1,138,15,2025-05-20,Matinas,seção não existe em português,l,"Bernardínus Albizésca, nóbili Senénsi família ortus, inter prima grammáticæ stúdia, negléctis puerílibus ludis, pietátis opéribus ánimum inténdit, beátæ Vírgini"
 Tempora/Epi2-0.txt,Responsory1,4,35,59,2025-01-19,Matinas,seção não existe em português,l,"℟. Dómine, ne in ira tua árguas me, neque in furóre tuo corrípias me:"
 Sancti/03-25.txt,Lectio9,1,49,42,2025-03-25,Matinas,seção não existe em português,l,"Tanti namque mandáti mystérium non hóminis fuit, sed Angeli ore proméndum. Hódie primum audítur: Spíritus Sanctus supervéniet in te. Et audítur, et créditur. Dé"
@@ -2015,7 +2015,7 @@ Tempora/Quad2-6.txt,Ant 3,2,50,21,2025-03-22,Vésperas,seção não existe em po
 Tempora/Quad6-5.txt,Responsory7,5,50,21,2025-04-18,Matinas,seção não existe em português,l,"℟. Tradidérunt me in manus impiórum, et inter iníquos projecérunt me, et non pepercérunt ánimæ meæ: congregáti sunt advérsum me fortes:"
 Sancti/09-08.txt,Lectio5,1,55,19,2025-09-08,Matinas,seção não existe em português,l,"Heva enim luxit, ista exsultávit: Heva lácrimas, María gáudium in ventre portávit; quia illa peccatórem, ista édidit innocéntem. Mater géneris nostri pœnam íntu"
 Tempora/105-1.txt,Lectio3Tridentina,4,95,11,2026-10-27,Matinas,seção não existe em português,l,"23 Sed enim mundi Creátor, qui formávit hóminis nativitátem, quique ómnium invénit oríginem, et spíritum vobis íterum cum misericórdia reddet et vitam, sicut nu"
-Sancti/01-12.txt,Ant 2,2,58,18,2026-01-12,Laudes,seção não existe em português,l,"Ant. Maniféste magnum est * pietátis sacraméntum, quod manifestátum est in carne, justificátum est in spíritu, appáruit Angelis, prædicátum est Géntibus, crédit"
+Psalterium/Psalmi/Psalmi matutinum.txt,Epi 2 Versum,2,18,58,2025-01-06,Matinas,"seção existe em português, mas com latim",l,"℣. Reges Tharsis et ínsulæ múnera ófferent, reges Arabum et Saba dona addúcent."
 Sancti/10-28.txt,Lectio4,1,58,18,2025-10-28,Matinas,seção não existe em português,l,"Simon Chananǽus, qui et Zelótes, et Thaddǽus, qui et Judas Jacóbi appellátur in Evangélio, uníus ex cathólicis Epístolis scriptor; hic Mesopotámiam, ille Ægýptu"
 Tempora/081-1.txt,Lectio3,5,58,18,2025-08-04,Matinas,seção não existe em português,l,"14 Mélior est acquisítio ejus negotiatióne argénti, et auri primi et puríssimi fructus ejus;"
 Tempora/083-2.txt,Lectio3,4,58,18,2025-08-19,Matinas,seção não existe em português,l,"13 Clara est, et quæ numquam marcéscit, sapiéntia: et fácile vidétur ab his qui díligunt eam, et invenítur ab his qui quærunt illam."
@@ -2097,7 +2097,6 @@ Sancti/Bavaria/Passaviensis/11-05-Reliquiae.txt,Responsory3,1,8,124,2025-02-24,M
 Tempora/Epi2-5.txt,Responsory2,4,31,32,2025-02-14,Matinas,seção não existe em português,l,"℣. In die tribulatiónis meæ clamávi ad te, quia exaudísti me."
 Tempora/Pent08-5.txt,Lectio1,3,62,16,2026-07-24,Matinas,seção não existe em português,l,"5 Dixit autem Dóminus ad Ahíam: Ecce uxor Jeróboam ingréditur ut cónsulat te super fílio suo, qui ægrótat: hæc et hæc loquéris ei. Cum ergo illa intráret et dis"
 Commune/C10.txt,Lectio M04,3,99,10,2026-04-18,Matinas,seção não existe em português,l,"Porta hæc clausa erit, et non aperiétur. Pulchre quidam portam clausam, per quam solus Dóminus Deus Israël ingréditur, et dux cui porta clausa est, Maríam Vírgi"
-Psalterium/Psalmi/Psalmi matutinum.txt,Epi 2 Versum,2,18,55,2025-01-06,Matinas,"seção existe em português, mas com latim",l,"℣. Reges Tharsis et ínsulæ múnera ófferent, reges Arabum et Saba dona addúcent."
 Sancti/01-13.txt,Lectio6,1,55,18,2025-01-13,Matinas,seção não existe em português,l,"Ascéndit Jesus de aqua, secum quodámmodo demérsum edúcens et élevans mundum: et vidit non dívidi cælum, sed aperíri, quod sibi ac nobis post se aliquándo Adam i"
 Sancti/03-24.txt,Hymnus Laudes,16,55,18,2025-10-24,Laudes,seção não existe em português,l,"Et vos, beáta per novem"
 Sancti/08-03.txt,Lectio2,3,55,18,2025-12-26,Matinas,seção não existe em português,l,"55 Cum autem esset plenus Spíritu Sancto, inténdens in cælum, vidit glóriam Dei, et Jesum stantem a dextris Dei. Et ait: Ecce vídeo cælos apértos, et Fílium hóm"
@@ -2194,6 +2193,7 @@ Tempora/083-3.txt,Lectio3,4,62,15,2025-08-20,Matinas,seção não existe em port
 Tempora/092-2.txt,Lectio2,6,62,15,2025-09-16,Matinas,seção não existe em português,l,"17 Non adæquábitur ei aurum vel vitrum, nec commutabúntur pro ea vasa auri."
 Tempora/Epi3-1.txt,Lectio3,4,62,15,2025-01-27,Matinas,seção não existe em português,l,"13 Christus nos redémit de maledícto legis, factus pro nobis maledíctum: quia scriptum est: Maledíctus omnis qui pendet in ligno:"
 Tempora/Pent09-4.txt,Lectio3,3,93,10,2026-07-30,Matinas,seção não existe em português,l,"32 Præmísit ítaque virum; et ántequam veníret núntius ille, dixit ad senes: Numquid scitis quod míserit fílius homicídæ hic, ut præcidátur caput meum? Vidéte er"
+Sancti/01-06.txt,Responsory3,2,16,58,2025-01-06,Matinas,seção não existe em português,l,* Reges Arabum et Saba dona Dómino Deo addúcent.
 Sancti/09-23.txt,Lectio94,1,103,9,2025-09-23,Matinas,seção não existe em português,l,"Linus Póntifex, Volatérris in Etrúria natus, primus post Petrum gubernávit Ecclésiam. Cujus tanta fides et sánctitas fuit, ut non solum dǽmones eíceret, sed éti"
 Tempora/103-4.txt,Lectio3,6,103,9,2027-10-21,Matinas,seção não existe em português,l,"14 Et ut cognóvit Tryphon, quia surréxit Simon loco fratris sui Jónathæ, et quia commissúrus esset cum eo prǽlium, misit ad eum legátos,"
 Tempora/095-0.txt,Responsory3,4,44,21,2029-09-30,Matinas,seção não existe em português,l,"* Qui irásceris, et propítius eris, et ómnia peccáta hóminum in tribulatióne dimíttis."
@@ -2267,11 +2267,11 @@ Tempora/Pasc7-1.txt,Responsory2,4,42,21,2025-06-09,Matinas,seção não existe e
 Tempora/Quad6-4.txt,Lectio7,3,42,21,2025-04-17,Matinas,seção não existe em português,l,"18 Primum quidem conveniéntibus vobis in Ecclésiam, áudio scissúras esse inter vos, et ex parte credo."
 Tempora/Quad6-6.txt,Responsory9,5,42,21,2025-04-19,Matinas,seção não existe em português,l,"℟. Sepúlto Dómino, signátum est monuméntum, volvéntes lápidem ad óstium monuménti: * Ponéntes mílites, qui custodírent illum."
 Tempora/Quadp3-0.txt,Responsory1,4,42,21,2025-03-02,Matinas,seção não existe em português,l,"℟. Locútus est Dóminus ad Abram, dicens: Egrédere de terra tua, et de cognatióne tua, et veni in terram quam monstrávero tibi:"
-Sancti/01-06.txt,Responsory3,2,16,55,2025-01-06,Matinas,seção não existe em português,l,* Reges Arabum et Saba dona Dómino Deo addúcent.
 Sancti/Bavaria/05-SPr.txt,Hymnus Laudes,16,55,16,2025-02-11,Laudes,seção não existe em português,l,In noctis umbra plebs tua
 Tempora/Nat08.txt,Lectio3,8,55,16,2025-01-08,Matinas,seção não existe em português,l,"16 Idípsum ínvicem sentiéntes: Non alta sapiéntes, sed humílibus consentiéntes."
 Tempora/082-3.txt,Lectio1,4,67,13,2025-08-13,Matinas,seção não existe em português,l,"1 Verti me ad ália, et vidi calúmnias, quæ sub sole gerúntur, et lácrimas innocéntium, et néminem consolatórem, nec posse resístere eórum violéntiæ cunctórum au"
 Tempora/Pent03-5.txt,Lectio3,3,67,13,2025-07-04,Matinas,seção não existe em português,l,"9 Et pepércit Saul et pópulus Agag et óptimis grégibus óvium et armentórum et véstibus et ariétibus et univérsis, quæ pulchra erant, nec voluérunt dispérdere ea"
+Sancti/01-12.txt,Ant 2,2,58,15,2026-01-12,Laudes,seção não existe em português,l,"Ant. Maniféste magnum est * pietátis sacraméntum, quod manifestátum est in carne, justificátum est in spíritu, appáruit Angelis, prædicátum est Géntibus, crédit"
 Sancti/02-11.txt,Ant Laudes,2,30,29,2025-02-11,Laudes Vésperas,seção não existe em português,l,"Ant. Hódie nomen tuum * ita magnificávit Dóminus, ut non recédat laus tua de ore hóminum."
 Sancti/02-22.txt,Lectio2,4,58,15,2025-02-22,Matinas,seção não existe em português,l,"7 Ut probátio vestræ fídei multo pretiósior auro (quod per ignem probátur) inveniátur in laudem, et glóriam, et honórem, in revelatióne Jesu Christi:"
 Sancti/Brasilia/10-12-BMVApparecida.txt,Ant Vespera,2,30,29,2025-02-11,Laudes Vésperas,seção não existe em português,l,"Ant. Benedícta es tu, * Virgo María, a Dómino Deo excélso præ ómnibus muliéribus super terram."
@@ -2778,7 +2778,7 @@ Tempora/Quadp2-0.txt,Ant Tertia,2,26,21,2025-02-23,Terça,seção não existe em
 Tempora/Quadp3-6.txt,Ant 2,2,26,21,2025-03-08,Laudes,seção não existe em português,l,"Ant. Me étenim * de die in diem quærunt, et scire vias meas volunt."
 Tempora/Epi3-5.txt,Lectio2,3,32,17,2025-01-31,Matinas,seção não existe em português,l,6 Nemo vos sedúcat inánibus verbis: propter hæc enim venit ira Dei in fílios diffidéntiæ.
 Sancti/05-18.txt,Hymnus Matutinum,16,54,10,2026-05-18,Matinas,seção não existe em português,l,E rupe præceps vólvitur:
-Sancti/07-16.txt,Ant 2,2,30,18,2025-07-16,Laudes,seção não existe em português,l,"Ant. Caput tuum ut Carmélus, et comæ cápitis tui sicut púrpura Regis vincta canálibus, allelúja."
+Sancti/07-16.txt,Ant 2,2,30,18,2025-07-16,Laudes,seção não existe em português,l,"Ant. Caput tuum * ut Carmélus, et comæ cápitis tui sicut púrpura Regis vincta canálibus, allelúja."
 Sancti/12-13.txt,Responsory6,3,30,18,2025-12-13,Matinas,seção não existe em português,l,"℟. Grata facta est a Dómino in certámine, quia apud Deum et apud hómines glorificáta est: in conspéctu príncipis loquebátur sapiéntiam:"
 Tempora/081-0.txt,Ant 1,2,36,15,2025-08-02,Vésperas,seção não existe em português,l,"Ant. Sapiéntia * ædificávit sibi domum, excídit colúmnas septem, súbdidit sibi gentes, superbórum et sublímium colla própria virtúte calcávit."
 Tempora/095-4.txt,Lectio1,6,108,5,2029-10-04,Matinas,seção não existe em português,l,"1 Die autem tértio indúta est Esther regálibus vestiméntis et stetit in átrio domus régiæ, quod erat intérius contra basílicam regis. At ille sedébat super sóli"
@@ -3255,6 +3255,7 @@ Tempora/Pent01-0.txt,Nocturn 2 Versum,1,12,21,2025-06-15,Matinas,"seção existe
 Tempora/Quad6-5.txt,Oratio,1,12,21,2025-04-18,Vésperas,seção não existe em português,l,"Vesperæ ab iis qui solemni Actioni liturgicæ postmeridianæ intersunt, hodie non dicuntur."
 Tempora/Quad6-6.txt,Versum 2,2,12,21,2025-04-19,Laudes,seção não existe em português,l,℟. Et non dabis Sanctum tuum vidére corruptiónem.
 Tempora/Epi1-0a.txt,Lectio2,6,83,3,2030-01-12,Matinas,seção não existe em português,l,"4 Grátias ago Deo meo semper pro vobis in grátia Dei, quæ data est vobis in Christo Jesu:"
+Tempora/Epi1-0a.txt,Lectio3,4,83,3,2030-01-12,Matinas,seção não existe em português,l,"10 Obsécro autem vos fratres per nomen Dómini nostri Jesu Christi: ut idípsum dicátis omnes, et non sint in vobis schísmata: sitis autem perfécti in eódem sensu"
 Tempora/Nat26.txt,Ant 1C,1,7,35,2025-01-01,Matinas,seção não existe em português,l,"℟. Nésciens Mater Virgo virum, péperit sine dolóre:"
 Psalterium/Common/Translate.txt,Alleluia,1,2,122,2025-04-29,Matinas,"seção existe em português, mas com latim",l,Ant. Allelúja.
 Tempora/Pasc1-3.txt,Ant 2,2,22,11,2026-04-15,Laudes,seção não existe em português,l,"Ant. Ego sum vitis vera, * allelúja: et vos pálmites veri, allelúja."
@@ -3426,7 +3427,7 @@ Tempora/Pasc4-0.txt,Responsory2,2,19,6,2025-05-22,Matinas,seção não existe em
 Tempora/Pent11-6.txt,Lectio1,7,114,1,2035-08-04,Matinas,seção não existe em português,l,"1 Factum est autem anno nono regni ejus, mense décimo, décima die mensis, venit Nabuchodónosor rex Babylónis, ipse et omnis exércitus ejus, in Jerúsalem, et cir"
 Tempora/Quad5-5Feria.txt,Oratio 2,1,6,19,2025-04-11,Laudes,seção não existe em português,l,Commemoratio Septem Dolorum Beatæ Mariæ Virginis
 Sancti/02-11.txt,Versum Tertia,2,7,16,2025-02-11,Terça,seção não existe em português,l,℣. Vidérunt eam fíliæ Sion.
-Tempora/Pasc3-4.txt,Responsory2,2,28,4,2031-05-08,Matinas,seção não existe em português,l,"* Transíte ad me, omnes qui concupíscitis me, et a generatiónibus meis adimplémini, allelúja, allelúja."
+Tempora/Pasc3-4.txt,Responsory2,2,28,4,2031-05-08,Matinas,seção não existe em português,l,"℟. Transíte ad me, omnes qui concupíscitis me, et a generatiónibus meis adimplémini, allelúja, allelúja."
 Sancti/03-25.txt,Responsory7,2,18,6,2027-04-05,Matinas,seção não existe em português,l,* Et de meis viscéribus génui Deum et hóminem. Allelúja.
 Sancti/04-05.txt,Lectio94,1,108,1,2035-04-05,Matinas,seção não existe em português,l,"Vincéntius, honésta stirpe Valéntiæ in Hispánia natus, décimo octávo ætátis anno religiónis hábitum in órdine Prædicatórum índuit; in quo, sacris lítteris sédul"
 Sancti/10-11.txt,Lectio3,1,6,18,2025-10-11,Matinas,seção não existe em português,l,23 Ego quasi vitis fructificávi suavitátem odóris.
@@ -3458,7 +3459,7 @@ Tempora/Adv1-0.txt,Responsory5,3,23,4,2025-12-05,Matinas,seção não existe em 
 Tempora/Pent11-6.txt,Lectio2,4,92,1,2035-08-04,Matinas,seção não existe em português,l,4 Et interrúpta est cívitas: et omnes viri bellatóres nocte fugérunt per viam portæ quæ est inter dúplicem murum ad hortum regis. Porro Chaldǽi obsidébant in ci
 Psalterium/Special/Major Special.txt,Adv Versum 0,1,5,18,2025-12-19,Matinas,seção não existe em português,l,"℟. Emítte Agnum, Dómine, Dominatórem terræ,"
 Tempora/095-0.txt,Ant 1,1,18,5,2029-09-29,Vésperas,seção não existe em português,l,"Ant. Dómine Rex omnípotens, in dicióne tua cuncta sunt pósita, et non est qui possit tuæ resístere voluntáti."
-Tempora/Adv3-5.txt,Ant 3,2,30,3,2033-12-16,Vésperas,seção não existe em português,l,"Ant. Hoc est testimónium, * quod perhíbuit Joánnes: Qui post me venit, ante me factus est."
+Tempora/Adv3-5.txt,Ant 3,2,30,3,2033-12-16,Vésperas,seção não existe em português,l,"Ant. Hoc est testimónium, quod perhíbuit Joánnes: Qui post me venit, ante me factus est."
 Tempora/Pasc3-5.txt,Ant 2,2,18,5,2027-04-23,Laudes,seção não existe em português,l,"Ant. Cognovérunt * Dóminum Jesum, allelúja, in fractióne panis, allelúja."
 Tempora/Pasc5-2.txt,Ant 2,2,18,5,2028-05-23,Laudes,seção não existe em português,l,"Ant. Oportébat * pati Christum, et resúrgere a mórtuis, allelúja."
 Tempora/Pasc3-3Feria.txt,Ant 2,2,22,4,2025-05-14,Laudes,seção não existe em português,l,"Ant. Mane nobíscum, * quóniam advesperáscit, et inclináta est jam dies, allelúja."
@@ -3496,7 +3497,7 @@ Tempora/Epi6-2.txt,Lectio1,4,65,1,2038-02-16,Matinas,seção não existe em port
 Tempora/Pent11-1.txt,Lectio2,3,65,1,2035-07-30,Matinas,seção não existe em português,l,"9 Venit quoque Saphan scriba ad regem, et renuntiávit ei quod præceperat, et ait: Conflavérunt servi tui pecúniam, quæ repérta est in domo Dómini, et dedérunt u"
 Tempora/Pent11-5.txt,Lectio1,5,65,1,2035-08-03,Matinas,seção não existe em português,l,"8 Decem et octo annórum erat Jóachin cum regnáre cœpísset, et tribus ménsibus regnávit in Jerúsalem. Nomen matris ejus Nohésta fília Elnathan de Jerúsalem."
 Psalterium/Doxologies.txt,Epi,1,4,16,2025-02-11,Laudes,"seção existe em português, mas com latim",l,"Jesu, tibi sit glória,"
-Tempora/Epi6-4.txt,Lectio1,4,64,1,2038-02-18,Matinas,seção não existe em português,l,"3 Sine patre, sine matre, sine genealógia, neque inítium diérum, neque finem vitæ habens, assimilátus autem Fílio Dei, manet sacérdos in perpétuum."
+Tempora/Epi6-4.txt,Lectio1,4,64,1,2038-02-18,Matinas,seção não existe em português,l,"2 Cui et décimas ómnium divísit Abraham: primum quidem qui interpretátur rex justítiæ: deínde autem et rex Salem, quod est, rex pacis,"
 Sancti/08-15.txt,Lectio1,1,3,21,2025-08-15,Matinas,seção não existe em português,l,De libro Génesis
 Tempora/Adv3-0.txt,Lectio1,1,3,21,2025-12-14,Matinas,seção não existe em português,l,De Isaía Prophéta
 Tempora/Epi6-6.txt,Lectio3,4,61,1,2038-02-20,Matinas,seção não existe em português,l,"9 Doctrínis váriis et peregrínis nolíte abdúci. Optimum est enim grátia stabilíre cor, non escis: quæ non profuérunt ambulántibus in eis."
@@ -3515,11 +3516,11 @@ Commune/C11.txt,Lectio1,1,3,18,2025-08-22,Matinas,seção não existe em portugu
 Commune/C5.txt,Lectio1,1,3,18,2025-08-16,Matinas,seção não existe em português,l,De libro Ecclesiástici
 Sancti/03-24.txt,Capitulum Laudes,1,3,18,2025-09-10,Matinas,seção não existe em português,l,2 Et locútus est:
 Sancti/07-13.txt,Lectio5,1,3,18,2026-01-26,Matinas,seção não existe em português,l,Lectio v. Serm. 21.
-Tempora/Adv4-4.txt,Ant 2,2,18,3,2033-12-22,Laudes,seção não existe em português,l,"Ant. Consolámini, consolámini, pópule meus, dicit Dóminus Deus vester."
+Tempora/Adv4-4.txt,Ant 2,2,18,3,2033-12-22,Laudes,seção não existe em português,l,"Ant. Consolámini, consolámini, * pópule meus, dicit Dóminus Deus vester."
 Sancti/03-25.txt,Invit,1,8,6,2027-04-05,Matinas,seção não existe em português,l,"Ant. Ave, María, grátia plena: * Dóminus tecum. Allelúja."
 Sancti/12-08.txt,Hymnus Matutinum,1,3,16,2025-02-11,Matinas,"seção existe em português, mas com latim",l,"Intácta Mater Núminis,"
 Tempora/Epi6-5.txt,Lectio3,3,47,1,2038-02-19,Matinas,seção não existe em português,l,"9 Fide demorátus est in terra repromissiónis, tamquam in aliéna, in cásulis habitándo cum Isaac et Jacob cohærédibus repromissiónis ejúsdem."
-Tempora/Epi6-6.txt,Lectio1,5,47,1,2038-02-20,Matinas,seção não existe em português,l,"4 Honorábile connúbium in ómnibus, et thorus immaculátus. Fornicatóres enim, et adúlteros judicábit Deus."
+Tempora/Epi6-6.txt,Lectio1,5,47,1,2038-02-20,Matinas,seção não existe em português,l,"3 Mementóte vinctórum, tamquam simul vincti: et laborántium, tamquam et ipsi in córpore morántes."
 Tempora/Epi2-1.txt,Responsory2,1,4,11,2025-02-03,Matinas,seção não existe em português,l,"℟. Adjútor meus esto, Deus:"
 Tempora/Epi6-3.txt,Lectio1,4,42,1,2038-02-17,Matinas,seção não existe em português,l,"1 Quaprópter intermitténtes inchoatiónis Christi sermónem, ad perfectióra ferámur, non rursum jaciéntes fundaméntum pœniténtiæ ab opéribus mórtuis, et fídei ad "
 Tempora/Epi6-0.txt,Lectio3,3,41,1,2038-02-14,Matinas,seção não existe em português,l,"13 Ad quem autem angelórum dixit aliquándo: Sede a dextris meis, quoadúsque ponam inimícos tuos scabéllum pedum tuórum?"

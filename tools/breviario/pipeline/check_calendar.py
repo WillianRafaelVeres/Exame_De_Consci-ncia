@@ -42,10 +42,9 @@ EASTER = {
 }
 
 # Diferenças analisadas (data, fonte) -> explicação. Ver docs/breviario/etapa-04-calendario.md.
+# Os prováveis erros do DO achados na Etapa 4 (sábado 12/01; comemoração comum em festa de I classe
+# transferida) foram corrigidos na Etapa 6 por patches no motor (tools/breviario/patches/).
 KNOWN = {
-    ('2030-01-12', 'missalemeum'): 'provável erro do DO: sábado 12/01 deveria ser Sábado de N. Senhora (RG 78; RG 14)',
-    ('2036-01-12', 'missalemeum'): 'provável erro do DO: sábado 12/01 deveria ser Sábado de N. Senhora (RG 78; RG 14)',
-    ('2041-01-12', 'missalemeum'): 'provável erro do DO: sábado 12/01 deveria ser Sábado de N. Senhora (RG 78; RG 14)',
     ('2033-06-23', 'missalemeum'): 'DO correto: a vigília é omitida quando a festa é transferida (RG 33)',
     ('2044-06-23', 'missalemeum'): 'DO correto: a vigília é omitida quando a festa é transferida (RG 33)',
     ('2035-04-02', 'missalemeum'): 'DO correto: a Anunciação vai para a segunda depois da Pascoela (RG 96a)',
@@ -53,10 +52,6 @@ KNOWN = {
     ('2044-02-27', 'missalemeum'): 'DO correto: sábado com féria de IV classe é de N. Senhora (RG 78)',
     ('2026-12-12', 'ordo'): 'erro do Ordo: cor rósea no sábado e roxa no domingo Gaudete (trocadas)',
     ('2026-12-13', 'ordo'): 'erro do Ordo: cor rósea no sábado e roxa no domingo Gaudete (trocadas)',
-    ('2027-04-05', 'regras'): 'provável erro do DO: festa de I classe transferida com comemoração comum (RG 111a)',
-    ('2032-04-05', 'regras'): 'provável erro do DO: festa de I classe transferida com comemoração comum (RG 111a)',
-    ('2038-05-03', 'regras'): 'provável erro do DO: festa de I classe transferida com comemoração comum (RG 111a)',
-    ('2038-06-25', 'regras'): 'provável erro do DO: festa de I classe transferida com comemoração comum (RG 111a)',
     ('2027-08-09', 'ordo'): 'DO correto: a vigília de S. Lourenço (III classe) prevalece sobre S. Romano (RG 32); o Ordo traz a Missa de S. Romano',
 }
 

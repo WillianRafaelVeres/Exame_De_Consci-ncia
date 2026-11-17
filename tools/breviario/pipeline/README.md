@@ -52,9 +52,34 @@ Use `--start` e `--end` para um período menor, e `--workers N` para limitar o u
 | `ts_seasons.mjs` | (Etapa 4) roda o módulo TypeScript do app para a conferência |
 | `check_calendar.py` | (Etapa 4) confere o calendário por oito caminhos (ver `docs/breviario/etapa-04-calendario.md`) |
 | `ordo_pdf.py` | (Etapa 4) lê as tabelas dos Ordos em PDF |
+| `check_rubrics.py` | (Etapa 6) confere a estrutura de todas as horas com as Rubricas de 1960 |
+| `check_vulgate.py` | (Etapa 6) confere salmos, cânticos e leituras com a Vulgata Clementina |
+| `diff_cache.py` | (Etapa 6) compara duas gerações do motor, hora a hora |
 | `provenance.py` | (Etapa 5) acha o arquivo e a seção do DO de onde vem cada linha |
 | `coverage.py` | (Etapa 5) cobertura do português, lacunas por seção do DO e suspeitas de correspondência |
 
+## Correções no motor (Etapa 6)
+
+`tools/breviario/patches/*.patch` são aplicados por `setup_vendor.sh` sobre o commit fixo do DO.
+Cada um está explicado em `docs/breviario/etapa-06-fidelidade.md`. A identidade do motor
+(`config.ENGINE_ID` = commit + resumo dos patches) fica gravada no cache e no banco (`meta.engine_id`);
+mudar um patch exige gerar tudo de novo. Para ver o efeito exato de um patch:
+
+```bash
+python -I tools/breviario/pipeline/diff_cache.py build/breviario/cache/ptla_sem_patches build/breviario/cache/ptla
+```
+
+## Conferências da Etapa 6
+
+```bash
+python -I tools/breviario/pipeline/check_rubrics.py   # estrutura de todas as horas x Rubricas de 1960 (R1–R9)
+python -I tools/breviario/pipeline/check_vulgate.py   # latim bíblico x Vulgata Clementina
+```
+
+`check_vulgate.py` precisa da Vulgata em `build/breviario/external/vulgata/usfm`
+(https://ebible.org/Scriptures/latVUC_usfm.zip, domínio público; SHA-256 `5d73ce34…9b4e6c`).
+O texto oficial das Rubricas (AAS 52, 1960) está em https://www.vatican.va/archive/aas/documents/AAS-52-1960-ocr.pdf.
+
 ## Cache
 
-`build/breviario/cache/<variante>/DO_COMMIT` registra o commit usado. Se o commit do DO mudar em `config.py`, o gerador se recusa a misturar: apague a pasta da variante e gere de novo.
+`build/breviario/cache/<variante>/DO_COMMIT` registra a identidade do motor (commit + patches). Se ela mudar, o gerador se recusa a misturar: apague (ou renomeie) a pasta da variante e gere de novo.

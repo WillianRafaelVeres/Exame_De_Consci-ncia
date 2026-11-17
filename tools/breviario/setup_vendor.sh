@@ -20,8 +20,15 @@ if [ ! -d "$VENDOR/divinum-officium/.git" ]; then
 fi
 git -C "$VENDOR/divinum-officium" fetch -q --depth 1 --filter=blob:none origin "$DO_COMMIT"
 git -C "$VENDOR/divinum-officium" sparse-checkout set web t
-git -C "$VENDOR/divinum-officium" checkout -q "$DO_COMMIT"
+git -C "$VENDOR/divinum-officium" checkout -q -f "$DO_COMMIT"
+git -C "$VENDOR/divinum-officium" checkout -q -- .
 echo "Divinum Officium em $(git -C "$VENDOR/divinum-officium" rev-parse --short HEAD)"
+
+# Correções locais do motor (Etapa 6): cada patch está documentado em docs/breviario/etapa-06-fidelidade.md
+for p in "$ROOT"/tools/breviario/patches/*.patch; do
+  git -C "$VENDOR/divinum-officium" apply --whitespace=nowarn "$p"
+  echo "patch aplicado: $(basename "$p")"
+done
 
 if [ ! -f "$VENDOR/perl5lib/CGI.pm" ]; then
   mkdir -p "$VENDOR/perl5-src" "$VENDOR/perl5lib"

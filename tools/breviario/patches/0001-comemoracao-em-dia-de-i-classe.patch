@@ -1,0 +1,21 @@
+diff --git a/web/cgi-bin/horas/horascommon.pl b/web/cgi-bin/horas/horascommon.pl
+index bc09d7ac..8babdff4 100644
+--- a/web/cgi-bin/horas/horascommon.pl
++++ b/web/cgi-bin/horas/horascommon.pl
+@@ -557,7 +557,15 @@ sub occurrence {
+         $cvespera = $svesp;
+         $officename[2] = "Commemoratio: $cr[0]";
+ 
+-        if ($version =~ /196/i) {
++        if ($version =~ /196/i && $srank[2] >= 6 && $cr[2] < 6 && $transferedC =~ /Sancti/i) {
++
++          # Custodia: 1960 rubrics n. 111a - on 1st class days only privileged commemorations
++          # are admitted; a displaced saint below the 1st class is omitted (e.g. transferred feasts)
++          $commemoratio = '';
++          $comrank = 0;
++          @commemoentries = ();
++          $officename[2] = '';
++        } elsif ($version =~ /196/i) {
+           $officename[2] =~ s/:/ ad Laudes tantum:/ if $cr[2] < 6;
+         } elsif ($version !~ /trident/i && $srank[2] >= 6) {
+           $officename[2] =~ s/:/ ad Laudes tantum:/

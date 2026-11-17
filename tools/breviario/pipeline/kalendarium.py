@@ -62,9 +62,9 @@ def _year_job(year):
 def generate(years, workers):
     CAL_CACHE.mkdir(parents=True, exist_ok=True)
     stamp = CAL_CACHE / 'DO_COMMIT'
-    if stamp.exists() and stamp.read_text().strip() != config.DO_COMMIT:
-        sys.exit(f'{CAL_CACHE} foi gerado com outro commit do DO; apague a pasta e gere de novo')
-    stamp.write_text(config.DO_COMMIT)
+    if stamp.exists() and stamp.read_text().strip() != config.ENGINE_ID:
+        sys.exit(f'{CAL_CACHE} foi gerado com outra versão do motor (commit ou patches); apague a pasta e gere de novo')
+    stamp.write_text(config.ENGINE_ID)
     shutil.copyfile(DRIVER_SRC, DRIVER_DST)
     with Pool(workers) as pool:
         for year, st in pool.imap_unordered(_year_job, years):

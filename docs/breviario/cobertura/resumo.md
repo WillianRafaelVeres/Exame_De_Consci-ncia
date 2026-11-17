@@ -1,6 +1,6 @@
 # Cobertura do português — resumo gerado
 
-> Gerado por `tools/breviario/pipeline/coverage.py` em 2026-11-16, a partir de `build/breviario/breviario.db` (DO `d6c8066`, rubricas de 1960, 2025–2045).
+> Gerado por `tools/breviario/pipeline/coverage.py` em 2026-11-17, a partir de `build/breviario/breviario.db` (DO `d6c8066`, rubricas de 1960, 2025–2045).
 > Cobertura conta palavras: traduzido (não revisado) ou neutro, sobre o total da coluna portuguesa.
 
 ## Geral
@@ -8,20 +8,20 @@
 | | |
 |---|---|
 | Horas (data × hora) | 61.360 |
-| Horas sem nenhuma linha pendente | 40.817 (66,5%) |
-| Palavras rezadas no período | 97.484.950 |
-| Palavras pendentes (latim na coluna portuguesa) | 5.076.954 (5,2%) |
+| Horas sem nenhuma linha pendente | 40.820 (66,5%) |
+| Palavras rezadas no período | 97.484.910 |
+| Palavras pendentes (latim na coluna portuguesa) | 5.077.307 (5,2%) |
 | Próximos 12 meses (16/11/2026 a 15/11/2027): horas completas | 67,0% |
 | Próximos 12 meses: palavras pendentes | 5,2% |
-| Linhas pendentes distintas | 11.828 (11.625 com arquivo e seção do DO identificados) |
-| Seções do DO com lacuna (lacunas.csv) | 3.540 |
+| Linhas pendentes distintas | 11.832 (11.629 com arquivo e seção do DO identificados) |
+| Seções do DO com lacuna (lacunas.csv) | 3.541 |
 
 ## Por hora
 
 | Hora | Horas completas | Palavras pendentes |
 |---|---|---|
 | Matinas | 0,0% | 15,8% |
-| Laudes | 57,6% | 1,6% |
+| Laudes | 57,7% | 1,6% |
 | Prima | 95,6% | 0,1% |
 | Terça | 72,7% | 0,9% |
 | Sexta | 73,3% | 0,9% |
@@ -35,7 +35,7 @@
 |---|---|---|
 | Advento | 66,3% | 4,1% |
 | Natal | 71,2% | 6,1% |
-| Epifania | 69,3% | 5,3% |
+| Epifania | 69,5% | 5,3% |
 | Depois da Epifania | 69,6% | 4,6% |
 | Septuagésima | 47,2% | 6,2% |
 | Quaresma | 25,0% | 5,8% |
@@ -47,7 +47,7 @@
 
 | Mês | Horas completas | Palavras pendentes |
 |---|---|---|
-| jan | 71,2% | 4,8% |
+| jan | 71,3% | 4,8% |
 | fev | 42,3% | 6,2% |
 | mar | 26,4% | 6,1% |
 | abr | 51,5% | 6,2% |
@@ -64,10 +64,10 @@
 
 | Arquivo do DO | Seção | Palavras | Horas que usam | Situação no português |
 |---|---|---|---|---|
-| `(motor)` | título ou rubrica do motor | 955 | 1224 | não se aplica |
+| `(motor)` | título ou rubrica do motor | 955 | 1222 | não se aplica |
 | `(não localizado)` | texto não encontrado nos arquivos do DO | 659 | 244 | não se aplica |
 | `Commune/C6.txt` | Hymnus Matutinum | 59 | 393 | seção não existe em português |
-| `Commune/C11.txt` | Hymnus Matutinum | 54 | 394 | seção não existe em português |
+| `Commune/C11.txt` | Hymnus Matutinum | 54 | 397 | seção não existe em português |
 | `Tempora/Pent01-3.txt` | Responsory3_ | 43 | 432 | seção não existe em português |
 | `Tempora/Pent01-1.txt` | Responsory2_ | 53 | 303 | seção não existe em português |
 | `Commune/C10.txt` | Versum 2 | 68 | 234 | seção existe em português, mas com latim |
@@ -86,9 +86,9 @@
 | `Psalterium/Psalmorum/Psalm18.txt` |  | 56 | 184 | seção existe em português, mas com latim |
 | `Tempora/Pasc3-0.txt` | Oratio | 33 | 311 | seção não existe em português |
 | `Tempora/Quadp2-0.txt` | Ant Laudes | 121 | 83 | seção não existe em português |
+| `Sancti/08-15.txt` | Hymnus Vespera | 17 | 578 | seção existe em português, mas com latim |
 | `Commune/C1.txt` | Hymnus Matutinum | 51 | 192 | seção não existe em português |
 | `Commune/C1.txt` | Ant Matutinum | 60 | 163 | seção não existe em português |
-| `Sancti/08-15.txt` | Hymnus Vespera | 17 | 575 | seção existe em português, mas com latim |
 | `Tempora/113-0.txt` | Ant 1 | 97 | 100 | seção não existe em português |
 | `Tempora/101-1.txt` | Responsory2 | 44 | 216 | seção não existe em português |
 | `Tempora/Adv3-1.txt` | Ant 3 | 54 | 174 | seção não existe em português |

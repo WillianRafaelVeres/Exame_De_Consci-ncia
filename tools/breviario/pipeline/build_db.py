@@ -140,6 +140,8 @@ def main():
         'schema_version': config.SCHEMA_VERSION,
         'parser_version': config.PARSER_VERSION,
         'do_commit': config.DO_COMMIT,
+        'engine_id': config.ENGINE_ID,
+        'do_patches': ','.join(p.name for p in config.PATCHES),
         'do_version': config.DO_VERSION,
         'hours': ','.join(config.HOURS),
         'range_start': args.start,
