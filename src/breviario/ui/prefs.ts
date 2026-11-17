@@ -1,0 +1,60 @@
+/** Breviário — preferências de leitura (idioma, tamanho da letra, marcas), salvas no aparelho. */
+import { useEffect, useState } from 'react';
+import { getJson, setJson } from '../../services/storage';
+
+export type ReadingMode = 'pt' | 'bilingual' | 'la';
+
+export interface BreviarioPrefs {
+  mode: ReadingMode;
+  /** multiplicador do tamanho da letra (0.85 a 1.6) */
+  fontScale: number;
+  /** destacar as linhas que são rascunho de tradução por IA */
+  markDrafts: boolean;
+}
+
+export const DEFAULT_PREFS: BreviarioPrefs = { mode: 'bilingual', fontScale: 1, markDrafts: true };
+export const FONT_SCALE_MIN = 0.85;
+export const FONT_SCALE_MAX = 1.6;
+
+const KEY = 'custodia:breviario:prefs';
+let current: BreviarioPrefs = DEFAULT_PREFS;
+let loaded: Promise<void> | null = null;
+const listeners = new Set<(p: BreviarioPrefs) => void>();
+
+function load(): Promise<void> {
+  if (!loaded) {
+    loaded = getJson<Partial<BreviarioPrefs>>(KEY)
+      .then((saved) => {
+        if (saved) current = sanitize({ ...DEFAULT_PREFS, ...saved });
+        listeners.forEach((l) => l(current));
+      })
+      .catch(() => undefined);
+  }
+  return loaded;
+}
+
+function sanitize(p: BreviarioPrefs): BreviarioPrefs {
+  const mode: ReadingMode = p.mode === 'pt' || p.mode === 'la' ? p.mode : 'bilingual';
+  const fontScale = Math.min(FONT_SCALE_MAX, Math.max(FONT_SCALE_MIN, Number(p.fontScale) || 1));
+  return { mode, fontScale: Math.round(fontScale * 100) / 100, markDrafts: p.markDrafts !== false };
+}
+
+export function updatePrefs(patch: Partial<BreviarioPrefs>): void {
+  current = sanitize({ ...current, ...patch });
+  listeners.forEach((l) => l(current));
+  setJson(KEY, current).catch(() => undefined);
+}
+
+/** Preferências compartilhadas entre as telas do Breviário. */
+export function useBreviarioPrefs(): [BreviarioPrefs, (patch: Partial<BreviarioPrefs>) => void] {
+  const [prefs, setPrefs] = useState<BreviarioPrefs>(current);
+  useEffect(() => {
+    listeners.add(setPrefs);
+    load();
+    setPrefs(current);
+    return () => {
+      listeners.delete(setPrefs);
+    };
+  }, []);
+  return [prefs, updatePrefs];
+}

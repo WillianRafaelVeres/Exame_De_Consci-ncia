@@ -8,6 +8,7 @@
  */
 import { Platform } from 'react-native';
 import * as SQLite from 'expo-sqlite';
+import { Asset } from 'expo-asset';
 import { getString, setString } from '../services/storage';
 import { BREVIARIO_DB } from './dbManifest';
 import { BreviarioRepository, type SqlAdapter } from './repository';
@@ -37,9 +38,7 @@ export function getBreviario(): Promise<BreviarioRepository> {
 }
 
 async function openBreviario(): Promise<BreviarioRepository> {
-  if (Platform.OS === 'web') {
-    throw new BreviarioUnavailableError('O Breviário está disponível no aplicativo para Android e iOS.');
-  }
+  if (Platform.OS === 'web') return openOnWeb();
   const name = BREVIARIO_DB.file;
   await SQLite.importDatabaseFromAssetAsync(name, { assetId: DB_ASSET });
   let db = await SQLite.openDatabaseAsync(name);
@@ -54,6 +53,28 @@ async function openBreviario(): Promise<BreviarioRepository> {
   }
   await removePreviousVersion(name);
   return new BreviarioRepository(adapter(db));
+}
+
+/**
+ * Navegador (usado no desenvolvimento): o expo-sqlite para web roda em WebAssembly e precisa de
+ * SharedArrayBuffer, que só existe com os cabeçalhos COOP/COEP (metro.config.js os envia no servidor de
+ * desenvolvimento). O banco é baixado e aberto em memória.
+ */
+async function openOnWeb(): Promise<BreviarioRepository> {
+  const unavailable = 'O Breviário está disponível no aplicativo para Android e iOS.';
+  if (typeof SharedArrayBuffer === 'undefined') throw new BreviarioUnavailableError(unavailable);
+  try {
+    const asset = Asset.fromModule(DB_ASSET);
+    const res = await fetch(asset.uri);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const db = await SQLite.deserializeDatabaseAsync(bytes);
+    if (!(await matchesManifest(db))) throw new Error('banco não confere com o manifesto');
+    return new BreviarioRepository(adapter(db));
+  } catch (err) {
+    if (__DEV__) console.warn('Breviário (web):', err);
+    throw new BreviarioUnavailableError(unavailable);
+  }
 }
 
 function adapter(db: SQLite.SQLiteDatabase): SqlAdapter {

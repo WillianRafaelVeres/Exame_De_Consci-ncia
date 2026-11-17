@@ -147,9 +147,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="breviario"
+        options={{
+          title: 'Breviário',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="book-cross" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="settings"
         options={{
-          title: 'Configuracoes',
+          // "Configurações" não cabe com 6 abas numa tela de 375 px (Etapa 9 do Breviário)
+          title: 'Ajustes',
           tabBarIcon: ({ color, size }) => (
             <Feather name="settings" size={size} color={color} />
           ),

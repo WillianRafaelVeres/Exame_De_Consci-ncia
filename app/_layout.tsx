@@ -115,6 +115,7 @@ export default function RootLayout() {
               <Stack.Screen name="confession" />
               <Stack.Screen name="sins" />
               <Stack.Screen name="prayers" />
+              <Stack.Screen name="breviario" />
               <Stack.Screen name="+not-found" />
             </Stack>
           </VaultAuthProvider>
