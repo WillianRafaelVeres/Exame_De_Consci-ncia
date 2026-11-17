@@ -4,3 +4,4 @@
 # Scripts de shell precisam de LF para rodar no bash
 *.sh text eol=lf
 *.patch -text
+*.db binary

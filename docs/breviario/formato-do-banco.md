@@ -4,6 +4,11 @@
 > Este documento é a referência para o app (Etapa 8) e para os relatórios (Etapa 5).
 >
 > Versões: **1** (Etapa 3) ofícios; **2** (Etapa 4) acrescenta as tabelas `day` e `name` (calendário).
+>
+> **No app (Etapa 8):**
+> - O banco do app, com a camada de tradução da Etapa 7, vai em `assets/breviario/breviario.db`.
+> - Ele é lido por `src/breviario/repository.ts`.
+> - Os tipos TypeScript desse arquivo descrevem as mesmas tabelas que este documento.
 
 ## Ideia geral
 

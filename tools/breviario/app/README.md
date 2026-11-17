@@ -1,0 +1,19 @@
+# Banco do Breviário no app (Etapa 8)
+
+| Arquivo | Para quê |
+|---|---|
+| `exportar.py` | Copia `build/breviario/breviario-app.db` para `assets/breviario/breviario.db` e gera `src/breviario/dbManifest.ts`. Antes de copiar, confere a integridade do SQLite, roda `conferir.py` e garante que nenhuma linha em inglês ficou. |
+| `testar_repositorio.mjs` | Testa `src/breviario/repository.ts` contra o banco real, com `node:sqlite` (Node 22.6 ou mais novo). Compara cada hora com uma leitura independente do banco e confere o calendário, os casos de borda e o tempo das consultas. |
+
+```bash
+python -I tools/breviario/traducao/aplicar.py     # banco do app (Etapa 7)
+python -I tools/breviario/app/exportar.py         # coloca no projeto Expo
+node tools/breviario/app/testar_repositorio.mjs   # 61.360 horas; --amostra 300 para um teste rápido
+```
+
+**No app:**
+- `src/breviario/repository.ts`: as consultas, sem depender do expo-sqlite;
+- `src/breviario/database.ts`: abre o banco no aparelho;
+- `src/breviario/index.ts`: ponto de entrada.
+
+O Metro empacota o arquivo `.db` como asset, porque `metro.config.js` acrescenta `db` em `assetExts`.
