@@ -1,6 +1,6 @@
 # Cobertura do português — resumo gerado
 
-> Gerado por `tools/breviario/pipeline/coverage.py` em 2026-11-17, a partir de `build/breviario/breviario.db` (DO `d6c8066`, rubricas de 1960, 2025–2045).
+> Gerado por `tools/breviario/pipeline/coverage.py` em 2026-11-18, a partir de `build/breviario/breviario.db` (DO `d6c8066`, rubricas de 1960, 2025–2045).
 > Cobertura conta palavras: traduzido (não revisado) ou neutro, sobre o total da coluna portuguesa.
 
 ## Geral
