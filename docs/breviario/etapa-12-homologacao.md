@@ -18,7 +18,7 @@
 | Testes do app | Repositório: 61.360 horas, **0 falhas**. Modo de aprendizado: todas as partes obrigatórias reconhecidas. Atualizações: banco + pacote = banco novo, **0 diferenças**. TypeScript: **sem erros**. |
 | Pacote Android do app completo (`expo export`) | **Gerado.** O código tem 3,5 MB, e o banco de 17,2 MB entrou como arquivo do app. |
 | Integração com o `main` | O branch recebeu os 3 commits novos do `main` (exame de consciência ampliado, projeto EAS). O conflito foi só no `.gitignore`, e o `main` não foi alterado. |
-| Versão do app | **1.1.0**, com código de versão Android 3. Como `runtimeVersion` segue a versão do app, as atualizações OTA do app 1.0.0 nunca recebem o Breviário, que precisa do APK novo por causa do `expo-sqlite`. |
+| Versão do app | **2.0.0**, com código de versão Android 3. Como `runtimeVersion` segue a versão do app, as atualizações OTA do app 1.0.0 nunca recebem o Breviário, que precisa do APK novo por causa do `expo-sqlite`. |
 
 ## 2. O que depende de você antes do lançamento
 
@@ -33,7 +33,7 @@
 3. **Distribuir o APK**, ou o build de produção (`production`, app-bundle), como você já faz.
 4. **Depois do lançamento:**
    - As revisões da tradução vão por pacote, via OTA, como descrito na [Etapa 11](etapa-11-atualizacoes.md).
-   - As atualizações OTA feitas a partir do `main` passam a valer só para o APK 1.1.0.
+   - As atualizações OTA feitas a partir do `main` passam a valer só para o APK 2.0.0.
    - Quem tem o APK 1.0.0 continua recebendo só o que for publicado para a versão 1.0.0. Para ver o Breviário, precisa instalar o APK novo.
 
 ## 4. Conferências humanas recomendadas

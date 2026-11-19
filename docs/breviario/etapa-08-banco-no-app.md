@@ -57,7 +57,7 @@ const dia = await brev.getDay('2026-12-08');     // Imaculada Conceição, I cla
 ## 4. Atenção para a publicação (Etapa 12)
 
 1. **Precisa de um APK novo.** O `expo-sqlite` é um módulo nativo, e o app usa `runtimeVersion: appVersion`. Por isso:
-   - Antes de publicar, é **obrigatório** aumentar a `version` em `app.json` (ex.: 1.0.0 → 1.1.0) e gerar um APK novo pelo EAS Build.
+   - Antes de publicar, é **obrigatório** aumentar a `version` em `app.json` (ex.: 1.0.0 → 2.0.0) e gerar um APK novo pelo EAS Build.
    - Se o Breviário for enviado só por atualização OTA para os aparelhos com o APK atual, o app quebra ao abrir a aba, porque o APK atual não tem o `expo-sqlite`.
 2. **Tamanho.** O APK cresce cerca de 5 MB.
    - No aparelho, o banco ocupa 16,4 MB.
