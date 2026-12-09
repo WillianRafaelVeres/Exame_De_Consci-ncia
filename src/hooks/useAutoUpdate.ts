@@ -34,7 +34,7 @@ export function useAutoUpdate() {
       promptedRef.current = true;
       Alert.alert(
         'Atualizacao disponivel',
-        'Uma nova versao do Custodia foi baixada. Reiniciar agora para aplicar?',
+        'Uma nova versao do Brisa foi baixada. Reiniciar agora para aplicar?',
         [
           {
             text: 'Depois',

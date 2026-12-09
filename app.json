@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Custodia",
+    "name": "Brisa",
     "slug": "custodia-local",
     "version": "2.0.0",
     "orientation": "portrait",
@@ -17,14 +17,14 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.custodia.app"
+      "bundleIdentifier": "com.unum.brisa"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#11151A"
       },
-      "package": "com.custodia.app",
+      "package": "com.unum.brisa",
       "versionCode": 3
     },
     "plugins": [
@@ -42,7 +42,7 @@
       "expo-web-browser",
       "expo-sqlite"
     ],
-    "scheme": "custodia-local",
+    "scheme": "brisa",
     "experiments": {
       "typedRoutes": true
     },

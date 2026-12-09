@@ -1,4 +1,4 @@
-# Custodia - execucao local
+# Brisa - execucao local
 
 Aplicativo mobile offline em Expo/React Native.
 
@@ -71,7 +71,7 @@ O tunnel usa ngrok e depende da internet. Se ele falhar com `failed to start tun
 
 ## Instalar no Android como app
 
-O Expo Go serve para abrir/testar o projeto. Para instalar o Custodia como aplicativo separado no celular, gere um APK com EAS Build.
+O Expo Go serve para abrir/testar o projeto. Para instalar o Brisa como aplicativo separado no celular, gere um APK com EAS Build.
 
 Primeiro faca login:
 

@@ -368,7 +368,7 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Sobre</Text>
           <View style={styles.aboutCard}>
-            <Text style={styles.aboutTitle}>Custodia</Text>
+            <Text style={styles.aboutTitle}>Brisa</Text>
             <Text style={styles.aboutSub}>
               Versao {appVersion}
               {updateInfo.enabled && updateInfo.updateId
