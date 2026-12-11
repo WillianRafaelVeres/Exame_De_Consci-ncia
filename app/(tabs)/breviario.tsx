@@ -8,6 +8,7 @@ import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useBreviarioDay } from '../../src/breviario/ui/hooks';
 import { countPrayed, isPrayed, usePrayedHours } from '../../src/breviario/ui/progress';
 import { useBreviarioPrefs } from '../../src/breviario/ui/prefs';
+import { LanguagePicker } from '../../src/breviario/ui/LanguagePicker';
 import {
   COLOR_NAMES,
   COLOR_SWATCH,
@@ -116,7 +117,7 @@ export default function BreviarioScreen() {
           disabled={isToday}
           accessibilityLabel={isToday ? 'Hoje' : 'Voltar para hoje'}
         >
-          <Text style={styles.dateText} numberOfLines={1}>
+          <Text style={styles.dateText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
             {capitalize(formatLongDate(date))}
           </Text>
           <Text style={[styles.dateHint, !isToday && styles.dateHintAction]}>
@@ -130,6 +131,10 @@ export default function BreviarioScreen() {
         >
           <Feather name="chevron-right" size={22} color={theme.colors.textPrimary} />
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.languageBar}>
+        <LanguagePicker showLabel />
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -311,9 +316,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.cardBorder,
   },
-  dateArrow: { paddingHorizontal: 14, paddingVertical: 14 },
-  dateCenter: { flex: 1, alignItems: 'center', paddingVertical: 8 },
-  dateText: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '700' },
+  dateArrow: { paddingHorizontal: 10, paddingVertical: 14 },
+  dateCenter: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 8 },
+  dateText: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '700', textAlign: 'center' },
+  languageBar: { marginHorizontal: theme.spacing.md, marginTop: theme.spacing.sm },
   dateHint: { color: theme.colors.textMuted, fontSize: theme.fontSize.xs, marginTop: 2 },
   dateHintAction: { color: theme.colors.accent, fontWeight: '700' },
   scroll: { flex: 1 },

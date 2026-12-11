@@ -14,18 +14,13 @@ import {
   useBreviarioPrefs,
   type ReadingMode,
 } from '../../src/breviario/ui/prefs';
+import { LanguagePicker } from '../../src/breviario/ui/LanguagePicker';
 import { addDays, formatLongDate, localTodayISO, titleOf } from '../../src/breviario/ui/format';
 import { learningNotes } from '../../src/breviario/learn';
 import { HourIntro, SectionNote } from '../../src/breviario/ui/Learn';
 import { isPrayed, usePrayedHours } from '../../src/breviario/ui/progress';
 
 const LEARN_BLUE = '#8FB3D9';
-
-const MODES: { key: ReadingMode; label: string }[] = [
-  { key: 'pt', label: 'Português' },
-  { key: 'bilingual', label: 'Bilíngue' },
-  { key: 'la', label: 'Latim' },
-];
 
 function parseHour(v: string | undefined): HourIndex {
   const n = Number(v);
@@ -73,7 +68,7 @@ export default function HoraScreen() {
         </TouchableOpacity>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>{HOUR_NAMES_PT[hour]}</Text>
-          <Text style={styles.headerSub} numberOfLines={1}>
+          <Text style={styles.headerSub} numberOfLines={2}>
             {formatLongDate(date)}
           </Text>
         </View>
@@ -98,18 +93,7 @@ export default function HoraScreen() {
 
       {showSettings && (
         <View style={styles.settings}>
-          <View style={styles.segment}>
-            {MODES.map((m) => (
-              <TouchableOpacity
-                key={m.key}
-                style={[styles.segmentItem, prefs.mode === m.key && styles.segmentItemActive]}
-                onPress={() => setPrefs({ mode: m.key })}
-                accessibilityState={{ selected: prefs.mode === m.key }}
-              >
-                <Text style={[styles.segmentText, prefs.mode === m.key && styles.segmentTextActive]}>{m.label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <LanguagePicker />
           <View style={styles.settingsRow}>
             <Text style={styles.settingsLabel}>Tamanho da letra</Text>
             <View style={styles.fontButtons}>
@@ -309,18 +293,6 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
     gap: theme.spacing.md,
   },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    padding: 3,
-  },
-  segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9 },
-  segmentItemActive: { backgroundColor: theme.colors.accent },
-  segmentText: { color: theme.colors.textSecondary, fontWeight: '700', fontSize: theme.fontSize.sm },
-  segmentTextActive: { color: theme.colors.background },
   settingsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   settingsLabel: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, flex: 1 },
   fontButtons: { flexDirection: 'row', gap: theme.spacing.sm },

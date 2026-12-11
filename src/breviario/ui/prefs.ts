@@ -14,6 +14,13 @@ export interface BreviarioPrefs {
   learn: boolean;
 }
 
+/** Opções de idioma do Ofício, na ordem em que aparecem na tela. */
+export const READING_MODES: { key: ReadingMode; label: string; a11y: string }[] = [
+  { key: 'pt', label: 'Português', a11y: 'Só português' },
+  { key: 'bilingual', label: 'Os dois', a11y: 'Português e latim' },
+  { key: 'la', label: 'Latim', a11y: 'Só latim' },
+];
+
 export const DEFAULT_PREFS: BreviarioPrefs = { mode: 'bilingual', fontScale: 1, markDrafts: true, learn: false };
 export const FONT_SCALE_MIN = 0.85;
 export const FONT_SCALE_MAX = 1.6;
