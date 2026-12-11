@@ -1,78 +1,41 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { theme } from '../constants/theme';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { typography } from '../constants/typography';
+import { useBrisaColors } from '../services/brisaPreferences';
 
 interface HeaderProps {
   title: string;
+  onBack?: () => void;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   onLeftPress?: () => void;
   onRightPress?: () => void;
 }
 
-export function Header({
-  title,
-  leftIcon,
-  rightIcon,
-  onLeftPress,
-  onRightPress,
-}: HeaderProps) {
+export function Header({ title, onBack, leftIcon, rightIcon, onLeftPress, onRightPress }: HeaderProps) {
+  const colors = useBrisaColors();
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { borderColor: colors.cardBorder, backgroundColor: colors.background }]}>
       <View style={styles.side}>
-        {leftIcon && (
-          <TouchableOpacity
-            onPress={onLeftPress}
-            style={styles.iconButton}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            {leftIcon}
-          </TouchableOpacity>
+        {(onBack || leftIcon) && (
+          <Pressable accessibilityRole="button" accessibilityLabel={onBack ? 'Voltar' : undefined} onPress={onBack ?? onLeftPress} style={styles.iconButton}>
+            {leftIcon ?? <Feather name="arrow-left" size={22} color={colors.accent} />}
+          </Pressable>
         )}
       </View>
-
-      <Text style={styles.title} numberOfLines={1}>
-        {title}
-      </Text>
-
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
       <View style={styles.side}>
-        {rightIcon && (
-          <TouchableOpacity
-            onPress={onRightPress}
-            style={styles.iconButton}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            {rightIcon}
-          </TouchableOpacity>
-        )}
+        {rightIcon && <Pressable accessibilityRole="button" onPress={onRightPress} style={styles.iconButton}>{rightIcon}</Pressable>}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.md,
-    backgroundColor: theme.colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.cardBorder,
-  },
-  title: {
-    fontSize: theme.fontSize.lg,
-    color: theme.colors.textPrimary,
-    fontWeight: '600',
-    textAlign: 'center',
-    flex: 1,
-  },
-  side: {
-    width: 40,
-    alignItems: 'center',
-  },
-  iconButton: {
-    padding: 4,
-  },
+  container: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  title: { fontSize: 20, fontFamily: typography.semibold, textAlign: 'center', flex: 1, paddingVertical: 7 },
+  side: { width: 48, alignItems: 'center' },
+  iconButton: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
 });

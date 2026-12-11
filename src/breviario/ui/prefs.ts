@@ -28,6 +28,7 @@ export const FONT_SCALE_MAX = 1.6;
 const KEY = 'custodia:breviario:prefs';
 let current: BreviarioPrefs = DEFAULT_PREFS;
 let loaded: Promise<void> | null = null;
+let writes = Promise.resolve();
 const listeners = new Set<(p: BreviarioPrefs) => void>();
 
 function load(): Promise<void> {
@@ -37,7 +38,10 @@ function load(): Promise<void> {
         if (saved) current = sanitize({ ...DEFAULT_PREFS, ...saved });
         listeners.forEach((l) => l(current));
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        loaded = null;
+        throw error;
+      });
   }
   return loaded;
 }
@@ -54,9 +58,14 @@ function sanitize(p: BreviarioPrefs): BreviarioPrefs {
 }
 
 export function updatePrefs(patch: Partial<BreviarioPrefs>): void {
-  current = sanitize({ ...current, ...patch });
-  listeners.forEach((l) => l(current));
-  setJson(KEY, current).catch(() => undefined);
+  void load()
+    .then(() => {
+      const next = sanitize({ ...current, ...patch });
+      current = next;
+      listeners.forEach((l) => l(next));
+      writes = writes.then(() => setJson(KEY, next)).catch(() => undefined);
+    })
+    .catch(() => undefined);
 }
 
 /** Preferências compartilhadas entre as telas do Breviário. */
@@ -64,7 +73,7 @@ export function useBreviarioPrefs(): [BreviarioPrefs, (patch: Partial<BreviarioP
   const [prefs, setPrefs] = useState<BreviarioPrefs>(current);
   useEffect(() => {
     listeners.add(setPrefs);
-    load();
+    void load().catch(() => undefined);
     setPrefs(current);
     return () => {
       listeners.delete(setPrefs);

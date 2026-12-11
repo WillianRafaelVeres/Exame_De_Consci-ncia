@@ -7,6 +7,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { theme } from '../constants/theme';
+import { typography } from '../constants/typography';
+import { useBrisaColors } from '../services/brisaPreferences';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -27,10 +29,14 @@ export function Button({
   loading = false,
   style,
 }: ButtonProps) {
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
   const isDisabled = disabled || loading;
 
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       onPress={onPress}
       disabled={isDisabled}
       style={[
@@ -43,7 +49,7 @@ export function Button({
     >
       {loading ? (
         <ActivityIndicator
-          color={variant === 'primary' ? theme.colors.background : theme.colors.accent}
+          color={variant === 'primary' ? colors.onAccent : colors.accent}
           size="small"
         />
       ) : (
@@ -55,48 +61,49 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   base: {
     paddingVertical: theme.spacing.md,
     paddingHorizontal: theme.spacing.lg,
-    borderRadius: theme.radius.md,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 52,
+    minHeight: 50,
   },
   primary: {
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
   },
   secondary: {
     backgroundColor: 'transparent',
     borderWidth: 1.5,
-    borderColor: theme.colors.accent,
+    borderColor: colors.accent,
   },
   ghost: {
     backgroundColor: 'transparent',
   },
   danger: {
-    backgroundColor: theme.colors.error,
+    backgroundColor: colors.error,
   },
   disabled: {
     opacity: 0.4,
   },
   text: {
     fontSize: theme.fontSize.md,
-    fontWeight: '600',
+    fontFamily: typography.semibold,
+    textAlign: 'center',
     letterSpacing: 0.3,
   },
   primaryText: {
-    color: theme.colors.background,
+    color: colors.onAccent,
   },
   secondaryText: {
-    color: theme.colors.accent,
+    color: colors.accent,
   },
   ghostText: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
   },
   dangerText: {
-    color: theme.colors.white,
+    color: colors.white,
   },
   disabledText: {
     opacity: 0.7,

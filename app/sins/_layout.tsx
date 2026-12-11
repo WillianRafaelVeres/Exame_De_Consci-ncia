@@ -1,12 +1,16 @@
 import { Stack } from 'expo-router';
-import { theme } from '../../src/constants/theme';
+import { useBrisaColors } from '../../src/services/brisaPreferences';
+import { useReducedMotion } from '../../src/hooks/useReducedMotion';
 
 export default function SinsLayout() {
+  const colors = useBrisaColors();
+  const { reduced } = useReducedMotion();
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: theme.colors.background },
+        animation: reduced ? 'none' : 'fade',
+        contentStyle: { backgroundColor: colors.background },
       }}
     />
   );

@@ -11,6 +11,8 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
+import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
+import { typography } from '../../src/constants/typography';
 import { Prayer } from '../../src/types';
 import { getPrayers } from '../../src/db/queries/prayers';
 
@@ -103,6 +105,9 @@ const CATEGORY_META: Record<string, CategoryMeta> = {
 };
 
 export default function PrayersScreen() {
+  const colors = useBrisaColors();
+  const paper = useBrisaAppearance() === 'paper';
+  const styles = makeStyles(colors);
   const router = useRouter();
   const [prayers, setPrayers] = useState<Prayer[]>([]);
 
@@ -151,11 +156,11 @@ export default function PrayersScreen() {
         showsVerticalScrollIndicator={false}
       >
         <TouchableOpacity
-          onPress={() => router.push('/rosary')}
+          onPress={() => router.push('/(tabs)/rosary-groups')}
           activeOpacity={0.78}
         >
           <LinearGradient
-            colors={['#3A4451', '#252A30']}
+            colors={paper ? [colors.cardSoft, colors.card] : ['#3A4451', '#252A30']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.categoryCard}
@@ -164,7 +169,7 @@ export default function PrayersScreen() {
               <MaterialCommunityIcons
                 name="cross"
                 size={25}
-                color={theme.colors.accent}
+                color={colors.accent}
               />
             </View>
             <View style={styles.categoryText}>
@@ -174,7 +179,7 @@ export default function PrayersScreen() {
               </Text>
               <Text style={styles.countText}>Orações e intenções</Text>
             </View>
-            <Feather name="chevron-right" size={20} color={theme.colors.textMuted} />
+            <Feather name="chevron-right" size={20} color={colors.textMuted} />
           </LinearGradient>
         </TouchableOpacity>
 
@@ -190,7 +195,7 @@ export default function PrayersScreen() {
             activeOpacity={0.78}
           >
             <LinearGradient
-              colors={meta.colors}
+              colors={paper ? [colors.cardElevated, colors.card] : meta.colors}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.categoryCard}
@@ -200,16 +205,16 @@ export default function PrayersScreen() {
                   <MaterialCommunityIcons
                     name="hands-pray"
                     size={24}
-                    color={theme.colors.accent}
+                    color={colors.accent}
                   />
                 ) : meta.icon === 'cross' ? (
                   <MaterialCommunityIcons
                     name="cross"
                     size={24}
-                    color={theme.colors.accent}
+                    color={colors.accent}
                   />
                 ) : (
-                  <Feather name={meta.icon} size={22} color={theme.colors.accent} />
+                  <Feather name={meta.icon} size={22} color={colors.accent} />
                 )}
               </View>
               <View style={styles.categoryText}>
@@ -219,7 +224,7 @@ export default function PrayersScreen() {
                   {count} {count === 1 ? 'oração' : 'orações'}
                 </Text>
               </View>
-              <Feather name="chevron-right" size={20} color={theme.colors.textMuted} />
+              <Feather name="chevron-right" size={20} color={colors.textMuted} />
             </LinearGradient>
           </TouchableOpacity>
         ))}
@@ -228,10 +233,10 @@ export default function PrayersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: theme.spacing.md,
@@ -239,13 +244,14 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.sm,
   },
   headerTitle: {
+    fontFamily: typography.bold,
     fontSize: theme.fontSize.xl,
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontWeight: '800',
   },
   headerSub: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     marginTop: 2,
     lineHeight: 18,
   },
@@ -253,8 +259,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    width: '100%', maxWidth: 680, alignSelf: 'center',
     padding: theme.spacing.md,
-    paddingBottom: 96,
+    paddingBottom: 24,
   },
   categoryCard: {
     flexDirection: 'row',
@@ -263,7 +270,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
   },
   iconBox: {
@@ -280,18 +287,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   categoryTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '800',
   },
   categorySub: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 19,
     marginTop: 3,
   },
   countText: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.xs,
     fontWeight: '800',
     marginTop: theme.spacing.xs,

@@ -12,11 +12,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { theme } from '../../src/constants/theme';
 import { PinInput } from '../../src/components/PinInput';
 import { Numpad } from '../../src/components/Numpad';
 import { Button } from '../../src/components/Button';
-import { ExamProfileSection } from '../../src/components/ExamProfileSection';
+import { BrandMark } from '../../src/components/BrandMark';
+import { Header } from '../../src/components/Header';
+import { useReducedMotion } from '../../src/hooks/useReducedMotion';
+import { BreviarioLanguageOptions, ReadingSizeOptions } from '../../src/components/PreferenceScreens';
+import { ReadingText } from '../../src/components/ReadingText';
+import { BRISA_VERSE, BRISA_VERSE_REFERENCE } from '../../src/content/brisaVerse';
+import { typography } from '../../src/constants/typography';
+import { useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
+import { READING_MODES, useBreviarioPrefs } from '../../src/breviario/ui/prefs';
 import { AutoLockMinutes, useVaultAuth } from '../../src/context/VaultAuthContext';
 import {
   applyDownloadedUpdate,
@@ -26,16 +35,32 @@ import {
 
 const AUTO_LOCK_OPTIONS: { value: AutoLockMinutes; label: string }[] = [
   { value: 0, label: 'Ao ir para segundo plano' },
-  { value: 1, label: 'Apos 1 minuto de inatividade' },
-  { value: 5, label: 'Apos 5 minutos de inatividade' },
-  { value: 15, label: 'Apos 15 minutos de inatividade' },
+  { value: 1, label: 'Após 1 minuto de inatividade' },
+  { value: 5, label: 'Após 5 minutos de inatividade' },
+  { value: 15, label: 'Após 15 minutos de inatividade' },
 ];
 
 const PIN_LENGTH = 6;
 
 type VaultPinFlowMode = 'create' | 'change_old' | 'change_new' | 'change_confirm';
 
+const APPEARANCE = [
+  { value: 'dark', label: 'Escuro' },
+  { value: 'paper', label: 'Claro (Papel)' },
+  { value: 'system', label: 'Automático' },
+] as const;
+type Detail = 'language' | 'size' | 'appearance' | 'about';
+
 export default function SettingsScreen() {
+  const router = useRouter();
+  const { reduced } = useReducedMotion();
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
+  const { preferences, update } = useBrisaPreferences();
+  const [{ mode, fontScale }] = useBreviarioPrefs();
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const toggleDetail = (next: Detail) => setDetail(detail === next ? null : next);
+  const showSaveError = () => Alert.alert('Não foi possível salvar', 'Tente novamente.');
   const {
     hasVaultPin,
     vaultUnlocked,
@@ -184,14 +209,14 @@ export default function SettingsScreen() {
       const result = await checkAndDownloadUpdate();
       if (result.status === 'unavailable') {
         Alert.alert(
-          'Atualizacoes indisponiveis',
+          'Atualizações indisponiveis',
           'A atualizacao automatica funciona apenas no app instalado (APK), nao no Expo Go.'
         );
       } else if (result.status === 'up-to-date') {
         Alert.alert('Tudo certo', 'Voce ja esta na versao mais recente.');
       } else if (result.status === 'downloaded') {
         Alert.alert(
-          'Atualizacao pronta',
+          'Atualização pronta',
           'Reiniciar agora para aplicar a nova versao?',
           [
             { text: 'Depois', style: 'cancel' },
@@ -207,7 +232,7 @@ export default function SettingsScreen() {
         );
       } else {
         Alert.alert(
-          'Nao foi possivel verificar',
+          'Não foi possível verificar',
           'Confira sua conexao com a internet e tente novamente.'
         );
       }
@@ -232,7 +257,7 @@ export default function SettingsScreen() {
     if (result.success) {
       Alert.alert('Digital ativada', 'Voce podera abrir o Cofre com a digital.');
     } else {
-      Alert.alert('Nao foi possivel ativar', result.error ?? 'Tente novamente.');
+      Alert.alert('Não foi possível ativar', result.error ?? 'Tente novamente.');
     }
   };
 
@@ -244,7 +269,7 @@ export default function SettingsScreen() {
   }[vaultFlowMode];
 
   const flowSubtitle = {
-    create: 'Escolha 6 digitos para proteger Registros e Confissao.',
+    create: 'Escolha 6 dígitos para proteger Registros e Confissão.',
     change_old: 'Digite seu PIN do Cofre atual.',
     change_new: 'Escolha o novo PIN do Cofre.',
     change_confirm: 'Confirme o novo PIN do Cofre.',
@@ -252,9 +277,10 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Ajustes</Text>
-      </View>
+      <Header title="Ajustes" onBack={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/');
+      }} />
 
       <ScrollView
         style={styles.scroll}
@@ -267,16 +293,76 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        <ExamProfileSection />
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Exame de consciência</Text>
+          <SettingsRow icon="user" label="Estilo de vida" onPress={() => router.push('/preferencias/estilo-de-vida')} />
+        </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Privacidade dos Registros</Text>
+          <Text style={styles.sectionLabel}>Preferências litúrgicas</Text>
+          <SettingsRow
+            icon="calendar"
+            label="Calendário e Rosário"
+            value={(preferences.calendar === 'current' ? 'Romano atual (Brasil)' : '1962') + ' · ' + preferences.rosaryGroups + ' grupos'}
+            onPress={() => router.push('/preferencias/calendario-e-rosario')}
+          />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Leitura e aparência</Text>
+          <SettingsRow
+            icon="globe" label="Idioma do Breviário"
+            value={READING_MODES.find((item) => item.key === mode)?.label}
+            expanded={detail === 'language'} onPress={() => toggleDetail('language')}
+          />
+          {detail === 'language' && <View style={styles.prefsPanel}>
+            <BreviarioLanguageOptions />
+            <Text style={styles.infoCardText}>As traduções do Ofício incluem trechos em revisão.</Text>
+          </View>}
+          <SettingsRow
+            icon="type" label="Tamanho do texto"
+            value={String(Math.round(17 * fontScale))}
+            expanded={detail === 'size'} onPress={() => toggleDetail('size')}
+          />
+          {detail === 'size' && <View style={styles.prefsPanel}><ReadingSizeOptions /></View>}
+          <SettingsRow
+            icon="sun" label="Aparência"
+            value={APPEARANCE.find((item) => item.value === preferences.appearance)?.label}
+            expanded={detail === 'appearance'} onPress={() => toggleDetail('appearance')}
+          />
+          {detail === 'appearance' && <View style={styles.prefsPanel}>
+            {APPEARANCE.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                accessibilityRole="radio"
+                aria-checked={preferences.appearance === option.value}
+                accessibilityState={{ checked: preferences.appearance === option.value }}
+                onPress={() => void update({ appearance: option.value }).catch(showSaveError)}
+                style={styles.radioRow}
+              >
+                <Feather name={preferences.appearance === option.value ? 'check-circle' : 'circle'} color={colors.accent} size={20} />
+                <Text style={styles.radioLabel}>{option.label}</Text>
+              </TouchableOpacity>
+            ))}
+            <View style={styles.switchRow}>
+              <Text style={[styles.switchLabel, styles.switchText]}>Reduzir movimento</Text>
+              <Switch
+                accessibilityLabel="Reduzir movimento"
+                value={preferences.reduceMotion}
+                onValueChange={(reduceMotion) => void update({ reduceMotion }).catch(showSaveError)}
+                trackColor={{ false: colors.cardBorder, true: colors.accentDark }}
+              />
+            </View>
+          </View>}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Privacidade dos registros</Text>
 
           <View style={styles.infoCard}>
-            <Feather name="shield" size={16} color={theme.colors.accent} />
+            <Feather name="shield" size={16} color={colors.accent} />
             <Text style={styles.infoCardText}>
-              O app abre direto. Apenas Registros e Preparar Confissao ficam
-              dentro do Cofre. Use PIN e, se desejar, digital neste aparelho.
+              Use o PIN do Cofre para abrir os registros e preparar a confissão. Você também pode usar a digital, se disponível.
             </Text>
           </View>
 
@@ -301,7 +387,7 @@ export default function SettingsScreen() {
                 <Text style={styles.switchLabel}>Abrir Cofre com digital</Text>
                 <Text style={styles.switchSub}>
                   {biometricAvailable
-                    ? 'Disponivel para este aparelho.'
+                    ? 'Disponível para este aparelho.'
                     : 'Cadastre uma digital no aparelho para ativar.'}
                 </Text>
               </View>
@@ -310,11 +396,11 @@ export default function SettingsScreen() {
                 onValueChange={handleBiometricChange}
                 disabled={!biometricAvailable}
                 trackColor={{
-                  false: theme.colors.cardBorder,
-                  true: theme.colors.accentDark,
+                  false: colors.cardBorder,
+                  true: colors.accentDark,
                 }}
                 thumbColor={
-                  vaultBiometricEnabled ? theme.colors.accent : theme.colors.textMuted
+                  vaultBiometricEnabled ? colors.accent : colors.textMuted
                 }
               />
             </View>
@@ -323,7 +409,7 @@ export default function SettingsScreen() {
           {hasVaultPin && (
             <SettingsRow
               icon="lock"
-              label={vaultUnlocked ? 'Bloquear registros agora' : 'Registros ja estao bloqueados'}
+              label={vaultUnlocked ? 'Bloquear registros agora' : 'Registros já estão bloqueados'}
               onPress={handleLockVault}
               danger={vaultUnlocked}
             />
@@ -367,23 +453,18 @@ export default function SettingsScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Sobre</Text>
-          <View style={styles.aboutCard}>
-            <Text style={styles.aboutTitle}>Brisa</Text>
-            <Text style={styles.aboutSub}>
-              Versao {appVersion}
-              {updateInfo.enabled && updateInfo.updateId
-                ? ` (${updateInfo.updateId.slice(0, 8)})`
-                : ''}
-            </Text>
-            <Text style={styles.aboutText}>
-              100% offline. Sem servidor, sincronizacao, analytics, SQLite ou
-              SecureStore neste MVP. A internet e usada somente para baixar
-              atualizacoes do app; seus registros nunca saem do aparelho.
-            </Text>
-          </View>
+          <SettingsRow icon="info" label="Sobre o Brisa" expanded={detail === 'about'} onPress={() => toggleDetail('about')} />
+          {detail === 'about' && <View style={styles.aboutCard}>
+            <BrandMark background={colors.card} />
+            <Text style={styles.aboutSub}>Versão {appVersion} · Unum Tecnologia</Text>
+            <ReadingText prayer>{BRISA_VERSE}</ReadingText>
+            <Text style={styles.aboutSub}>{BRISA_VERSE_REFERENCE}</Text>
+            <Text style={styles.aboutText}>No monte Horeb, Elias reconhece a presença de Deus no murmúrio de uma brisa suave.</Text>
+          </View>}
           <SettingsRow
             icon="download-cloud"
-            label={checkingUpdate ? 'Verificando...' : 'Verificar atualizacoes'}
+            label={checkingUpdate ? 'Verificando…' : 'Verificar atualizações'}
+            value={updateInfo.enabled ? undefined : 'Indisponível neste canal'}
             onPress={handleCheckUpdate}
           />
         </View>
@@ -391,7 +472,7 @@ export default function SettingsScreen() {
 
       <Modal
         visible={showVaultPinFlow}
-        animationType="slide"
+        animationType={reduced ? 'none' : 'fade'}
         transparent
         statusBarTranslucent
       >
@@ -403,12 +484,12 @@ export default function SettingsScreen() {
               style={styles.modalCloseBtn}
               onPress={() => setShowVaultPinFlow(false)}
             >
-              <Feather name="x" size={22} color={theme.colors.textMuted} />
+              <Feather name="x" size={22} color={colors.textMuted} />
             </TouchableOpacity>
 
             <View style={styles.modalIconRow}>
               <View style={styles.iconCircle}>
-                <Feather name="lock" size={26} color={theme.colors.accent} />
+                <Feather name="lock" size={26} color={colors.accent} />
               </View>
             </View>
 
@@ -447,101 +528,98 @@ export default function SettingsScreen() {
 function SettingsRow({
   icon,
   label,
+  value,
+  expanded,
   onPress,
   accent,
   danger,
 }: {
   icon: React.ComponentProps<typeof Feather>['name'];
   label: string;
+  value?: string;
+  expanded?: boolean;
   onPress: () => void;
   accent?: boolean;
   danger?: boolean;
 }) {
-  const color = danger
-    ? theme.colors.error
-    : accent
-    ? theme.colors.accent
-    : theme.colors.textPrimary;
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
+  const color = danger ? colors.error : accent ? colors.accent : colors.textPrimary;
 
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
-      <Feather name={icon} size={18} color={color} />
-      <Text style={[styles.rowLabel, { color }]}>{label}</Text>
-      <Feather name="chevron-right" size={16} color={theme.colors.textMuted} />
+    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }} style={styles.row} onPress={onPress} activeOpacity={0.7}>
+      <Feather name={icon} size={19} color={colors.accent} />
+      <View style={styles.switchText}>
+        <Text style={[styles.rowLabel, { color }]}>{label}</Text>
+        {value && <Text style={styles.rowValue}>{value}</Text>}
+      </View>
+      <Feather name={expanded ? 'chevron-up' : expanded === false ? 'chevron-down' : 'chevron-right'} size={19} color={colors.accent} />
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    paddingHorizontal: theme.spacing.md,
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.cardBorder,
-  },
-  headerTitle: {
-    fontSize: theme.fontSize.xl,
-    color: theme.colors.textPrimary,
-    fontWeight: '600',
-  },
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   scroll: { flex: 1 },
   scrollContent: {
     padding: theme.spacing.md,
     paddingBottom: theme.spacing.xxl,
+    width: '100%',
+    maxWidth: 650,
+    alignSelf: 'center',
   },
-  section: { marginBottom: theme.spacing.xl },
+  section: { marginBottom: 20 },
+  prefsPanel: { marginBottom: 8, paddingHorizontal: 7 },
+  rowValue: { color: colors.purpleSoft, fontFamily: typography.interface, fontSize: 13, marginTop: 3 },
   sectionLabel: {
     fontSize: theme.fontSize.xs,
-    color: theme.colors.accent,
+    color: colors.accent,
     fontWeight: '700',
     letterSpacing: 1,
-    textTransform: 'uppercase',
+    fontFamily: typography.bold,
     marginBottom: theme.spacing.sm,
   },
   infoCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '44',
+    borderColor: colors.accent + '44',
     marginBottom: theme.spacing.sm,
     gap: theme.spacing.sm,
   },
   infoCardText: {
     flex: 1,
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 20,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
     gap: theme.spacing.md,
   },
   rowLabel: {
-    flex: 1,
-    fontSize: theme.fontSize.md,
-    fontWeight: '500',
+    fontSize: 15,
+    fontFamily: typography.semibold,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
     gap: theme.spacing.md,
   },
@@ -549,19 +627,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   switchLabel: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '600',
   },
   switchSub: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     marginTop: 3,
     lineHeight: 16,
   },
   subSectionLabel: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     marginTop: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
     fontStyle: 'italic',
@@ -578,51 +656,45 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: theme.colors.textMuted,
+    borderColor: colors.textMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioCircleActive: {
-    borderColor: theme.colors.accent,
+    borderColor: colors.accent,
   },
   radioDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
   },
   radioLabel: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     flex: 1,
   },
   radioLabelActive: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontWeight: '600',
   },
   aboutCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     alignItems: 'center',
-  },
-  aboutTitle: {
-    fontSize: theme.fontSize.lg,
-    color: theme.colors.textPrimary,
-    fontWeight: '300',
-    letterSpacing: 3,
   },
   aboutSub: {
     fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     marginTop: 2,
     marginBottom: theme.spacing.sm,
   },
   aboutText: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -632,11 +704,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    backgroundColor: theme.colors.background,
+    backgroundColor: colors.background,
     borderTopLeftRadius: theme.radius.lg,
     borderTopRightRadius: theme.radius.lg,
     borderTopWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     alignItems: 'center',
     paddingHorizontal: theme.spacing.md,
     paddingBottom: 32,
@@ -644,7 +716,7 @@ const styles = StyleSheet.create({
   modalHandle: {
     width: 40,
     height: 4,
-    backgroundColor: theme.colors.textMuted,
+    backgroundColor: colors.textMuted,
     borderRadius: 2,
     marginTop: theme.spacing.sm,
     opacity: 0.4,
@@ -659,22 +731,22 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '44',
+    borderColor: colors.accent + '44',
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalTitle: {
     fontSize: theme.fontSize.lg,
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontWeight: '600',
     textAlign: 'center',
     marginBottom: theme.spacing.xs,
   },
   modalSubtitle: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: theme.spacing.md,
@@ -682,17 +754,17 @@ const styles = StyleSheet.create({
   },
   modalPinRow: { marginBottom: theme.spacing.md },
   errorBox: {
-    backgroundColor: theme.colors.error + '1A',
+    backgroundColor: colors.error + '1A',
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
     borderWidth: 1,
-    borderColor: theme.colors.error + '55',
+    borderColor: colors.error + '55',
     alignSelf: 'stretch',
   },
   errorText: {
-    color: theme.colors.error,
+    color: colors.error,
     fontSize: theme.fontSize.sm,
     textAlign: 'center',
   },

@@ -11,6 +11,10 @@ import {
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Prayer } from '../types';
 import { theme } from '../constants/theme';
+import { typography } from '../constants/typography';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useBrisaColors } from '../services/brisaPreferences';
+import { ReadingText } from './ReadingText';
 
 if (Platform.OS === 'android') {
   UIManager.setLayoutAnimationEnabledExperimental?.(true);
@@ -23,30 +27,34 @@ interface PrayerCardProps {
 }
 
 function PrayerIcon({ category }: { category: string }) {
+  const colors = useBrisaColors();
   if (category.includes('Nossa Senhora')) {
     return (
       <MaterialCommunityIcons
         name="hands-pray"
         size={22}
-        color={theme.colors.accent}
+        color={colors.accent}
       />
     );
   }
 
   if (category.includes('Contrição') || category.includes('Confissão')) {
-    return <Feather name="heart" size={21} color={theme.colors.accent} />;
+    return <Feather name="heart" size={21} color={colors.accent} />;
   }
 
   if (category.includes('Proteção')) {
-    return <Feather name="shield" size={21} color={theme.colors.accent} />;
+    return <Feather name="shield" size={21} color={colors.accent} />;
   }
 
-  return <Feather name="book-open" size={21} color={theme.colors.accent} />;
+  return <Feather name="book-open" size={21} color={colors.accent} />;
 }
 
 export function PrayerCard({ prayer, expanded, onToggle }: PrayerCardProps) {
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
+  const { reduced } = useReducedMotion();
   const handleToggle = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (!reduced) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     onToggle();
   };
 
@@ -67,25 +75,25 @@ export function PrayerCard({ prayer, expanded, onToggle }: PrayerCardProps) {
         <Feather
           name={expanded ? 'chevron-up' : 'chevron-down'}
           size={20}
-          color={theme.colors.textMuted}
+          color={colors.textMuted}
         />
       </TouchableOpacity>
 
       {expanded && (
         <View style={styles.body}>
-          <Text style={styles.prayerText}>{prayer.body}</Text>
+          <ReadingText prayer>{prayer.body}</ReadingText>
         </View>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   card: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
     overflow: 'hidden',
   },
@@ -110,24 +118,19 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: theme.fontSize.md,
-    color: theme.colors.textPrimary,
-    fontWeight: '800',
+    color: colors.textPrimary,
+    fontFamily: typography.bold,
     lineHeight: 21,
   },
   category: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     marginTop: 3,
   },
   body: {
     borderTopWidth: 1,
-    borderTopColor: theme.colors.cardBorder,
-    backgroundColor: theme.colors.cardElevated,
+    borderTopColor: colors.cardBorder,
+    backgroundColor: colors.cardElevated,
     padding: theme.spacing.md,
-  },
-  prayerText: {
-    fontSize: theme.fontSize.md,
-    color: theme.colors.textSecondary,
-    lineHeight: 28,
   },
 });

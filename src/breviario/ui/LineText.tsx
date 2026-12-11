@@ -3,6 +3,7 @@ import React, { memo } from 'react';
 import { StyleSheet, Text, type TextStyle } from 'react-native';
 import { HOUR_IDS, type HourIndex, type Line, type Run } from '../repository';
 import { breviarioColors } from './colors';
+import { typography } from '../../constants/typography';
 
 export const BASE_FONT = 17;
 
@@ -93,7 +94,7 @@ export const LineText = memo(LineTextImpl);
 
 const styles = StyleSheet.create({
   line: {
-    fontFamily: 'serif',
+    fontFamily: typography.reading,
   },
   heading: {
     marginTop: 6,

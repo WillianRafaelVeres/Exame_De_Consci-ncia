@@ -1,170 +1,125 @@
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-} from 'react-native';
-import { Stack } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useDatabase } from '../src/hooks/useDatabase';
-import { theme } from '../src/constants/theme';
-import { VaultAuthProvider } from '../src/context/VaultAuthContext';
 import { AppErrorBoundary } from '../src/components/AppErrorBoundary';
+import { Button } from '../src/components/Button';
+import { StartupPresentation } from '../src/components/StartupPresentation';
+import { VaultAuthProvider } from '../src/context/VaultAuthContext';
 import { useAutoUpdate } from '../src/hooks/useAutoUpdate';
+import { useBrisaFonts } from '../src/hooks/useBrisaFonts';
+import { useDatabase } from '../src/hooks/useDatabase';
+import { useReducedMotion } from '../src/hooks/useReducedMotion';
+import { useBrisaAppearance, useBrisaColors, useBrisaPreferences } from '../src/services/brisaPreferences';
+import { typography } from '../src/constants/typography';
 
 const STARTUP_TIMEOUT_MS = 15000;
 
-function InitializerInner({ children }: { children: React.ReactNode }) {
+function InitializeDatabase({ children }: { children: ReactNode }) {
   const { initializeDatabase } = useDatabase();
+  const colors = useBrisaColors();
   const [initializing, setInitializing] = useState(true);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    let mounted = true;
+    let active = true;
+    let timeout: ReturnType<typeof setTimeout>;
+    setInitializing(true);
+    setStartupError(null);
+    const deadline = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => reject(new Error('Tempo excedido ao preparar os dados locais.')), STARTUP_TIMEOUT_MS);
+    });
 
-    async function initialize() {
-      setInitializing(true);
-      setStartupError(null);
-      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    Promise.race([initializeDatabase(), deadline])
+      .catch((error: unknown) => {
+        if (!active) return;
+        const detail = __DEV__ && error instanceof Error ? '\n' + error.message : '';
+        setStartupError('Não foi possível carregar os dados locais.' + detail);
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (active) setInitializing(false);
+      });
 
-      try {
-        await Promise.race([
-          initializeDatabase(),
-          new Promise<never>((_, reject) => {
-            timeoutId = setTimeout(() => {
-              reject(
-                new Error(
-                  'Tempo excedido ao preparar os dados locais. Feche o Expo Go, limpe o cache e tente de novo.'
-                )
-              );
-            }, STARTUP_TIMEOUT_MS);
-          }),
-        ]);
-      } catch (error) {
-        console.error('Erro ao inicializar app:', error);
-        if (mounted) {
-          const detail =
-            __DEV__ && error instanceof Error && error.message
-              ? `\n\nDetalhe: ${error.message}`
-              : '';
-          setStartupError(
-            `Nao foi possivel carregar os dados locais do app. Tente novamente.${detail}`
-          );
-        }
-      } finally {
-        if (timeoutId) clearTimeout(timeoutId);
-        if (mounted) setInitializing(false);
-      }
-    }
-
-    initialize();
-
-    return () => {
-      mounted = false;
-    };
+    return () => { active = false; clearTimeout(timeout); };
   }, [initializeDatabase, retryKey]);
 
-  if (initializing) {
-    return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={theme.colors.accent} size="large" />
-      </View>
-    );
-  }
-
+  if (initializing) return <Loading />;
   if (startupError) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorTitle}>Algo deu errado ao carregar o app.</Text>
-        <Text style={styles.errorMessage}>{startupError}</Text>
-        <TouchableOpacity
-          style={styles.retryButton}
-          onPress={() => setRetryKey((value) => value + 1)}
-          activeOpacity={0.75}
-        >
-          <Text style={styles.retryButtonText}>Tentar novamente</Text>
-        </TouchableOpacity>
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Text style={[styles.message, { color: colors.textPrimary }]}>{startupError}</Text>
+        <Button title="Tentar novamente" onPress={() => setRetryKey((value) => value + 1)} />
       </View>
     );
   }
+  return children;
+}
 
-  return <View style={styles.appActivityContainer}>{children}</View>;
+function Loading() {
+  const colors = useBrisaColors();
+  return (
+    <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <ActivityIndicator accessibilityLabel="Preparando o Brisa" color={colors.accent} size="large" />
+    </View>
+  );
+}
+
+function BrisaNavigator() {
+  const router = useRouter();
+  const colors = useBrisaColors();
+  const appearance = useBrisaAppearance();
+  const { preferences, ready } = useBrisaPreferences();
+  const { reduced, ready: motionReady } = useReducedMotion();
+  const [fontsReady, fontError] = useBrisaFonts();
+  const [showPresentation, setShowPresentation] = useState(true);
+  const dismissPresentation = useCallback(() => setShowPresentation(false), []);
+  const continueOpening = useCallback(() => {
+    if (!preferences.onboardingComplete) router.replace('/preferencias/primeira-abertura');
+  }, [preferences.onboardingComplete, router]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar style={showPresentation || appearance === 'dark' ? 'light' : 'dark'} />
+      <View
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={showPresentation}
+        importantForAccessibility={showPresentation ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={showPresentation ? 'none' : 'auto'}
+      >
+        <Stack screenOptions={{
+          headerShown: false,
+          animation: reduced ? 'none' : 'fade',
+          contentStyle: { backgroundColor: colors.background },
+        }} />
+      </View>
+      {showPresentation && (
+        ready && motionReady && (fontsReady || fontError)
+          ? <StartupPresentation reduced={reduced} onContinue={continueOpening} onDismiss={dismissPresentation} />
+          : <View style={StyleSheet.absoluteFill}><Loading /></View>
+      )}
+    </View>
+  );
 }
 
 export default function RootLayout() {
   useAutoUpdate();
-
   return (
     <AppErrorBoundary>
       <SafeAreaProvider>
-        <StatusBar style="light" />
-        <InitializerInner>
+        <InitializeDatabase>
           <VaultAuthProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: theme.colors.background },
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="exam" />
-              <Stack.Screen name="confession" />
-              <Stack.Screen name="sins" />
-              <Stack.Screen name="prayers" />
-              <Stack.Screen name="breviario" />
-              <Stack.Screen name="+not-found" />
-            </Stack>
+            <BrisaNavigator />
           </VaultAuthProvider>
-        </InitializerInner>
+        </InitializeDatabase>
       </SafeAreaProvider>
     </AppErrorBoundary>
   );
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  appActivityContainer: {
-    flex: 1,
-  },
-  errorContainer: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: theme.spacing.lg,
-  },
-  errorTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.lg,
-    fontWeight: '600',
-    marginBottom: theme.spacing.sm,
-    textAlign: 'center',
-  },
-  errorMessage: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.sm,
-    lineHeight: 20,
-    marginBottom: theme.spacing.lg,
-    textAlign: 'center',
-  },
-  retryButton: {
-    backgroundColor: theme.colors.accent,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.md,
-  },
-  retryButtonText: {
-    color: theme.colors.background,
-    fontSize: theme.fontSize.md,
-    fontWeight: '700',
-  },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
+  message: { textAlign: 'center', fontSize: 16, fontFamily: typography.interface },
 });

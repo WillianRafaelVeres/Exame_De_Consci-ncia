@@ -1,367 +1,196 @@
-import React, { useEffect } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { useCallback, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { type Href, useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { theme } from '../../src/constants/theme';
+import { BrandMark } from '../../src/components/BrandMark';
+import { RosaryIcon } from '../../src/components/RosaryIcon';
+import { typography } from '../../src/constants/typography';
+import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
 import { useAppStore } from '../../src/store/appStore';
 import { useDatabase } from '../../src/hooks/useDatabase';
+import { HOUR_NAMES_PT, type HourIndex } from '../../src/breviario';
+import { localTodayISO } from '../../src/breviario/ui/format';
 import { formatRelative } from '../../src/utils/date';
+
+type Icon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+const destinations: { title: string; icon: Icon; path?: Href }[] = [
+  { title: 'Início', icon: 'home-variant-outline' },
+  { title: 'Exame', icon: 'cross', path: '/(tabs)/exam' },
+  { title: 'Terço', icon: 'circle-multiple-outline', path: '/(tabs)/rosary-groups' },
+  { title: 'Orações', icon: 'hands-pray', path: '/(tabs)/prayers' },
+  { title: 'Breviário', icon: 'book-cross', path: '/(tabs)/breviario' },
+  { title: 'Liturgia', icon: 'book-open-variant-outline', path: '/(tabs)/liturgy' },
+];
+
+function hourForClock(date: Date): HourIndex {
+  const hour = date.getHours();
+  if (hour < 5) return 0;
+  if (hour < 8) return 1;
+  if (hour < 9) return 2;
+  if (hour < 12) return 3;
+  if (hour < 15) return 4;
+  if (hour < 17) return 5;
+  if (hour < 20) return 6;
+  return 7;
+}
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { activeSinCount, lastConfessionDate, todayExamDone } = useAppStore();
+  const colors = useBrisaColors();
+  const paper = useBrisaAppearance() === 'paper';
+  const { width, height, fontScale } = useWindowDimensions();
+  const { lastConfessionDate, todayExamDone } = useAppStore();
   const { refreshAppState } = useDatabase();
+  const [now, setNow] = useState(() => new Date());
+  const hour = hourForClock(now);
+  const compact = width / fontScale < 300;
+  const heroHeight = Math.max(190, Math.min(height * 0.30, 260));
 
-  useEffect(() => {
-    refreshAppState();
-  }, [refreshAppState]);
+  useFocusEffect(useCallback(() => {
+    let day = localTodayISO();
+    const refresh = () => {
+      setNow(new Date());
+      void refreshAppState();
+    };
+    refresh();
+    const timer = setInterval(() => {
+      const next = new Date();
+      const nextDay = localTodayISO(next);
+      if (day !== nextDay) {
+        day = nextDay;
+        void refreshAppState();
+      }
+      setNow(next);
+    }, 15000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        day = localTodayISO();
+        refresh();
+      }
+    });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [refreshAppState]));
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <View>
-            <Text style={styles.brand}>Exame de</Text>
-            <Text style={styles.brand}>Consciência</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.lockButton}
-            onPress={() => router.push('/(tabs)/sins')}
-            activeOpacity={0.75}
-          >
-            <Feather name="lock" size={19} color={theme.colors.accent} />
-          </TouchableOpacity>
+          <BrandMark />
+          <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/(tabs)/settings')} style={[styles.round, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <Feather name="settings" size={22} color={colors.accent} />
+          </Pressable>
         </View>
 
-        <LinearGradient
-          colors={[theme.colors.purple, theme.colors.purpleSoft, '#B9A7C5']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.primaryCard, styles.shadow]}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={todayExamDone ? 'Rever exame de hoje. Exame concluído.' : 'Iniciar exame de hoje'}
+          onPress={() => router.push('/exam?mode=daily')}
+          style={({ pressed }) => [styles.heroWrap, pressed && styles.pressed]}
         >
-          <TouchableOpacity
-            style={styles.primaryPress}
-            onPress={() => router.push('/exam')}
-            activeOpacity={0.84}
+          <LinearGradient
+            colors={paper ? ['#E6DBEB', '#D4BDD9'] : ['#493655', '#685474', '#7A6389']}
+            start={{ x: 0, y: 0.68 }}
+            end={{ x: 1, y: 0.12 }}
+            style={[styles.hero, { minHeight: heroHeight }]}
           >
-            <View style={styles.primaryContent}>
-              <Text style={styles.primaryTitle}>Iniciar</Text>
-              <Text style={styles.primaryTitle}>Novo Exame</Text>
-              <Text style={styles.primarySub}>
-                {todayExamDone ? 'Exame de hoje já feito' : 'O exame espiritual de hoje'}
-              </Text>
+            {todayExamDone && <Feather name="check-circle" size={23} color={paper ? '#60456D' : '#F2D7A8'} />}
+            <Text accessibilityRole="header" style={[styles.heroTitle, { color: paper ? '#33233B' : '#FFF8ED' }]}>Exame de consciência</Text>
+            <Text style={[styles.heroSub, { color: paper ? '#47344F' : '#F8ECDD' }]}>{todayExamDone ? 'O exame de hoje foi registrado' : 'Um momento para rever o dia'}</Text>
+            <View style={styles.heroAction}>
+              <Text style={[styles.label, { color: paper ? '#47344F' : '#FFF8ED' }]}>{todayExamDone ? 'Rever exame de hoje' : 'Iniciar exame de hoje'}</Text>
+              <Feather name="arrow-right" size={17} color={paper ? '#60456D' : '#E7C891'} />
             </View>
-            <View style={styles.primaryIcon}>
-              <MaterialCommunityIcons
-                name="cross"
-                size={30}
-                color={theme.colors.textPrimary}
-              />
-            </View>
-          </TouchableOpacity>
-        </LinearGradient>
+          </LinearGradient>
+        </Pressable>
 
-        <View style={styles.grid}>
-          <HomeCard
-            title="Preparar Confissão"
-            subtitle={
-              lastConfessionDate
-                ? `Última: ${formatRelative(lastConfessionDate)}`
-                : 'Guia direto para o confessionário'
-            }
-            colors={['#28323A', '#1C2228']}
-            onPress={() => router.push('/confession')}
-            icon={
-              <View style={styles.paperIcon}>
-                <MaterialCommunityIcons
-                  name="cross"
-                  size={26}
-                  color={theme.colors.black}
-                />
-              </View>
-            }
-          />
-
-          <HomeCard
-            title="Devocional e Orações"
-            subtitle="Orações por intenção e momento"
-            colors={['#3B3247', '#232731']}
-            onPress={() => router.push('/(tabs)/prayers')}
-            icon={
-              <View style={styles.iconPlate}>
-                <MaterialCommunityIcons
-                  name="hands-pray"
-                  size={38}
-                  color={theme.colors.accent}
-                />
-              </View>
-            }
-          />
+        <View style={styles.prayerGroup}>
+          <Text accessibilityRole="header" style={[styles.prayerHeading, { color: colors.textPrimary }]}>Para rezar hoje</Text>
+          <View style={[styles.shortcuts, compact && styles.stacked]}>
+            <Shortcut title="Breviário" subtitle={HOUR_NAMES_PT[hour]} icon="book-open-variant-outline" onPress={() => router.push({ pathname: '/breviario/hora', params: { data: localTodayISO(now), hora: String(hour) } })} />
+            <Shortcut title="Terço" subtitle="Mistérios do dia" onPress={() => router.push('/(tabs)/rosary')} />
+          </View>
         </View>
 
-        <LinearGradient
-          colors={['#303942', '#20262C', '#4C4A46']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.vaultCard, styles.shadow]}
-        >
-          <View style={styles.vaultHeader}>
-            <View>
-              <Text style={styles.vaultTitle}>Lista de Pecados</Text>
-              <Text style={styles.vaultTitle}>Anotados</Text>
-            </View>
-            <View style={styles.vaultIcon}>
-              <Feather name="shield" size={26} color={theme.colors.accent} />
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={styles.vaultPill}
-            onPress={() => router.push('/(tabs)/sins')}
-            activeOpacity={0.82}
-          >
-            <Feather name="key" size={15} color={theme.colors.black} />
-            <Text style={styles.vaultPillText}>Desbloquear Cofre Privado</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.vaultSub}>
-            {activeSinCount} {activeSinCount === 1 ? 'anotação protegida' : 'anotações protegidas'}
-          </Text>
-        </LinearGradient>
+        <View style={[styles.list, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <Access title="Preparar confissão" subtitle={lastConfessionDate ? 'Última confissão ' + formatRelative(lastConfessionDate) : undefined} icon="book-cross" onPress={() => router.push('/confession')} />
+          <View style={[styles.separator, { backgroundColor: colors.cardBorder }]} />
+          <Access title="Cofre privado" icon="lock-outline" onPress={() => router.push('/(tabs)/sins')} />
+        </View>
       </ScrollView>
+
+      <View style={[styles.bar, { backgroundColor: colors.cardElevated, borderColor: colors.cardBorder }]}>
+        {destinations.map(({ title, icon, path }) => (
+          <Pressable
+            key={title}
+            accessibilityRole="tab"
+            accessibilityLabel={title}
+            accessibilityState={{ selected: !path }}
+            onPress={path ? () => router.push(path) : undefined}
+            style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+          >
+            {title === 'Terço'
+              ? <RosaryIcon size={21} color={colors.textSecondary} />
+              : <MaterialCommunityIcons name={icon} size={21} color={path ? colors.textSecondary : colors.accent} />}
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.15} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabLabel, { color: path ? colors.textSecondary : colors.accent }]}>{title}</Text>
+          </Pressable>
+        ))}
+      </View>
     </SafeAreaView>
   );
 }
 
-function HomeCard({
-  title,
-  subtitle,
-  icon,
-  colors,
-  onPress,
-}: {
-  title: string;
-  subtitle: string;
-  icon: React.ReactNode;
-  colors: [string, string];
-  onPress: () => void;
-}) {
+function Shortcut({ title, subtitle, icon, onPress }: { title: string; subtitle: string; icon?: Icon; onPress: () => void }) {
+  const colors = useBrisaColors();
   return (
-    <TouchableOpacity style={styles.cardWrapper} onPress={onPress} activeOpacity={0.78}>
-      <LinearGradient
-        colors={colors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.homeCard, styles.shadow]}
-      >
-        <View style={styles.cardImageArea}>{icon}</View>
-        <View style={styles.cardTextArea}>
-          <Text style={styles.cardTitle}>{title}</Text>
-          <Text style={styles.cardSub}>{subtitle}</Text>
-        </View>
-      </LinearGradient>
-    </TouchableOpacity>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.shortcut, { borderColor: colors.cardBorder, backgroundColor: icon ? colors.card : colors.cardSoft }, pressed && styles.pressed]}>
+      {icon ? <MaterialCommunityIcons name={icon} color={colors.accent} size={30} /> : <RosaryIcon color={colors.accent} size={30} />}
+      <Text style={[styles.shortcutTitle, { color: colors.textPrimary }]}>{title}</Text>
+      <Text style={[styles.small, { color: colors.textSecondary }]}>{subtitle}</Text>
+    </Pressable>
+  );
+}
+
+function Access({ title, subtitle, icon, onPress }: { title: string; subtitle?: string; icon: Icon; onPress: () => void }) {
+  const colors = useBrisaColors();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.access, pressed && styles.pressed]}>
+      <MaterialCommunityIcons name={icon} color={colors.accent} size={24} />
+      <View style={styles.accessText}>
+        <Text style={[styles.label, { color: colors.textPrimary }]}>{title}</Text>
+        {subtitle && <Text style={[styles.small, { color: colors.textSecondary }]}>{subtitle}</Text>}
+      </View>
+      <Feather name="chevron-right" color={colors.accent} size={20} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: theme.spacing.md,
-    paddingTop: theme.spacing.md,
-    paddingBottom: 96,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing.md,
-  },
-  brand: {
-    color: theme.colors.textPrimary,
-    fontSize: 30,
-    lineHeight: 32,
-    fontWeight: '800',
-  },
-  lockButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.card,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-  },
-  shadow: {
-    elevation: 8,
-    shadowColor: theme.colors.black,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.28,
-    shadowRadius: 14,
-  },
-  primaryCard: {
-    minHeight: 178,
-    borderRadius: theme.radius.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    marginBottom: theme.spacing.sm,
-  },
-  primaryPress: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: theme.spacing.lg,
-    gap: theme.spacing.md,
-  },
-  primaryContent: {
-    flex: 1,
-  },
-  primaryTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: 32,
-    lineHeight: 34,
-    fontWeight: '800',
-  },
-  primarySub: {
-    color: 'rgba(237,225,206,0.84)',
-    fontSize: theme.fontSize.sm,
-    marginTop: theme.spacing.sm,
-  },
-  primaryIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  grid: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
-  },
-  cardWrapper: {
-    flex: 1,
-  },
-  homeCard: {
-    minHeight: 174,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    padding: theme.spacing.md,
-    justifyContent: 'space-between',
-  },
-  cardImageArea: {
-    height: 70,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  cardTextArea: {
-    minHeight: 72,
-    justifyContent: 'flex-end',
-  },
-  paperIcon: {
-    width: 54,
-    height: 60,
-    borderRadius: 8,
-    backgroundColor: theme.colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ rotate: '-4deg' }],
-  },
-  iconPlate: {
-    width: 64,
-    height: 64,
-    borderRadius: 22,
-    backgroundColor: 'rgba(231,200,145,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(231,200,145,0.26)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.lg,
-    lineHeight: 22,
-    fontWeight: '800',
-  },
-  cardSub: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSize.xs,
-    lineHeight: 16,
-    marginTop: theme.spacing.xs,
-  },
-  vaultCard: {
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    minHeight: 156,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
-  },
-  vaultHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing.md,
-  },
-  vaultTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSize.lg,
-    lineHeight: 23,
-    fontWeight: '800',
-  },
-  vaultIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    backgroundColor: 'rgba(231,200,145,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(231,200,145,0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vaultPill: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-    backgroundColor: theme.colors.accent,
-    borderRadius: 22,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.sm,
-  },
-  vaultPillText: {
-    color: theme.colors.black,
-    fontSize: theme.fontSize.sm,
-    fontWeight: '800',
-  },
-  vaultSub: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.xs,
-    marginTop: theme.spacing.sm,
-    textAlign: 'center',
-  },
+  screen: { flex: 1 },
+  scroll: { width: '100%', maxWidth: 650, alignSelf: 'center', flexGrow: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 16 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  round: { minWidth: 48, minHeight: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  heroWrap: { borderRadius: 24, overflow: 'hidden', flexGrow: 1 },
+  hero: { padding: 20, flexGrow: 1, justifyContent: 'center', gap: 7 },
+  heroTitle: { fontSize: 30, fontFamily: typography.bold, maxWidth: 310 },
+  heroSub: { fontFamily: typography.interface, fontSize: 14 },
+  heroAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, marginTop: 12 },
+  label: { fontSize: 15, fontFamily: typography.semibold, flexShrink: 1 },
+  prayerGroup: { gap: 11, flexGrow: 1 },
+  prayerHeading: { fontSize: 19, fontFamily: typography.bold },
+  shortcuts: { flex: 1, flexDirection: 'row', gap: 12 },
+  stacked: { flexDirection: 'column' },
+  shortcut: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 16, gap: 6, minHeight: 112, padding: 14, justifyContent: 'center' },
+  shortcutTitle: { fontFamily: typography.semibold, fontSize: 17 },
+  small: { fontFamily: typography.interface, fontSize: 13 },
+  list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  access: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 14, minHeight: 62 },
+  accessText: { flex: 1, gap: 3 },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: 51 },
+  bar: { width: '96%', maxWidth: 650, alignSelf: 'center', marginTop: 3, marginBottom: 4, borderWidth: 1, borderRadius: 20, flexDirection: 'row', paddingVertical: 4, paddingHorizontal: 1 },
+  tab: { flex: 1, minHeight: 49, minWidth: 0, paddingHorizontal: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tabLabel: { fontFamily: typography.semibold, fontSize: 11, textAlign: 'center', maxWidth: '100%' },
+  pressed: { opacity: 0.72 },
 });

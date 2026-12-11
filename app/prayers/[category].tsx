@@ -10,11 +10,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
+import { useBrisaColors } from '../../src/services/brisaPreferences';
 import { PrayerCard } from '../../src/components/PrayerCard';
 import { Prayer } from '../../src/types';
 import { getPrayers } from '../../src/db/queries/prayers';
 
 export default function PrayerCategoryScreen() {
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const { category } = useLocalSearchParams<{ category: string }>();
   const [prayers, setPrayers] = useState<Prayer[]>([]);
@@ -50,7 +53,7 @@ export default function PrayerCategoryScreen() {
           style={styles.backButton}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Feather name="arrow-left" size={22} color={theme.colors.textPrimary} />
+          <Feather name="arrow-left" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>{categoryTitle}</Text>
@@ -67,7 +70,7 @@ export default function PrayerCategoryScreen() {
       >
         {filteredPrayers.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Feather name="book-open" size={28} color={theme.colors.textMuted} />
+            <Feather name="book-open" size={28} color={colors.textMuted} />
             <Text style={styles.emptyText}>Nenhuma oração encontrada.</Text>
           </View>
         ) : (
@@ -87,10 +90,10 @@ export default function PrayerCategoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -108,12 +111,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.xl,
     fontWeight: '800',
   },
   headerSub: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.sm,
     lineHeight: 18,
     marginTop: 2,
@@ -122,20 +125,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    width: '100%', maxWidth: 680, alignSelf: 'center',
     padding: theme.spacing.md,
     paddingBottom: theme.spacing.xxl,
   },
   emptyCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: theme.spacing.xl,
     alignItems: 'center',
     gap: theme.spacing.sm,
   },
   emptyText: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.sm,
   },
 });

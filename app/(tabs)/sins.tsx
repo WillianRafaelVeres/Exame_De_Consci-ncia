@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
+import { useBrisaColors } from '../../src/services/brisaPreferences';
 import { SinCard } from '../../src/components/SinCard';
 import { VaultLockScreen } from '../../src/components/VaultLockScreen';
 import { Sin, SinSourceType } from '../../src/types';
@@ -33,6 +34,8 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 export default function SinsScreen() {
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
   const router = useRouter();
   const { refreshAppState } = useDatabase();
   const { vaultUnlocked } = useVaultAuth();
@@ -127,13 +130,13 @@ export default function SinsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={theme.colors.accent}
+            tintColor={colors.accent}
           />
         }
       >
         {filteredSins.length === 0 ? (
           <View style={styles.emptyState}>
-            <Feather name="check-circle" size={40} color={theme.colors.textMuted} />
+            <Feather name="check-circle" size={40} color={colors.textMuted} />
             <Text style={styles.emptyTitle}>Nenhum registro ativo</Text>
             <Text style={styles.emptyText}>
               As anotacoes aparecem aqui quando voce marca perguntas ou adiciona
@@ -155,26 +158,26 @@ export default function SinsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: theme.spacing.md,
     paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.cardBorder,
+    borderBottomColor: colors.cardBorder,
   },
   headerTitle: {
     fontSize: theme.fontSize.xl,
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontWeight: '600',
   },
   headerSub: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     marginTop: 2,
     fontStyle: 'italic',
   },
@@ -187,23 +190,23 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     alignItems: 'center',
     minWidth: 96,
   },
   filterTabActive: {
-    backgroundColor: theme.colors.accent + '22',
-    borderColor: theme.colors.accent,
+    backgroundColor: colors.accent + '22',
+    borderColor: colors.accent,
   },
   filterText: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontWeight: '500',
   },
   filterTextActive: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontWeight: '700',
   },
   scroll: {
@@ -220,14 +223,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: theme.fontSize.lg,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontWeight: '600',
     marginTop: theme.spacing.md,
     textAlign: 'center',
   },
   emptyText: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     textAlign: 'center',
     marginTop: theme.spacing.sm,
     lineHeight: 20,

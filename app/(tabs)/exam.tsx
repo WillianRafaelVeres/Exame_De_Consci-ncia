@@ -5,9 +5,13 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
+import { useBrisaColors, useBrisaAppearance } from '../../src/services/brisaPreferences';
 import { getExamProfile, isProfileSet } from '../../src/services/examProfile';
 
 export default function ExamTabScreen() {
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
+  const paper = useBrisaAppearance() === 'paper';
   const router = useRouter();
   const [profileMissing, setProfileMissing] = useState(false);
 
@@ -28,7 +32,7 @@ export default function ExamTabScreen() {
         <Text style={styles.subtitle}>Recolha-se e siga o roteiro com calma.</Text>
 
         <LinearGradient
-          colors={[theme.colors.purple, theme.colors.purpleSoft, '#B8B8BE']}
+          colors={paper ? [colors.cardSoft, colors.card] : ['#554362', '#74607F']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.primaryCard}
@@ -42,7 +46,7 @@ export default function ExamTabScreen() {
             onPress={() => router.push('/exam?mode=daily')}
             activeOpacity={0.82}
           >
-            <Feather name="play" size={16} color={theme.colors.black} />
+            <Feather name="play" size={16} color={colors.onAccent} />
             <Text style={styles.primaryPillText}>Começar agora</Text>
           </TouchableOpacity>
         </LinearGradient>
@@ -52,7 +56,7 @@ export default function ExamTabScreen() {
           onPress={() => router.push('/exam?mode=confession')}
           activeOpacity={0.76}
         >
-          <Feather name="shield" size={20} color={theme.colors.accent} />
+          <Feather name="shield" size={20} color={colors.accent} />
           <View style={styles.profileText}>
             <Text style={styles.infoTitle}>Exame para a confissão</Text>
             <Text style={styles.infoSub}>
@@ -60,7 +64,7 @@ export default function ExamTabScreen() {
               preceitos da Igreja e a última confissão.
             </Text>
           </View>
-          <Feather name="chevron-right" size={18} color={theme.colors.textMuted} />
+          <Feather name="chevron-right" size={18} color={colors.textMuted} />
         </TouchableOpacity>
 
         {profileMissing && (
@@ -69,7 +73,7 @@ export default function ExamTabScreen() {
             onPress={() => router.push('/(tabs)/settings')}
             activeOpacity={0.76}
           >
-            <Feather name="user" size={20} color={theme.colors.accent} />
+            <Feather name="user" size={20} color={colors.accent} />
             <View style={styles.profileText}>
               <Text style={styles.infoTitle}>Personalize seu exame</Text>
               <Text style={styles.infoSub}>
@@ -77,7 +81,7 @@ export default function ExamTabScreen() {
                 a você.
               </Text>
             </View>
-            <Feather name="chevron-right" size={18} color={theme.colors.textMuted} />
+            <Feather name="chevron-right" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         )}
 
@@ -123,16 +127,18 @@ function ExamInfoCard({
   subtitle: string;
   onPress: () => void;
 }) {
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
   return (
     <TouchableOpacity style={styles.infoCard} onPress={onPress} activeOpacity={0.76}>
       {icon === 'heart' ? (
         <MaterialCommunityIcons
           name="heart-outline"
           size={22}
-          color={theme.colors.accent}
+          color={colors.accent}
         />
       ) : (
-        <Feather name={icon} size={22} color={theme.colors.accent} />
+        <Feather name={icon} size={22} color={colors.accent} />
       )}
       <View>
         <Text style={styles.infoTitle}>{title}</Text>
@@ -142,15 +148,15 @@ function ExamInfoCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '44',
+    borderColor: colors.accent + '44',
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
@@ -159,7 +165,7 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: colors.background,
   },
   scroll: {
     flex: 1,
@@ -169,13 +175,13 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xxl,
   },
   title: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.xxl,
     fontWeight: '800',
     marginTop: theme.spacing.sm,
   },
   subtitle: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.md,
     lineHeight: 22,
     marginTop: theme.spacing.xs,
@@ -191,7 +197,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   primaryTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: 30,
     lineHeight: 32,
     fontWeight: '800',
@@ -208,13 +214,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
     borderRadius: 22,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.sm,
   },
   primaryPillText: {
-    color: theme.colors.black,
+    color: colors.onAccent,
     fontSize: theme.fontSize.sm,
     fontWeight: '800',
   },
@@ -226,20 +232,20 @@ const styles = StyleSheet.create({
   infoCard: {
     width: '48.5%',
     minHeight: 124,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: theme.spacing.md,
     justifyContent: 'space-between',
   },
   infoTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '800',
   },
   infoSub: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     lineHeight: 16,
     marginTop: 4,

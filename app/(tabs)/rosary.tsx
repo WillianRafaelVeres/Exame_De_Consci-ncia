@@ -13,9 +13,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
+import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
+import { typography } from '../../src/constants/typography';
 import { Button } from '../../src/components/Button';
+import { ReadingText } from '../../src/components/ReadingText';
+import { useLocalSearchParams } from 'expo-router';
+import { availableMysteryGroups, mysteryForDay, mysteryLabels } from '../../src/content/rosarySchedule';
+import { useBrisaPreferences } from '../../src/services/brisaPreferences';
 import {
-  getRosaryMysteryForDate,
+  rosaryMysteries,
   getRosarySuggestionGroupForDay,
   getWeekdayForDate,
   weekdayOptions,
@@ -31,9 +37,17 @@ type RosaryMode = 'today' | 'intentions';
 const EMPTY_INTENTIONS = ['', '', '', '', ''];
 
 export default function RosaryScreen() {
+  const colors = useBrisaColors();
+  const paper = useBrisaAppearance() === 'paper';
+  const styles = makeStyles(colors);
   const today = useMemo(() => new Date(), []);
   const todayWeekday = useMemo(() => getWeekdayForDate(today), [today]);
-  const todayMystery = useMemo(() => getRosaryMysteryForDate(today), [today]);
+  const { group } = useLocalSearchParams<{ group?: string }>();
+  const { preferences: { rosaryGroups } } = useBrisaPreferences();
+  const dayGroup = mysteryForDay(today, rosaryGroups);
+  const selectedGroup = availableMysteryGroups(rosaryGroups).find((key) => key === group) ?? dayGroup;
+  const todayMystery = rosaryMysteries[selectedGroup];
+  const isTodayGroup = selectedGroup === dayGroup;
   const [mode, setMode] = useState<RosaryMode>('today');
   const [selectedDayId, setSelectedDayId] = useState(todayWeekday.id);
   const [activeDecadeIndex, setActiveDecadeIndex] = useState(0);
@@ -84,7 +98,7 @@ export default function RosaryScreen() {
 
   const handleSave = async () => {
     await saveRosaryIntentions(intentions);
-    setSavedMessage('Intencoes salvas.');
+    setSavedMessage('Intenções salvas.');
   };
 
   return (
@@ -98,13 +112,13 @@ export default function RosaryScreen() {
             <MaterialCommunityIcons
               name="cross"
               size={24}
-              color={theme.colors.accent}
+              color={colors.accent}
             />
           </View>
           <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>Terco</Text>
+            <Text style={styles.headerTitle}>Terço</Text>
             <Text style={styles.headerSub}>
-              Misterio do dia, leitura biblica e ofertas das dezenas.
+              Mistério do dia, leitura bíblica e ofertas das dezenas.
             </Text>
           </View>
         </View>
@@ -123,8 +137,8 @@ export default function RosaryScreen() {
               size={17}
               color={
                 mode === 'today'
-                  ? theme.colors.black
-                  : theme.colors.textSecondary
+                  ? colors.onAccent
+                  : colors.textSecondary
               }
             />
             <Text
@@ -133,7 +147,7 @@ export default function RosaryScreen() {
                 mode === 'today' && styles.segmentTextActive,
               ]}
             >
-              Hoje
+              {isTodayGroup ? "Hoje" : "Mistérios"}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -149,8 +163,8 @@ export default function RosaryScreen() {
               size={16}
               color={
                 mode === 'intentions'
-                  ? theme.colors.black
-                  : theme.colors.textSecondary
+                  ? colors.onAccent
+                  : colors.textSecondary
               }
             />
             <Text
@@ -159,7 +173,7 @@ export default function RosaryScreen() {
                 mode === 'intentions' && styles.segmentTextActive,
               ]}
             >
-              Intencoes
+              Intenções
             </Text>
           </TouchableOpacity>
         </View>
@@ -173,7 +187,7 @@ export default function RosaryScreen() {
           {mode === 'today' ? (
             <View>
               <LinearGradient
-                colors={['#3A4451', '#252A30']}
+                colors={paper ? [colors.cardSoft, colors.card] : ['#3A4451', '#252A30']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.todayCard}
@@ -182,17 +196,16 @@ export default function RosaryScreen() {
                   <MaterialCommunityIcons
                     name="cross"
                     size={30}
-                    color={theme.colors.accent}
+                    color={colors.accent}
                   />
                 </View>
-                <Text style={styles.todayLabel}>Hoje, {todayWeekday.label}</Text>
-                <Text style={styles.mysteryTitle}>{todayMystery.title}</Text>
-                <Text style={styles.mysteryDays}>{todayMystery.days}</Text>
+                {isTodayGroup && <Text style={styles.todayLabel}>Mistérios do dia</Text>}
+                <Text style={styles.mysteryTitle}>{mysteryLabels[selectedGroup]}</Text>
                 <Text style={styles.sourceNote}>{todayMystery.sourceNote}</Text>
               </LinearGradient>
 
               {todayMystery.decades.map((decade, index) => {
-                const intention = todayIntentions[index]?.trim();
+                const intention = isTodayGroup ? todayIntentions[index]?.trim() : undefined;
                 return (
                   <View key={decade.title} style={styles.decadeCard}>
                     <View style={styles.decadeHeader}>
@@ -206,18 +219,18 @@ export default function RosaryScreen() {
                     </View>
 
                     <View style={styles.scriptureBlock}>
-                      <Text style={styles.blockLabel}>Leitura biblica</Text>
-                      <Text style={styles.scriptureText}>{decade.scripture}</Text>
+                      <Text style={styles.blockLabel}>Leitura bíblica</Text>
+                      <ReadingText>{decade.scripture}</ReadingText>
                     </View>
 
-                    <Text style={styles.meditation}>{decade.meditation}</Text>
+                    <ReadingText style={styles.meditation}>{decade.meditation}</ReadingText>
 
                     {intention ? (
                       <View style={styles.intentionLine}>
                         <Feather
                           name="heart"
                           size={15}
-                          color={theme.colors.accent}
+                          color={colors.accent}
                         />
                         <Text style={styles.intentionText}>{intention}</Text>
                       </View>
@@ -227,7 +240,7 @@ export default function RosaryScreen() {
               })}
 
               <Button
-                title="Configurar intencoes"
+                title="Configurar intenções"
                 variant="secondary"
                 onPress={() => setMode('intentions')}
                 style={styles.actionButton}
@@ -275,15 +288,15 @@ export default function RosaryScreen() {
 
               {selectedIntentions.map((value, index) => (
                 <View key={`${selectedDayId}-${index}`} style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{index + 1}a dezena</Text>
+                  <Text style={styles.inputLabel}>{index + 1}ª dezena</Text>
                   <TextInput
                     value={value}
                     onChangeText={(text) =>
                       updateIntention(selectedDayId, index, text)
                     }
                     onFocus={() => setActiveDecadeIndex(index)}
-                    placeholder="Pela intencao..."
-                    placeholderTextColor={theme.colors.textMuted}
+                    placeholder="Pela intenção..."
+                    placeholderTextColor={colors.textMuted}
                     style={[
                       styles.intentionInput,
                       activeDecadeIndex === index && styles.intentionInputActive,
@@ -295,10 +308,10 @@ export default function RosaryScreen() {
               ))}
 
               <Text style={styles.suggestionsTitle}>
-                Sugestoes para {selectedDay.label}
+                Sugestões para {selectedDay.label}
               </Text>
               <Text style={styles.suggestionsSub}>
-                Toque em uma sugestao para preencher a dezena ativa.
+                Toque em uma sugestão para preencher a dezena ativa.
               </Text>
               <View style={styles.suggestionsWrap}>
                 {selectedSuggestionGroup.suggestions.map((suggestion) => (
@@ -318,7 +331,7 @@ export default function RosaryScreen() {
               ) : null}
 
               <Button
-                title="Salvar intencoes"
+                title="Salvar intenções"
                 variant="primary"
                 onPress={handleSave}
                 style={styles.actionButton}
@@ -331,10 +344,10 @@ export default function RosaryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: colors.background,
   },
   keyboardContainer: {
     flex: 1,
@@ -361,12 +374,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    color: theme.colors.textPrimary,
+    fontFamily: typography.bold,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.xl,
     fontWeight: '800',
   },
   headerSub: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.sm,
     lineHeight: 18,
     marginTop: 2,
@@ -376,10 +390,10 @@ const styles = StyleSheet.create({
     marginHorizontal: theme.spacing.md,
     marginBottom: theme.spacing.sm,
     padding: 4,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
   },
   segmentButton: {
     flex: 1,
@@ -391,28 +405,29 @@ const styles = StyleSheet.create({
     gap: theme.spacing.xs,
   },
   segmentButtonActive: {
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
   },
   segmentText: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     fontWeight: '800',
   },
   segmentTextActive: {
-    color: theme.colors.black,
+    color: colors.onAccent,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
+    width: '100%', maxWidth: 680, alignSelf: 'center',
     padding: theme.spacing.md,
-    paddingBottom: 112,
+    paddingBottom: 24,
   },
   todayCard: {
     minHeight: 206,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: theme.spacing.lg,
     justifyContent: 'flex-end',
     marginBottom: theme.spacing.md,
@@ -429,7 +444,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.lg,
   },
   todayLabel: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.xs,
     textTransform: 'uppercase',
     letterSpacing: 1,
@@ -437,29 +452,22 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   mysteryTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.xl,
     lineHeight: 31,
     fontWeight: '900',
   },
-  mysteryDays: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.sm,
-    lineHeight: 20,
-    marginTop: theme.spacing.xs,
-    fontWeight: '700',
-  },
   sourceNote: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     lineHeight: 17,
     marginTop: theme.spacing.sm,
   },
   decadeCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.sm,
   },
@@ -473,12 +481,12 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 14,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   numberText: {
-    color: theme.colors.black,
+    color: colors.onAccent,
     fontSize: theme.fontSize.sm,
     fontWeight: '900',
   },
@@ -486,13 +494,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   decadeTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '800',
     lineHeight: 21,
   },
   reference: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     marginTop: 3,
   },
@@ -505,20 +513,15 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   blockLabel: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.xs,
     fontWeight: '900',
     letterSpacing: 1,
     textTransform: 'uppercase',
     marginBottom: theme.spacing.xs,
   },
-  scriptureText: {
-    color: theme.colors.textSecondary,
-    fontSize: theme.fontSize.sm,
-    lineHeight: 21,
-  },
   meditation: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 21,
   },
@@ -527,13 +530,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.cardBorder,
+    borderTopColor: colors.cardBorder,
     paddingTop: theme.spacing.sm,
     marginTop: theme.spacing.sm,
   },
   intentionText: {
     flex: 1,
-    color: theme.colors.accentSoft,
+    color: colors.accentSoft,
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
     fontWeight: '700',
@@ -549,41 +552,41 @@ const styles = StyleSheet.create({
     minWidth: 48,
     minHeight: 40,
     borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: theme.spacing.sm,
   },
   dayChipActive: {
-    backgroundColor: theme.colors.accent,
-    borderColor: theme.colors.accent,
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   dayChipText: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     fontWeight: '800',
   },
   dayChipTextActive: {
-    color: theme.colors.black,
+    color: colors.onAccent,
   },
   intentionsHeaderCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
   },
   intentionsTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.lg,
     fontWeight: '900',
     lineHeight: 26,
   },
   intentionsSub: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.sm,
     lineHeight: 19,
     marginTop: 2,
@@ -592,7 +595,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   inputLabel: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.xs,
     fontWeight: '900',
     letterSpacing: 1,
@@ -601,20 +604,20 @@ const styles = StyleSheet.create({
   },
   intentionInput: {
     minHeight: 70,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    color: theme.colors.textPrimary,
+    borderColor: colors.cardBorder,
+    color: colors.textPrimary,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.md,
     lineHeight: 22,
   },
   intentionInputActive: {
-    borderColor: theme.colors.accent,
+    borderColor: colors.accent,
   },
   suggestionsTitle: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.xs,
     fontWeight: '900',
     letterSpacing: 1,
@@ -623,7 +626,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   suggestionsSub: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     lineHeight: 17,
     marginBottom: theme.spacing.sm,
@@ -636,20 +639,20 @@ const styles = StyleSheet.create({
   suggestionChip: {
     maxWidth: '100%',
     borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
   },
   suggestionText: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 19,
     fontWeight: '700',
   },
   savedMessage: {
-    color: theme.colors.success,
+    color: colors.success,
     fontSize: theme.fontSize.sm,
     fontWeight: '800',
     marginTop: theme.spacing.md,

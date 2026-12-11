@@ -10,23 +10,30 @@ export const VOCATION_OPTIONS: { value: Vocation; label: string }[] = [
   { value: 'consecrated', label: 'Sacerdote ou consagrado(a)' },
 ];
 
-export const EMPTY_PROFILE: ExamProfile = { vocation: null, hasChildren: false };
+export type EditableExamProfile = ExamProfile & { childrenAnswered?: boolean };
 
-export async function getExamProfile(): Promise<ExamProfile> {
+export const EMPTY_PROFILE: EditableExamProfile = {
+  vocation: null,
+  hasChildren: false,
+  childrenAnswered: false,
+};
+
+export async function getExamProfile(): Promise<EditableExamProfile> {
   const raw = await getSetting(PROFILE_KEY);
   if (!raw) return EMPTY_PROFILE;
   try {
-    const parsed = JSON.parse(raw) as Partial<ExamProfile>;
+    const parsed = JSON.parse(raw) as Partial<EditableExamProfile>;
     const vocation = VOCATION_OPTIONS.some((o) => o.value === parsed.vocation)
       ? (parsed.vocation as Vocation)
       : null;
-    return { vocation, hasChildren: Boolean(parsed.hasChildren) };
+    const hasChildren = parsed.hasChildren === true;
+    return { vocation, hasChildren, childrenAnswered: parsed.childrenAnswered ?? hasChildren };
   } catch {
     return EMPTY_PROFILE;
   }
 }
 
-export async function saveExamProfile(profile: ExamProfile): Promise<void> {
+export async function saveExamProfile(profile: EditableExamProfile): Promise<void> {
   await setSetting(PROFILE_KEY, JSON.stringify(profile));
 }
 

@@ -9,6 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../constants/theme';
+import { useBrisaColors } from '../services/brisaPreferences';
 import { PinInput } from './PinInput';
 import { Numpad } from './Numpad';
 import { Button } from './Button';
@@ -24,6 +25,8 @@ interface VaultLockScreenProps {
 }
 
 export function VaultLockScreen({ onBack }: VaultLockScreenProps) {
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
   const {
     hasVaultPin,
     vaultError,
@@ -183,7 +186,7 @@ export function VaultLockScreen({ onBack }: VaultLockScreenProps) {
       >
         <View style={styles.iconRow}>
           <View style={styles.iconCircle}>
-            <Feather name="lock" size={32} color={theme.colors.accent} />
+            <Feather name="lock" size={32} color={colors.accent} />
           </View>
         </View>
 
@@ -229,7 +232,7 @@ export function VaultLockScreen({ onBack }: VaultLockScreenProps) {
             <MaterialCommunityIcons
               name="fingerprint"
               size={18}
-              color={theme.colors.black}
+              color={colors.onAccent}
             />
             <Text style={styles.biometricButtonText}>Abrir com digital</Text>
           </TouchableOpacity>
@@ -239,7 +242,7 @@ export function VaultLockScreen({ onBack }: VaultLockScreenProps) {
           <Feather
             name="eye-off"
             size={13}
-            color={theme.colors.textMuted}
+            color={colors.textMuted}
             style={{ marginRight: 5 }}
           />
           <Text style={styles.pinOnlyText}>
@@ -278,10 +281,10 @@ export function VaultLockScreen({ onBack }: VaultLockScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: colors.background,
   },
   scroll: {
     flexGrow: 1,
@@ -296,38 +299,38 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '44',
+    borderColor: colors.accent + '44',
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontSize: theme.fontSize.xl,
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontWeight: '600',
     marginBottom: theme.spacing.sm,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 21,
     marginBottom: theme.spacing.lg,
     maxWidth: 300,
   },
   stepBadge: {
-    backgroundColor: theme.colors.accent + '1A',
+    backgroundColor: colors.accent + '1A',
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.xs,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '55',
+    borderColor: colors.accent + '55',
     marginBottom: theme.spacing.md,
   },
   stepBadgeText: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.sm,
     fontWeight: '600',
   },
@@ -335,24 +338,24 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   errorBox: {
-    backgroundColor: theme.colors.error + '1A',
+    backgroundColor: colors.error + '1A',
     borderRadius: theme.radius.sm,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
     borderWidth: 1,
-    borderColor: theme.colors.error + '55',
+    borderColor: colors.error + '55',
     alignSelf: 'stretch',
     marginHorizontal: theme.spacing.md,
   },
   errorText: {
-    color: theme.colors.error,
+    color: colors.error,
     fontSize: theme.fontSize.sm,
     textAlign: 'center',
     lineHeight: 18,
   },
   loadingText: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.sm,
     fontStyle: 'italic',
     marginBottom: theme.spacing.sm,
@@ -361,14 +364,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
     borderRadius: 22,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
   biometricButtonText: {
-    color: theme.colors.black,
+    color: colors.onAccent,
     fontSize: theme.fontSize.sm,
     fontWeight: '800',
   },
@@ -379,7 +382,7 @@ const styles = StyleSheet.create({
   },
   pinOnlyText: {
     fontSize: theme.fontSize.xs,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontStyle: 'italic',
   },
   numpadWrapper: {

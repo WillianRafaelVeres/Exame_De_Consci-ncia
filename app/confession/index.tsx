@@ -12,6 +12,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { Button } from '../../src/components/Button';
+import { CompletionModal } from '../../src/components/CompletionModal';
 import { VaultLockScreen } from '../../src/components/VaultLockScreen';
 import { Sin, SinSourceType } from '../../src/types';
 import {
@@ -100,6 +101,7 @@ export default function ConfessionScreen() {
   const [sins, setSins] = useState<Sin[]>([]);
   const [lastConfessionDate, setLastConfessionDate] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [registered, setRegistered] = useState(false);
 
   const loadData = useCallback(async () => {
     const [activeSins, last] = await Promise.all([
@@ -136,11 +138,7 @@ export default function ConfessionScreen() {
       await purgeActiveSinsAfterConfession();
       resetAfterConfession(today);
       lockVault();
-      Alert.alert(
-        'Confissao registrada',
-        'Confissao registrada. Suas anotacoes foram apagadas.',
-        [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
-      );
+      setRegistered(true);
     } finally {
       setRegistering(false);
     }
@@ -160,6 +158,19 @@ export default function ConfessionScreen() {
       ]
     );
   };
+
+  if (registered) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <CompletionModal
+          visible
+          title="Confissão registrada"
+          message="A confissão foi registrada e as anotações do ciclo foram removidas."
+          primary={{ label: 'Voltar ao início', onPress: () => router.dismissTo('/') }}
+        />
+      </SafeAreaView>
+    );
+  }
 
   if (!vaultUnlocked) {
     return <VaultLockScreen onBack={() => router.back()} />;

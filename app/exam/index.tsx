@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   View,
+  Animated,
   Text,
   StyleSheet,
   ScrollView,
@@ -13,6 +14,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { Button } from '../../src/components/Button';
+import { CompletionModal } from '../../src/components/CompletionModal';
+import { ReadingText } from '../../src/components/ReadingText';
+import { typography } from '../../src/constants/typography';
+import { useBrisaColors } from '../../src/services/brisaPreferences';
+import { useBreviarioPrefs } from '../../src/breviario/ui/prefs';
+import { useReducedMotion } from '../../src/hooks/useReducedMotion';
 import {
   CapitalSinId,
   ExamQuestion,
@@ -27,7 +34,7 @@ import {
   questionsByRoot,
 } from '../../src/data/examContent';
 import { upsertExam } from '../../src/db/queries/exams';
-import { createSin, decrementSin, getSin } from '../../src/db/queries/sins';
+import { countActiveSins, createSin, decrementSin, getSin } from '../../src/db/queries/sins';
 import { getLastConfession } from '../../src/db/queries/confessions';
 import { ExamProfile, Sin, SinSourceType } from '../../src/types';
 import { formatRelative, todayISO } from '../../src/utils/date';
@@ -222,12 +229,31 @@ function purposeSuggestions(
 }
 
 export default function ExamScreen() {
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
   const router = useRouter();
+  const [{ fontScale }] = useBreviarioPrefs();
+  const saving = useRef(false);
+  const savedPurpose = useRef<string | null>(null);
+  const [savingCompletion, setSavingCompletion] = useState(false);
+  const [completion, setCompletion] = useState<{ hasNotes: boolean } | null>(null);
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode: ExamMode = params.mode === 'confession' ? 'confession' : 'daily';
   const { refreshAppState } = useDatabase();
   const [stage, setStage] = useState<Stage>('opening');
   const [stepIndex, setStepIndex] = useState(0);
+  const { ready: motionReady, reduced } = useReducedMotion();
+  const scroll = useRef<ScrollView>(null);
+  const pageOpacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    const animate = motionReady && !reduced;
+    pageOpacity.setValue(animate ? 0.72 : 1);
+    if (!animate) return;
+    const transition = Animated.timing(pageOpacity, { toValue: 1, duration: 180, useNativeDriver: true });
+    transition.start();
+    return () => transition.stop();
+  }, [stage, stepIndex, motionReady, reduced, pageOpacity]);
   const [freeText, setFreeText] = useState('');
   const [recordsByTarget, setRecordsByTarget] = useState<Record<string, Sin[]>>({});
   const [checkedRecords, setCheckedRecords] = useState<Record<string, string>>({});
@@ -428,32 +454,28 @@ export default function ExamScreen() {
   };
 
   const handleComplete = async () => {
-    if (purposeToSave) {
-      await addPurpose(purposeToSave);
+    if (saving.current || completion) return;
+    saving.current = true;
+    setSavingCompletion(true);
+    try {
+      const hasNotes = mode === 'confession' && await countActiveSins() > 0;
+      if (purposeToSave && savedPurpose.current !== purposeToSave) {
+        await addPurpose(purposeToSave);
+        savedPurpose.current = purposeToSave;
+      }
+      await upsertExam(todayISO(), { stepReached: totalSteps, completed: true, notes: null });
+      await refreshAppState();
+      setCompletion({ hasNotes });
+    } catch {
+      Alert.alert('Não foi possível concluir o exame', 'Tente novamente.');
+    } finally {
+      saving.current = false;
+      setSavingCompletion(false);
     }
-    await upsertExam(todayISO(), {
-      stepReached: totalSteps,
-      completed: true,
-      notes: null,
-    });
-    await refreshAppState();
-    if (mode === 'confession') {
-      Alert.alert(
-        'Exame concluído',
-        'Suas faltas marcadas já estão na lista para a confissão.',
-        [
-          { text: 'Agora não', onPress: () => router.replace('/(tabs)') },
-          { text: 'Ver lista', onPress: () => router.replace('/confession') },
-        ]
-      );
-      return;
-    }
-    Alert.alert('Exame concluído', 'Exame de consciência concluído.', [
-      { text: 'OK', onPress: () => router.replace('/(tabs)') },
-    ]);
   };
 
   const handleClose = () => {
+    if (saving.current) return;
     Alert.alert('Sair do exame', 'Deseja sair agora?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Sair', onPress: () => router.back() },
@@ -471,10 +493,10 @@ export default function ExamScreen() {
           onPress={() => handleToggleQuestion(source, question)}
         >
           <View style={[styles.checkBox, checked && styles.checkBoxActive]}>
-            {checked && <Feather name="check" size={14} color={theme.colors.background} />}
+            {checked && <Feather name="check" size={14} color={colors.background} />}
           </View>
           <View style={styles.questionBody}>
-            <Text style={[styles.questionText, checked && styles.questionTextChecked]}>
+            <Text style={[styles.questionText, { fontSize: 16 * fontScale, lineHeight: 23 * fontScale }, checked && styles.questionTextChecked]}>
               {question.text}
             </Text>
             {question.grave && <Text style={styles.graveTag}>Matéria grave</Text>}
@@ -528,7 +550,7 @@ export default function ExamScreen() {
           <Feather
             name={isOpen ? 'chevron-up' : 'chevron-down'}
             size={18}
-            color={theme.colors.textMuted}
+            color={colors.textMuted}
           />
         </TouchableOpacity>
         {isOpen && (
@@ -546,6 +568,13 @@ export default function ExamScreen() {
     );
   };
 
+  const actions = {
+    opening: { title: 'Começar', onPress: () => setStage('gratitude') },
+    gratitude: { title: 'Continuar', onPress: () => setStage('content'), disabled: !sources },
+    content: { title: nextButtonTitle(steps, stepIndex), onPress: handleNext, disabled: !currentStepData },
+    contrition: { title: 'Concluir exame', onPress: handleComplete, loading: savingCompletion },
+  };
+
   const openingSubtitle =
     mode === 'confession'
       ? `Preparação para a confissão: examine todo o período desde a última confissão${
@@ -557,10 +586,12 @@ export default function ExamScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Voltar"
           onPress={handleClose}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Feather name="x" size={22} color={theme.colors.textMuted} />
+          <Feather name="arrow-left" size={22} color={colors.textMuted} />
         </TouchableOpacity>
         <Text style={styles.stepCounter}>
           {currentStep} / {totalSteps}
@@ -572,8 +603,9 @@ export default function ExamScreen() {
         <View style={[styles.progressBar, { width: `${progress * 100}%` }]} />
       </View>
 
-      <ScrollView
-        style={styles.scroll}
+      <Animated.ScrollView
+        ref={scroll}
+        style={[styles.scroll, { opacity: pageOpacity }]}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -582,13 +614,7 @@ export default function ExamScreen() {
           <View>
             <Text style={styles.stepTitle}>Oração inicial</Text>
             <Text style={styles.stepSubtitle}>{openingSubtitle}</Text>
-            <Text style={styles.prayerText}>{openingPrayer}</Text>
-            <Button
-              title="Começar"
-              variant="primary"
-              onPress={() => setStage('gratitude')}
-              style={styles.actionButton}
-            />
+            <ReadingText prayer style={styles.prayerText}>{openingPrayer}</ReadingText>
           </View>
         )}
 
@@ -628,17 +654,10 @@ export default function ExamScreen() {
               </View>
             )}
             <View style={styles.reflectionCard}>
-              <Feather name="sunrise" size={22} color={theme.colors.accent} />
+              <Feather name="sunrise" size={22} color={colors.accent} />
               <Text style={styles.reflectionBody}>{heavenReflectionIntro}</Text>
-              <Text style={styles.reflectionText}>{reflection}</Text>
+              <ReadingText style={styles.reflectionText}>{reflection}</ReadingText>
             </View>
-            <Button
-              title="Continuar"
-              variant="primary"
-              onPress={() => setStage('content')}
-              disabled={!sources}
-              style={styles.actionButton}
-            />
           </View>
         )}
 
@@ -684,7 +703,7 @@ export default function ExamScreen() {
             <TextInput
               style={styles.noteInput}
               placeholder="Escreva aqui sua anotação..."
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               value={freeText}
               onChangeText={setFreeText}
               multiline
@@ -711,19 +730,13 @@ export default function ExamScreen() {
                       onPress={() => handleDeleteRecord(record)}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                      <Feather name="trash-2" size={16} color={theme.colors.error} />
+                      <Feather name="trash-2" size={16} color={colors.error} />
                     </TouchableOpacity>
                   </View>
                 ))}
               </View>
             )}
 
-            <Button
-              title={nextButtonTitle(steps, stepIndex)}
-              variant="primary"
-              onPress={handleNext}
-              style={styles.actionButton}
-            />
           </View>
         )}
 
@@ -748,7 +761,7 @@ export default function ExamScreen() {
                 </Text>
               </View>
             )}
-            <Text style={styles.prayerText}>{contritionPrayer}</Text>
+            <ReadingText prayer style={styles.prayerText}>{contritionPrayer}</ReadingText>
 
             <Text style={styles.sectionTitle}>Propósito para os próximos dias</Text>
             <Text style={styles.explanation}>
@@ -782,7 +795,7 @@ export default function ExamScreen() {
               <TextInput
                 style={styles.noteInput}
                 placeholder="Meu propósito é..."
-                placeholderTextColor={theme.colors.textMuted}
+                placeholderTextColor={colors.textMuted}
                 value={customPurpose}
                 onChangeText={setCustomPurpose}
                 multiline
@@ -790,43 +803,47 @@ export default function ExamScreen() {
               />
             )}
 
-            <Button
-              title="Concluir exame"
-              variant="primary"
-              onPress={handleComplete}
-              style={styles.actionButton}
-            />
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
+      <View style={styles.footer}>
+        <Button {...actions[stage]} />
+      </View>
+      <CompletionModal
+        visible={completion !== null}
+        title="Exame concluído"
+        message={completion?.hasNotes ? 'Você pode consultar suas anotações para a confissão no Cofre.' : mode === 'daily' ? 'O exame de hoje foi registrado.' : 'Seu exame foi registrado.'}
+        primary={{ label: 'Voltar ao início', onPress: () => router.dismissTo('/') }}
+        secondary={completion?.hasNotes ? { label: 'Ver anotações', onPress: () => router.replace('/(tabs)/sins') } : undefined}
+      />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   purposeCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '66',
+    borderColor: colors.accent + '66',
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
     gap: theme.spacing.xs,
   },
   purposeText: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '600',
     lineHeight: 22,
   },
   purposeQuestion: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     marginTop: theme.spacing.xs,
   },
   purposeReply: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.sm,
     fontStyle: 'italic',
     marginTop: theme.spacing.xs,
@@ -841,42 +858,42 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm,
     borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    backgroundColor: theme.colors.background,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.background,
   },
   reviewButtonText: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.sm,
     fontWeight: '600',
   },
   purposeOptionActive: {
-    borderColor: theme.colors.accent,
+    borderColor: colors.accent,
   },
   radioCircle: {
     width: 20,
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: theme.colors.textMuted,
+    borderColor: colors.textMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioCircleActive: { borderColor: theme.colors.accent },
+  radioCircleActive: { borderColor: colors.accent },
   radioDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
   },
   groupRow: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
   },
   groupRowOpen: {
-    borderColor: theme.colors.accent + '44',
+    borderColor: colors.accent + '44',
   },
   groupHeader: {
     flexDirection: 'row',
@@ -889,12 +906,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   groupTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '700',
   },
   groupSummary: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 19,
   },
@@ -907,12 +924,12 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     paddingHorizontal: 6,
-    backgroundColor: theme.colors.warning,
+    backgroundColor: colors.warning,
     alignItems: 'center',
     justifyContent: 'center',
   },
   countBadgeText: {
-    color: theme.colors.background,
+    color: colors.background,
     fontSize: theme.fontSize.xs,
     fontWeight: '800',
   },
@@ -925,11 +942,11 @@ const styles = StyleSheet.create({
   },
   stepCounter: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
   },
   progressBarContainer: {
     height: 3,
-    backgroundColor: theme.colors.cardBorder,
+    backgroundColor: colors.cardBorder,
     marginHorizontal: theme.spacing.md,
     borderRadius: 2,
     marginBottom: theme.spacing.md,
@@ -937,61 +954,65 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: 3,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
     borderRadius: 2,
   },
   scroll: { flex: 1 },
   scrollContent: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
     padding: theme.spacing.md,
     paddingBottom: theme.spacing.xxl,
   },
   stepTitle: {
+    fontFamily: typography.bold,
     fontSize: theme.fontSize.xl,
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontWeight: '700',
     marginBottom: theme.spacing.xs,
     lineHeight: 32,
   },
   stepSubtitle: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     marginBottom: theme.spacing.lg,
     lineHeight: 20,
     fontStyle: 'italic',
   },
   prayerText: {
     fontSize: 18,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 30,
     marginBottom: theme.spacing.xl,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     padding: theme.spacing.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
   },
   reflectionCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '44',
+    borderColor: colors.accent + '44',
     padding: theme.spacing.lg,
     gap: theme.spacing.md,
     marginBottom: theme.spacing.lg,
   },
   reflectionText: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.lg,
     lineHeight: 28,
     fontWeight: '600',
   },
   reflectionBody: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.md,
     lineHeight: 24,
   },
   sourceKind: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.xs,
     fontWeight: '800',
     letterSpacing: 1,
@@ -999,68 +1020,68 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   sourceSubtitle: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.md,
     lineHeight: 22,
     marginBottom: theme.spacing.sm,
     fontWeight: '600',
   },
   explanation: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
     marginBottom: theme.spacing.md,
   },
   virtueCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.sm,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '44',
+    borderColor: colors.accent + '44',
     marginBottom: theme.spacing.md,
   },
   virtueLabel: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     textTransform: 'uppercase',
     letterSpacing: 1,
     marginBottom: 2,
   },
   virtueText: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '700',
   },
   rootCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.sm,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.warning + '44',
+    borderColor: colors.warning + '44',
     marginBottom: theme.spacing.md,
     gap: theme.spacing.xs,
   },
   rootCardTitle: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     textTransform: 'uppercase',
     letterSpacing: 1,
     marginBottom: 2,
   },
   rootCardItem: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
   },
   rootCardEmpty: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
     fontStyle: 'italic',
   },
   sectionTitle: {
     fontSize: theme.fontSize.xs,
-    color: theme.colors.accent,
+    color: colors.accent,
     fontWeight: '800',
     letterSpacing: 1,
     textTransform: 'uppercase',
@@ -1071,29 +1092,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.sm,
     padding: theme.spacing.sm,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
   },
   questionRowChecked: {
-    backgroundColor: theme.colors.warning + '12',
-    borderColor: theme.colors.warning + '66',
+    backgroundColor: colors.warning + '12',
+    borderColor: colors.warning + '66',
   },
   checkBox: {
     width: 22,
     height: 22,
     borderRadius: 5,
     borderWidth: 1.5,
-    borderColor: theme.colors.textMuted,
+    borderColor: colors.textMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkBoxActive: {
-    backgroundColor: theme.colors.warning,
-    borderColor: theme.colors.warning,
+    backgroundColor: colors.warning,
+    borderColor: colors.warning,
   },
   questionBody: {
     flex: 1,
@@ -1101,50 +1122,50 @@ const styles = StyleSheet.create({
   },
   graveTag: {
     alignSelf: 'flex-start',
-    color: theme.colors.error,
+    color: colors.error,
     fontSize: theme.fontSize.xs,
     fontWeight: '700',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   questionHint: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.sm,
     lineHeight: 19,
     fontStyle: 'italic',
   },
   graveCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.sm,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.error + '66',
+    borderColor: colors.error + '66',
     marginBottom: theme.spacing.md,
     gap: theme.spacing.xs,
   },
   graveCardTitle: {
-    color: theme.colors.error,
+    color: colors.error,
     fontSize: theme.fontSize.xs,
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
   questionText: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.md,
     lineHeight: 22,
   },
   questionTextChecked: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontWeight: '600',
   },
   noteInput: {
     minHeight: 86,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    color: theme.colors.textPrimary,
+    borderColor: colors.cardBorder,
+    color: colors.textPrimary,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.md,
     lineHeight: 22,
@@ -1153,15 +1174,15 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.sm,
   },
   currentNotesCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: theme.spacing.md,
     marginTop: theme.spacing.md,
   },
   currentNotesTitle: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.sm,
     fontWeight: '800',
     marginBottom: theme.spacing.sm,
@@ -1173,15 +1194,16 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
     paddingVertical: theme.spacing.xs,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.cardBorder,
+    borderBottomColor: colors.cardBorder,
   },
   currentNoteText: {
     flex: 1,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
   },
-  actionButton: {
-    marginTop: theme.spacing.lg,
+  footer: {
+    width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.cardBorder,
   },
 });
