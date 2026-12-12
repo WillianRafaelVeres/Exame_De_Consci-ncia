@@ -12,7 +12,8 @@ if (process.argv.length > 5 || (Boolean(from) !== Boolean(to))) {
     const result = validateCatalog(catalog, from && to ? { from, to } : null);
     if (result.coverage) {
       console.log(result.coverage.from + ' a ' + result.coverage.to);
-      console.log(result.days + ' dias, ' + result.forms + ' formulários, ' + result.readings + ' leituras resolvidas.');
+      console.log(result.days + ' dias, ' + result.forms + ' formulários, ' + result.readings + ' leituras: '
+        + result.withText + ' com texto exibível e ' + (result.readings - result.withText) + ' só com referência.');
     } else {
       console.log('Acervo sem cobertura. Nenhuma leitura disponível.');
     }

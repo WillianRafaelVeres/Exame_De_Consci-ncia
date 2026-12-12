@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "coverage": { "from": "2026-12-13", "to": "2026-12-14" },
+  "calendarCredit": "Referências conferidas no app Liturgia Diária das Edições CNBB em 12/12/2026.",
+  "sources": [],
+  "days": [
+    {
+      "date": "2026-12-13",
+      "title": "3º Domingo do Advento",
+      "rank": "Domingo",
+      "season": "Advento",
+      "color": "rose",
+      "forms": [
+        {
+          "id": "dia",
+          "name": "Missa do domingo",
+          "referenceSource": "https://liturgiadiaria.edicoescnbb.com.br/",
+          "readings": [
+            { "kind": "reading", "title": "Primeira leitura", "reference": "Is 61,1-2a.10-11" },
+            { "kind": "psalm", "title": "Salmo responsorial", "reference": "Lc 1,46-48.49-50.53-54", "response": "Is 61,10b", "canticle": true },
+            { "kind": "reading", "title": "Segunda leitura", "reference": "1Ts 5,16-24" },
+            { "kind": "acclamation", "title": "Aclamação ao Evangelho", "reference": "Is 61,1 (Lc 4,18)" },
+            { "kind": "gospel", "title": "Evangelho", "reference": "Jo 1,6-8.19-28" }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-14",
+      "title": "São João da Cruz, presbítero e doutor",
+      "rank": "Memória",
+      "season": "Advento",
+      "color": "white",
+      "forms": [
+        {
+          "id": "dia",
+          "name": "Leituras do dia de semana",
+          "referenceSource": "https://liturgiadiaria.edicoescnbb.com.br/",
+          "readings": [
+            { "kind": "reading", "title": "Primeira leitura", "reference": "Nm 24,2-7.15-17a" },
+            { "kind": "psalm", "title": "Salmo responsorial", "reference": "Sl 24(25),4bc-5ab.6-7bc.8-9", "response": "Sl 24(25),4b", "psalm": { "vulgate": 24, "hebrew": 25 } },
+            { "kind": "acclamation", "title": "Aclamação ao Evangelho", "reference": "Sl 84(85),8", "psalm": { "vulgate": 84, "hebrew": 85 } },
+            { "kind": "gospel", "title": "Evangelho", "reference": "Mt 21,23-27" }
+          ]
+        }
+      ]
+    }
+  ]
+}

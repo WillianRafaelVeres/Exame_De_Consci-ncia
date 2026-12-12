@@ -1,6 +1,10 @@
-import { liturgicalColors, readingKinds, resolveDay, verseKey } from '../../src/liturgy/catalog.ts';
+import {
+  hebrewPsalms, licenseStatuses, liturgicalColors, parseReference, passagesMatchReference,
+  readingKinds, resolveDay, resolveParagraphs, sourceCanBeShown, verseKey,
+} from '../../src/liturgy/catalog.ts';
 
 const oneDay = 24 * 60 * 60 * 1000;
+const reviews = ['conferido', 'pendente'];
 
 function object(value, label) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -20,8 +24,16 @@ function nonEmptyList(value, label) {
   return values;
 }
 
-function text(value, label) {
+// Os limites impedem que um campo de identificação carregue texto bíblico sem licença.
+function text(value, label, max = 120) {
   if (typeof value !== 'string' || !value.trim()) throw new Error(label + ' está vazio ou inválido.');
+  if (value.length > max) throw new Error(label + ' passa de ' + max + ' caracteres.');
+}
+
+// Campo desconhecido é recusado: ele iria para dentro do app sem conferência nenhuma.
+function only(value, keys, label) {
+  const unknown = Object.keys(value).find((key) => !keys.includes(key));
+  if (unknown) throw new Error(label + ' · campo não reconhecido: ' + unknown);
 }
 
 function civilDate(value, label) {
@@ -34,36 +46,161 @@ function civilDate(value, label) {
 }
 
 function interval(value, label) {
-  const { from, to } = object(value, label);
+  only(object(value, label), ['from', 'to'], label);
+  const { from, to } = value;
   const start = civilDate(from, label + ' (início)');
   const end = civilDate(to, label + ' (fim)');
   if (end < start) throw new Error(label + ' tem início após o fim.');
   return { start, end };
 }
 
-function validateForm(value, date, ids, names) {
+function validateSource(value, ids) {
+  const source = object(value, 'Fonte de texto');
+  text(source.id, 'Identificador da fonte');
+  const label = 'Fonte ' + source.id;
+  if (ids.has(source.id)) throw new Error(label + ' · identificador repetido.');
+  ids.set(source.id, source);
+  only(source, ['id', 'edition', 'credit', 'psalmNumbering', 'books', 'chapterEnds', 'license', 'approval', 'verses'], label);
+  text(source.edition, label + ' · edição', 200);
+  text(source.credit, label + ' · crédito da edição', 300);
+  for (const [book, code] of Object.entries(object(source.books ?? {}, label + ' · livros'))) {
+    if (!/^(?:[1-4])?[A-Za-z]{1,8}$/.test(code) || book.length > 10) throw new Error(label + ' · código de livro inválido: ' + book);
+  }
+  for (const [chapter, last] of Object.entries(object(source.chapterEnds ?? {}, label + ' · fins de capítulo'))) {
+    if (!/^(?:[1-4])?[A-Za-z]{1,8}\.[1-9][0-9]{0,2}$/.test(chapter) || !Number.isInteger(last) || last < 1 || last > 200) {
+      throw new Error(label + ' · fim de capítulo inválido: ' + chapter);
+    }
+  }
+  if (!['vulgate', 'hebrew'].includes(source.psalmNumbering)) {
+    throw new Error(label + ' · numeração dos salmos deve ser vulgate ou hebrew.');
+  }
+  const license = object(source.license, label + ' · licença');
+  only(license, ['status', 'evidence', 'checkedOn'], label + ' · licença');
+  if (!licenseStatuses.includes(license.status)) throw new Error(label + ' · situação da licença inválida.');
+  if (license.status !== 'pendente' || license.evidence !== undefined) {
+    text(license.evidence, label + ' · evidência da licença', 500);
+  }
+  if (license.status !== 'pendente') {
+    civilDate(license.checkedOn, label + ' · data da conferência da licença');
+  }
+  if (source.approval !== null) {
+    const approval = object(source.approval, label + ' · aprovação (ou null)');
+    only(approval, ['by', 'on'], label + ' · aprovação');
+    text(approval.by, label + ' · quem aprovou');
+    civilDate(approval.on, label + ' · data da aprovação');
+  }
+  for (const [key, body] of Object.entries(object(source.verses, label + ' · versículos'))) {
+    if (!verseKey.test(key)) throw new Error(label + ' · identificador de versículo inválido: ' + key);
+    text(body, label + ' · versículo ' + key);
+    if (body.includes('�') || /<\/?[a-z][^>]*>|&#?[a-z0-9]+;/i.test(body)) {
+      throw new Error(label + ' · versículo ' + key + ' tem caractere corrompido ou sobra de marcação.');
+    }
+  }
+}
+
+function validatePsalm(reading, parsed, label) {
+  const isPsalm = parsed?.psalmNumbers ?? null;
+  if (reading.canticle !== undefined && typeof reading.canticle !== 'boolean') {
+    throw new Error(label + ' · canticle deve ser verdadeiro ou falso.');
+  }
+  if (reading.kind === 'psalm' && !isPsalm && reading.canticle !== true) {
+    throw new Error(label + ' · salmo sem "Sl" precisa declarar canticle.');
+  }
+  if (!isPsalm) {
+    if (reading.psalm !== undefined) throw new Error(label + ' · numeração de salmo em referência que não é salmo.');
+    return;
+  }
+  only(object(reading.psalm, label + ' · numeração dupla do salmo'), ['vulgate', 'hebrew'], label + ' · numeração do salmo');
+  const { vulgate, hebrew } = reading.psalm;
+  if (!hebrewPsalms(vulgate).includes(hebrew)) {
+    throw new Error(label + ' · numeração incompatível: ' + vulgate + ' (' + hebrew + ').');
+  }
+  if (!isPsalm.every((number) => number === vulgate || number === hebrew)) {
+    throw new Error(label + ' · a referência não usa os números declarados do salmo.');
+  }
+}
+
+function validateReading(value, label, sources) {
+  const reading = object(value, label);
+  only(reading, ['kind', 'title', 'reference', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering'], label);
+  if (!readingKinds.includes(reading.kind)) throw new Error(label + ' · tipo inválido.');
+  text(reading.title, label + ' · título', 60);
+  text(reading.reference, label + ' · referência', 90);
+  if (reading.response !== undefined && !parseReference(reading.response)) {
+    throw new Error(label + ' · a resposta deve ser uma referência, não um texto.');
+  }
+  const parsed = parseReference(reading.reference);
+  if (!parsed) throw new Error(label + ' · referência não reconhecida: ' + reading.reference);
+  validatePsalm(reading, parsed, label);
+
+  if (reading.paragraphs === undefined && reading.sourceId === undefined) {
+    if (reading.cuts !== undefined || reading.numbering !== undefined) {
+      throw new Error(label + ' · cortes e numeração só existem em leituras com texto.');
+    }
+    return reading.kind;
+  }
+  const source = sources.get(reading.sourceId);
+  if (!source) throw new Error(label + ' · fonte do texto inexistente.');
+  const passages = [];
+  for (const parts of nonEmptyList(reading.paragraphs, label + ' · parágrafos')) {
+    for (const part of nonEmptyList(parts, label + ' · recortes')) {
+      text(part, label + ' · recorte');
+      passages.push(part);
+    }
+  }
+  resolveParagraphs(reading, source.verses);
+
+  const cuts = list(reading.cuts ?? [], label + ' · cortes');
+  for (const cut of cuts) {
+    only(object(cut, label + ' · corte'), ['passage', 'status'], label + ' · corte');
+    if (!reviews.includes(cut.status)) throw new Error(label + ' · situação do corte inválida.');
+    if (!passages.includes(cut.passage)) throw new Error(label + ' · corte sem recorte: ' + cut.passage);
+  }
+  if (new Set(cuts.map(({ passage }) => passage)).size !== cuts.length) throw new Error(label + ' · corte repetido.');
+  for (const passage of passages) {
+    if (/[a-z]$/.test(passage) && !cuts.some((cut) => cut.passage === passage)) {
+      throw new Error(label + ' · fragmento sem corte declarado: ' + passage);
+    }
+  }
+
+  if (reading.numbering !== undefined) {
+    const numbering = object(reading.numbering, label + ' · numeração da edição');
+    only(numbering, ['note', 'status'], label + ' · numeração');
+    text(numbering.note, label + ' · explicação da numeração', 300);
+    if (!reviews.includes(numbering.status)) throw new Error(label + ' · situação da numeração inválida.');
+  } else {
+    const chapter = parsed.psalmNumbers ? reading.psalm[source.psalmNumbering] : undefined;
+    if (!passagesMatchReference(reading, parsed, source, chapter)) {
+      throw new Error(label + ' · os recortes não correspondem à referência (livro, versículos ou fim de capítulo).');
+    }
+  }
+  const book = source.books?.[parsed.book] ?? parsed.book;
+  if (passages.some((passage) => passage.split('.')[0] !== book)) {
+    throw new Error(label + ' · os recortes não são do livro da referência (' + book + ').');
+  }
+  return reading.kind;
+}
+
+function validateForm(value, date, ids, names, sources) {
   const form = object(value, date + ' · formulário');
   text(form.id, date + ' · identificador do formulário');
   const label = date + ' · ' + form.id;
+  only(form, ['id', 'name', 'referenceSource', 'readings'], label);
   text(form.name, label + ' · nome do formulário');
-  text(form.referenceSource, label + ' · fonte das referências');
+  text(form.referenceSource, label + ' · fonte das referências', 300);
   if (ids.has(form.id) || names.has(form.name.trim())) throw new Error(label + ' · formulário duplicado.');
   ids.add(form.id);
   names.add(form.name.trim());
 
   const readings = nonEmptyList(form.readings, label + ' · leituras');
-  const kinds = readings.map((value, index) => {
-    const readingLabel = label + ' · leitura ' + (index + 1);
-    const reading = object(value, readingLabel);
-    if (!readingKinds.includes(reading.kind)) throw new Error(readingLabel + ' · tipo inválido.');
-    text(reading.title, readingLabel + ' · título');
-    text(reading.reference, readingLabel + ' · referência');
-    for (const parts of nonEmptyList(reading.paragraphs, readingLabel + ' · parágrafos')) {
-      for (const part of nonEmptyList(parts, readingLabel + ' · recortes')) {
-        text(part, readingLabel + ' · recorte');
-      }
+  const kinds = readings.map((reading, index) => {
+    const readingLabel = label + ' · ' + (reading?.reference || 'leitura ' + (index + 1));
+    try {
+      return validateReading(reading, readingLabel, sources);
+    } catch (error) {
+      if (error.message.startsWith(readingLabel)) throw error;
+      throw new Error(readingLabel + ' · ' + error.message);
     }
-    return reading.kind;
   });
 
   const gospel = kinds.indexOf('gospel');
@@ -74,32 +211,32 @@ function validateForm(value, date, ids, names) {
 
 export function validateCatalog(value, requiredCoverage = null) {
   const catalog = object(value, 'Acervo');
-  const verses = object(catalog.verses, 'Versículos');
-  for (const [key, body] of Object.entries(verses)) {
-    if (!verseKey.test(key)) throw new Error('Identificador de versículo inválido: ' + key);
-    text(body, 'Versículo ' + key);
-  }
+  if (catalog.schemaVersion !== 2) throw new Error('Versão de acervo não reconhecida (esperada: 2).');
+  only(catalog, ['schemaVersion', 'fictional', 'coverage', 'calendarCredit', 'sources', 'days'], 'Acervo');
+  const sources = new Map();
+  for (const source of list(catalog.sources, 'Fontes')) validateSource(source, sources);
   const days = list(catalog.days, 'Dias');
   const requested = requiredCoverage && interval(requiredCoverage, 'Cobertura exigida');
+  const empty = { coverage: null, days: 0, forms: 0, readings: 0, withText: 0 };
   if (catalog.coverage === null) {
     if (days.length) throw new Error('Acervo com dias precisa declarar a cobertura.');
     if (requested) throw new Error('O acervo não tem cobertura para o intervalo exigido.');
-    return { coverage: null, days: 0, forms: 0, readings: 0 };
+    return empty;
   }
 
   const coverage = interval(catalog.coverage, 'Cobertura declarada');
   if (requested && (requested.start < coverage.start || requested.end > coverage.end)) {
     throw new Error('A cobertura declarada não inclui todo o intervalo exigido.');
   }
-  text(catalog.edition, 'Edição');
-  text(catalog.editionCredit, 'Crédito da edição');
-  text(catalog.calendarCredit, 'Crédito do calendário');
+  text(catalog.calendarCredit, 'Crédito do calendário', 300);
 
   const dates = new Set();
   let forms = 0;
   let readings = 0;
+  let withText = 0;
   for (const candidate of days) {
     const day = object(candidate, 'Dia');
+    only(day, ['date', 'title', 'color', 'rank', 'season', 'forms'], 'Dia ' + day.date);
     const time = civilDate(day.date, 'Dia do acervo');
     if (time < coverage.start || time > coverage.end) throw new Error(day.date + ' está fora da cobertura declarada.');
     if (dates.has(time)) throw new Error(day.date + ' é uma data duplicada.');
@@ -113,11 +250,13 @@ export function validateCatalog(value, requiredCoverage = null) {
     const ids = new Set();
     const names = new Set();
     for (const form of nonEmptyList(day.forms, day.date + ' · formulários')) {
-      validateForm(form, day.date, ids, names);
+      validateForm(form, day.date, ids, names, sources);
       forms += 1;
       readings += form.readings.length;
     }
-    resolveDay(day, verses);
+    for (const form of resolveDay(day, catalog.sources).forms) {
+      withText += form.readings.filter(({ paragraphs }) => paragraphs).length;
+    }
   }
 
   for (let date = coverage.start; date <= coverage.end; date += oneDay) {
@@ -125,5 +264,17 @@ export function validateCatalog(value, requiredCoverage = null) {
       throw new Error(new Date(date).toISOString().slice(0, 10) + ' está ausente da cobertura declarada.');
     }
   }
-  return { coverage: catalog.coverage, days: dates.size, forms, readings };
+  return { coverage: catalog.coverage, days: dates.size, forms, readings, withText };
+}
+
+// Regras a mais para o que vai dentro do app: nada fictício e nenhum texto sem licença e aprovação.
+export function validateForBundle(value, requiredCoverage = null) {
+  const summary = validateCatalog(value, requiredCoverage);
+  if (value.fictional) throw new Error('Acervo fictício não pode entrar no app.');
+  for (const source of value.sources) {
+    if (Object.keys(source.verses).length && !sourceCanBeShown(source)) {
+      throw new Error('Fonte ' + source.id + ' · texto sem licença comprovada e aprovação não pode entrar no app.');
+    }
+  }
+  return summary;
 }

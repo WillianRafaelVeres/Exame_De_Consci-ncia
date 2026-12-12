@@ -248,7 +248,31 @@ try {
   }
 
   await verifyLiturgy(/17 de dezembro de 2026/, /18 de dezembro de 2026/, 'Completas');
-  info('Liturgia sem cobertura, ida ao dia seguinte e retorno a hoje');
+  await openTab('Liturgia', 'Liturgia Diária');
+  const noText = 'Só as referências nesta data. O texto das leituras ainda não está disponível.';
+  await visibleText('O acervo atual vai de 13/12/2026 a 14/12/2026.').waitFor();
+  for (let step = 0; step < 3; step++) await tap('Dia anterior');
+  await visibleText(/14 de dezembro de 2026/).waitFor();
+  await heading('São João da Cruz, presbítero e doutor').waitFor();
+  for (const reference of ['Nm 24,2-7.15-17a', 'Sl 24(25),4bc-5ab.6-7bc.8-9', 'Sl 84(85),8', 'Mt 21,23-27']) {
+    await visibleText(reference).waitFor();
+  }
+  await visibleText(noText).waitFor();
+  await tap('Dia anterior');
+  await visibleText(/13 de dezembro de 2026/).waitFor();
+  await heading('3º Domingo do Advento').waitFor();
+  for (const reference of ['Is 61,1-2a.10-11', 'Lc 1,46-48.49-50.53-54', '1Ts 5,16-24', 'Is 61,1 (Lc 4,18)', 'Jo 1,6-8.19-28']) {
+    await visibleText(reference).waitFor();
+  }
+  await visibleText(noText).waitFor();
+  assert.equal(await visibleText(/fictícia|texto inventado/i).count(), 0);
+  await tap('Dia anterior');
+  await heading('Leituras indisponíveis').waitFor();
+  await tap(/^Voltar para hoje/);
+  await visibleText(/17 de dezembro de 2026/).waitFor();
+  await back();
+  await verifyHome('Completas');
+  info('Liturgia: nove referências de 13 e 14/12, datas fora da cobertura e retorno a hoje');
 
   async function setVisibility(state) {
     await page.evaluate((value) => {

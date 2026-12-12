@@ -7,13 +7,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ReadingText } from '../../src/components/ReadingText';
 import { typography } from '../../src/constants/typography';
 import { addDays, COLOR_NAMES, COLOR_SWATCH, formatLongDate, localTodayISO } from '../../src/breviario/ui/format';
-import { resolveDay, type Catalog, type ResolvedDay } from '../../src/liturgy/catalog';
+import { queryDay, type Catalog, type DayQuery, type ResolvedDay } from '../../src/liturgy/catalog';
 import data from '../../src/liturgy/data.json';
 import { useBrisaColors } from '../../src/services/brisaPreferences';
 
-// A estrutura e a cobertura do JSON são conferidas por tools/liturgy/check-catalog.mjs.
-const catalog = data as Catalog;
-const days = new Map(catalog.days.map((day) => [day.date, day]));
+// O JSON entra no app por tools/liturgy/import-package.mjs, que confere estrutura, cobertura e licença.
+const catalog = data as unknown as Catalog;
 const colorNames = { ...COLOR_NAMES, gold: 'Dourado' };
 const colorSwatches = { ...COLOR_SWATCH, gold: '#DDB66F' };
 
@@ -22,10 +21,7 @@ export default function LiturgyScreen() {
   const [date, setDate] = useState(localTodayISO);
   const fullDate = formatLongDate(date);
   const isToday = date === localTodayISO();
-  const day = useMemo(() => {
-    const entry = days.get(date);
-    return entry ? resolveDay(entry, catalog.verses) : null;
-  }, [date]);
+  const query = useMemo(() => queryDay(catalog, date), [date]);
 
   useFocusEffect(useCallback(() => {
     setDate(localTodayISO());
@@ -65,23 +61,45 @@ export default function LiturgyScreen() {
         </Pressable>
       </View>
       <ScrollView key={date} style={styles.scroll} contentContainerStyle={styles.content}>
-        {day ? <DayReadings day={day} /> : (
-          <View style={[styles.dayCard, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}>
-            <Text accessibilityRole="header" style={[styles.dayTitle, { color: colors.textPrimary }]}>Leituras indisponíveis</Text>
-            <Text accessibilityLiveRegion="polite" style={[styles.meta, { color: colors.textSecondary }]}>
-              As leituras desta data ainda não estão no acervo offline.
-            </Text>
-          </View>
-        )}
+        {query.status === 'dia' ? <DayReadings day={query.day} /> : <Unavailable query={query} />}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+// "2026-12-13" vira "13/12/2026".
+const shortDate = (date: string) => date.split('-').reverse().join('/');
+
+function Unavailable({ query }: { query: Exclude<DayQuery, { status: 'dia' }> }) {
+  const colors = useBrisaColors();
+  return (
+    <View style={[styles.dayCard, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}>
+      <Text accessibilityRole="header" style={[styles.dayTitle, { color: colors.textPrimary }]}>Leituras indisponíveis</Text>
+      <Text accessibilityLiveRegion="polite" style={[styles.meta, { color: colors.textSecondary }]}>
+        As leituras desta data ainda não estão no acervo offline.
+      </Text>
+      {query.status === 'fora_da_cobertura' && (
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          {'O acervo atual vai de ' + shortDate(query.coverage.from) + ' a ' + shortDate(query.coverage.to) + '.'}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+const notices = {
+  referencias: 'Só as referências nesta data. O texto das leituras ainda não está disponível.',
+  parcial: 'Leituras incompletas nesta data. Algumas mostram só a referência.',
+  completa: null,
+};
+
 function DayReadings({ day }: { day: ResolvedDay }) {
   const colors = useBrisaColors();
   const [selectedFormId, selectForm] = useState(day.forms[0].id);
   const form = day.forms.find(({ id }) => id === selectedFormId) ?? day.forms[0];
+  // Uma linha por edição usada neste formulário; cada leitura aponta a sua quando há mais de uma.
+  const sources = [...new Map(form.readings.flatMap(({ source }) => (source ? [[source.id, source] as const] : []))).values()];
+  const notice = notices[form.completeness];
 
   return (
     <>
@@ -95,7 +113,7 @@ function DayReadings({ day }: { day: ResolvedDay }) {
         </View>
         <Text accessibilityRole="header" style={[styles.dayTitle, { color: colors.textPrimary }]}>{day.title}</Text>
       </View>
-      <Text style={[styles.credit, { color: colors.purpleSoft }]}>{catalog.edition}</Text>
+      {sources.length === 1 && <Text style={[styles.credit, { color: colors.purpleSoft }]}>{sources[0].edition}</Text>}
       {day.forms.length > 1 ? (
         <View style={styles.forms}>
           {day.forms.map((option) => {
@@ -119,20 +137,32 @@ function DayReadings({ day }: { day: ResolvedDay }) {
       ) : (
         <Text style={[styles.credit, { color: colors.textSecondary }]}>{form.name}</Text>
       )}
+      {notice && (
+        <Text accessibilityLiveRegion="polite" style={[styles.credit, { color: colors.textSecondary }]}>{notice}</Text>
+      )}
       <View style={styles.readings}>
         {form.readings.map((reading, index) => (
           <View key={index} style={[styles.reading, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.accent }]}>
             <Text accessibilityRole="header" style={[styles.readingTitle, { color: colors.textPrimary }]}>{reading.title}</Text>
             <Text style={[styles.reference, { color: colors.purpleSoft }]}>{reading.reference}</Text>
-            {reading.paragraphs.map((paragraph, paragraphIndex) => (
+            {reading.response && (
+              <Text style={[styles.reference, { color: colors.purpleSoft }]}>{'Resposta: ' + reading.response}</Text>
+            )}
+            {reading.paragraphs?.map((paragraph, paragraphIndex) => (
               <ReadingText key={paragraphIndex} prayer verses={reading.kind === 'psalm'} style={styles.paragraph}>
                 {paragraph}
               </ReadingText>
             ))}
+            {!reading.paragraphs && form.completeness === 'parcial' && (
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>Texto ainda não disponível.</Text>
+            )}
+            {sources.length > 1 && reading.source && (
+              <Text style={[styles.footer, { color: colors.textSecondary }]}>{reading.source.edition}</Text>
+            )}
           </View>
         ))}
         <Text style={[styles.footer, { color: colors.textSecondary }]}>
-          {catalog.editionCredit}{'\n'}{catalog.calendarCredit}
+          {[...sources.map(({ credit }) => credit), catalog.calendarCredit].join('\n')}
         </Text>
       </View>
     </>

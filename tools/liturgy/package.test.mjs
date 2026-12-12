@@ -1,0 +1,287 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { hebrewPsalms, parseReference, queryDay } from '../../src/liturgy/catalog.ts';
+import { fictionalCatalog } from './fixture.mjs';
+import { importPackage } from './import-package.mjs';
+import { validateCatalog, validateForBundle } from './validate.mjs';
+
+const copy = () => structuredClone(fictionalCatalog);
+const manifestPath = fileURLToPath(new URL('./manifests/piloto-2026-12-13_14.json', import.meta.url));
+const manifest = () => JSON.parse(readFileSync(manifestPath, 'utf8'));
+const show = (catalog, date = '2026-12-12') => queryDay(catalog, date, { allowFictional: true });
+const form = (catalog) => show(catalog).day.forms[0];
+// Leituras do primeiro formulário: 0 primeira, 1 salmo, 2 evangelho. Os formulários da fixture
+// partilham objetos, então cada teste altera uma cópia própria da leitura.
+const change = (catalog, index, fields) => {
+  const readings = [...catalog.days[0].forms[0].readings];
+  readings[index] = { ...structuredClone(readings[index]), ...fields };
+  catalog.days[0].forms[0] = { ...catalog.days[0].forms[0], readings };
+  return catalog;
+};
+const addVerses = (catalog, keys) => {
+  for (const key of keys) catalog.sources[0].verses[key] = 'Texto inventado ' + key + '.';
+};
+
+test('consulta: sem pacote, fora da cobertura e dia coberto', () => {
+  const empty = { schemaVersion: 2, coverage: null, calendarCredit: '', sources: [], days: [] };
+  assert.deepEqual(queryDay(empty, '2026-12-13'), { status: 'sem_pacote' });
+  for (const date of ['2026-12-11', '2026-12-14', '2027-12-12']) {
+    assert.deepEqual(show(copy(), date), { status: 'fora_da_cobertura', coverage: fictionalCatalog.coverage });
+  }
+  assert.equal(show(copy()).day.title, 'Celebração fictícia para teste do leitor');
+});
+
+test('o app nunca exibe um acervo marcado como fictício', () => {
+  assert.deepEqual(queryDay(copy(), '2026-12-12'), { status: 'sem_pacote' });
+});
+
+test('texto só aparece com licença, aprovação, corte e numeração conferidos', () => {
+  const cases = [
+    (c) => { c.sources[0].approval = null; },
+    (c) => { c.sources[0].license = { status: 'pendente' }; },
+    (c) => { delete c.sources[0].license.evidence; },
+  ];
+  for (const mutate of cases) {
+    const catalog = copy();
+    mutate(catalog);
+    assert.equal(form(catalog).completeness, 'referencias');
+    assert.ok(form(catalog).readings.every((r) => r.paragraphs === null && r.source === null && r.reference));
+  }
+  const cut = change(copy(), 0, { cuts: [{ passage: 'Xt.1.5a', status: 'pendente' }] });
+  assert.equal(form(cut).completeness, 'parcial');
+  assert.equal(form(cut).readings[0].paragraphs, null);
+  const numbering = change(copy(), 2, { numbering: { note: 'Numeração inventada', status: 'pendente' } });
+  assert.equal(form(numbering).readings[2].paragraphs, null);
+});
+
+test('versículo ausente em execução não derruba o leitor nem mostra trecho pela metade', () => {
+  const catalog = copy();
+  delete catalog.sources[0].verses['Xt.1.2'];
+  assert.equal(form(catalog).completeness, 'parcial');
+  assert.equal(form(catalog).readings[0].paragraphs, null);
+  assert.equal(form(catalog).readings[1].paragraphs.length, 1);
+});
+
+test('cada leitura usa a própria fonte, mesmo com chaves iguais', () => {
+  const catalog = copy();
+  const other = structuredClone(catalog.sources[0]);
+  other.id = 'outra';
+  other.edition = 'Outra edição fictícia';
+  other.verses['Xt.3.1'] = 'Texto inventado da outra edição.';
+  catalog.sources.push(other);
+  change(catalog, 2, { sourceId: 'outra' });
+  const [, psalm, gospel] = form(catalog).readings;
+  assert.equal(psalm.source.id, 'ficticia');
+  assert.equal(gospel.source.edition, 'Outra edição fictícia');
+  assert.deepEqual(gospel.paragraphs, ['Texto inventado da outra edição.']);
+  assert.doesNotThrow(() => validateCatalog(catalog));
+});
+
+test('lê os formatos de referência do lecionário', () => {
+  for (const reference of ['Is 61,1-2a.10-11', 'Lc 1,46-48.49-50.53-54', '1Ts 5,16-24', '1 Cor 2,1-10a',
+    'Is 61,1 (Lc 4,18)', 'Cf. Is 40,9', 'Nm 24,2-7.15-17a', 'Sl 24(25),4bc-5ab.6-7bc.8-9', 'Sl 84(85),8',
+    'Mt 9,35–10,1.6-8', 'Is 52,13—53,12', 'Sl 84(85),9ab-10.11-12.13-14', 'Is 7,10-14; 8,10']) {
+    assert.ok(parseReference(reference), reference);
+  }
+  assert.deepEqual(parseReference('Sl 24(25),4bc').psalmNumbers, [24, 25]);
+  assert.equal(parseReference('Mt 9,35–10,1.6-8').ranges[1].start.chapter, 10);
+  for (const reference of ['Is 61', 'Is 61:1-2', 'Is 61,5-2', 'Mt 10,1-9,5', 'Sl 24,1,2', '61,1', '']) {
+    assert.equal(parseReference(reference), null, reference);
+  }
+});
+
+test('recortes precisam reproduzir a referência, na ordem e sem sobra', () => {
+  const wrong = [
+    [['Xt.1.1'], ['Xt.1.3'], ['Xt.1.5a']],
+    [['Xt.1.1-3'], ['Xt.1.5a'], ['Xt.1.3']],
+    [['Xt.1.5a'], ['Xt.1.1-3']],
+    [['Xt.1.1-3']],
+  ];
+  for (const paragraphs of wrong) {
+    const cuts = paragraphs.flat().includes('Xt.1.5a') ? fictionalCatalog.days[0].forms[0].readings[0].cuts : [];
+    assert.throws(() => validateCatalog(change(copy(), 0, { paragraphs, cuts })), /não correspondem à referência/);
+  }
+});
+
+test('recorte que muda de capítulo', () => {
+  const paragraphs = [['Xt.9.35-38'], ['Xt.10.1', 'Xt.10.6-8']];
+  const catalog = change(copy(), 0, { reference: 'Teste 9,35–10,1.6-8', paragraphs, cuts: [] });
+  addVerses(catalog, ['Xt.9.35', 'Xt.9.36', 'Xt.9.37', 'Xt.9.38', 'Xt.10.1', 'Xt.10.6', 'Xt.10.7', 'Xt.10.8']);
+  assert.throws(() => validateCatalog(catalog), /fim de capítulo/);
+  catalog.sources[0].chapterEnds = { 'Xt.9': 38 };
+  assert.doesNotThrow(() => validateCatalog(catalog));
+  for (const missing of [[['Xt.9.35-38'], ['Xt.10.6-8']], [['Xt.9.35'], ['Xt.10.1', 'Xt.10.6-8']],
+    [['Xt.9.35-37'], ['Xt.10.1', 'Xt.10.6-8']]]) {
+    assert.throws(() => validateCatalog(change(structuredClone(catalog), 0, { paragraphs: missing })), /não correspondem/);
+  }
+});
+
+test('não aceita recorte de outro livro', () => {
+  const catalog = change(copy(), 2, { paragraphs: [['Lc.3.1']] });
+  addVerses(catalog, ['Lc.3.1']);
+  assert.throws(() => validateCatalog(catalog), /não correspondem à referência/);
+  const noted = change(catalog, 2, { numbering: { note: 'Outra numeração', status: 'conferido' } });
+  assert.throws(() => validateCatalog(noted), /não são do livro/);
+});
+
+test('nenhum campo livre leva texto sem licença para dentro do app', () => {
+  const long = 'Texto corrido que não pode entrar no pacote sem licença. '.repeat(4);
+  const cases = [
+    [(m) => { m.days[0].forms[0].readings[0].response = long; }, /deve ser uma referência/],
+    [(m) => { m.days[0].forms[0].readings[0].reference = 'Is 61,1 (um trecho inteiro do texto)'; }, /referência não reconhecida/],
+    [(m) => { m.days[0].forms[0].readings[0].reference = long; }, /passa de 90/],
+    [(m) => { m.days[0].forms[0].readings[0].text = long; }, /campo não reconhecido: text/],
+    [(m) => { m.days[0].title = long; }, /passa de 120/],
+    [(m) => { m.rascunho = long; }, /campo não reconhecido: rascunho/],
+    [(m) => { m.days[0].forms[0].nota = long; }, /campo não reconhecido: nota/],
+  ];
+  for (const [mutate, message] of cases) {
+    const value = manifest();
+    mutate(value);
+    assert.throws(() => validateForBundle(value), message);
+  }
+});
+
+test('livros de um capítulo, sufixo do salmo e corte repetido', () => {
+  assert.equal(parseReference('Fm 7-20').ranges[0].start.chapter, 1);
+  assert.equal(parseReference('Jd 17.20b-25').ranges.length, 2);
+  for (const reference of ['Sl 18B(19),8.9', 'Sl 18(19)B,8.9', 'Sl. 84(85),8']) assert.ok(parseReference(reference), reference);
+  const cuts = [{ passage: 'Xt.1.5a', status: 'pendente' }, { passage: 'Xt.1.5a', status: 'conferido' }];
+  const catalog = change(copy(), 0, { cuts });
+  assert.throws(() => validateCatalog(catalog), /corte repetido/);
+  assert.equal(form(catalog).readings[0].paragraphs, null);
+});
+
+test('acervo alterado à mão não derruba a consulta', () => {
+  const noLicense = copy();
+  delete noLicense.sources[0].license;
+  assert.equal(form(noLicense).completeness, 'referencias');
+  const noForms = copy();
+  noForms.days[0].forms = [];
+  assert.deepEqual(show(noForms), { status: 'sem_pacote' });
+});
+
+test('todo fragmento tem corte declarado, e todo corte tem fragmento', () => {
+  assert.throws(() => validateCatalog(change(copy(), 0, { cuts: [] })), /fragmento sem corte declarado: Xt\.1\.5a/);
+  const cuts = [{ passage: 'Xt.1.5a', status: 'conferido' }, { passage: 'Xt.1.2a', status: 'conferido' }];
+  assert.throws(() => validateCatalog(change(copy(), 0, { cuts })), /corte sem recorte: Xt\.1\.2a/);
+});
+
+test('salmo com numeração dupla segue a numeração da edição', () => {
+  const psalm = {
+    canticle: false, reference: 'Sl 24(25),4bc-5ab', psalm: { vulgate: 24, hebrew: 25 },
+    paragraphs: [['Ps.24.4bc'], ['Ps.24.5a', 'Ps.24.5b']],
+    cuts: ['Ps.24.4bc', 'Ps.24.5a', 'Ps.24.5b'].map((passage) => ({ passage, status: 'conferido' })),
+  };
+  const vulgate = change(copy(), 1, psalm);
+  vulgate.sources[0].books.Sl = 'Ps';
+  addVerses(vulgate, ['Ps.24.4bc', 'Ps.24.5a', 'Ps.24.5b']);
+  assert.doesNotThrow(() => validateCatalog(vulgate));
+  assert.equal(form(vulgate).readings[1].paragraphs.length, 2);
+
+  const hebrew = structuredClone(vulgate);
+  hebrew.sources[0].psalmNumbering = 'hebrew';
+  assert.throws(() => validateCatalog(hebrew), /não correspondem/);
+
+  const bad = [
+    [{ psalm: { vulgate: 24, hebrew: 24 } }, /numeração incompatível/],
+    [{ psalm: undefined }, /numeração dupla do salmo/],
+    [{ psalm: { vulgate: 25, hebrew: 26 } }, /não usa os números declarados/],
+  ];
+  for (const [fields, message] of bad) {
+    const catalog = change(structuredClone(vulgate), 1, fields);
+    assert.throws(() => validateCatalog(catalog), message);
+  }
+  assert.throws(() => validateCatalog(change(copy(), 1, { canticle: false })), /precisa declarar canticle/);
+});
+
+test('numeração diferente da edição exige explicação escrita', () => {
+  const fields = { paragraphs: [['Xt.3.2']] };
+  assert.throws(() => validateCatalog(change(copy(), 2, fields)), /não correspondem/);
+  const note = { note: 'Nesta edição o versículo 1 é o 2.', status: 'conferido' };
+  assert.doesNotThrow(() => validateCatalog(change(copy(), 2, { ...fields, numbering: note })));
+  assert.throws(() => validateCatalog(change(copy(), 2, { ...fields, numbering: { note: ' ', status: 'conferido' } })), /explicação/);
+});
+
+test('todo salmo hebraico tem correspondente na outra numeração', () => {
+  const found = new Set();
+  for (let number = 1; number <= 150; number += 1) hebrewPsalms(number).forEach((h) => found.add(h));
+  assert.equal(found.size, 150);
+  assert.deepEqual(hebrewPsalms(151), []);
+});
+
+test('rejeita fonte repetida, sem evidência, aprovação malformada e texto corrompido', () => {
+  const cases = [
+    [(c) => { c.sources.push(structuredClone(c.sources[0])); }, /identificador repetido/],
+    [(c) => { delete c.sources[0].license.evidence; }, /evidência da licença/],
+    [(c) => { c.sources[0].approval = { by: ' ' }; }, /quem aprovou/],
+    [(c) => { delete c.sources[0].approval; }, /aprovação/],
+    [(c) => { c.sources[0].psalmNumbering = 'x'; }, /numeração dos salmos/],
+    [(c) => { c.sources[0].verses['Xt.3.1'] = 'linha<br>outra'; }, /marcação/],
+    [(c) => { c.schemaVersion = 1; }, /Versão de acervo/],
+  ];
+  for (const [mutate, message] of cases) {
+    const catalog = copy();
+    mutate(catalog);
+    assert.throws(() => validateCatalog(catalog), message);
+  }
+});
+
+test('manifesto do piloto: só referências, dois dias, sem texto', () => {
+  assert.deepEqual(validateForBundle(manifest()), {
+    coverage: { from: '2026-12-13', to: '2026-12-14' }, days: 2, forms: 2, readings: 9, withText: 0,
+  });
+  for (const date of ['2026-12-13', '2026-12-14']) {
+    const query = queryDay(manifest(), date);
+    assert.equal(query.status, 'dia');
+    assert.equal(query.day.forms[0].completeness, 'referencias');
+    assert.ok(query.day.forms[0].readings.every(({ paragraphs }) => paragraphs === null));
+  }
+  assert.equal(queryDay(manifest(), '2026-12-15').status, 'fora_da_cobertura');
+});
+
+test('importação grava só o que pode entrar no app', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'brisa-leituras-'));
+  const out = join(folder, 'data.json');
+  const file = (name, value) => {
+    writeFileSync(join(folder, name), JSON.stringify(value));
+    return join(folder, name);
+  };
+  assert.throws(() => importPackage(file('ficticio.json', copy()), { out }), /fictício/);
+  const unapproved = { ...copy(), fictional: false };
+  unapproved.sources[0].approval = null;
+  assert.throws(() => importPackage(file('sem-aprovacao.json', unapproved), { out }), /aprovação/);
+  assert.equal(importPackage(manifestPath, { out, dryRun: true }).days, 2);
+  assert.equal(existsSync(out), false);
+  importPackage(manifestPath, { out });
+  assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')), manifest());
+  assert.throws(() => importPackage(file('quebrado.json', {}), { out }), /Versão/);
+  assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')), manifest());
+});
+
+test('linha de comando da importação: códigos 0, 1 e 2', () => {
+  const script = fileURLToPath(new URL('./import-package.mjs', import.meta.url));
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  assert.equal(run(manifestPath, '--dry-run').status, 0);
+  assert.match(run(manifestPath, '--dry-run').stdout, /9 leituras, 0 com texto e 9 só com referência/);
+  assert.equal(run('nao-existe.json').status, 1);
+  assert.equal(run().status, 2);
+  assert.equal(run(manifestPath, '--forcar').status, 2);
+  assert.equal(run(manifestPath, '--out', '--dry-run').status, 2);
+});
+
+test('o acervo do app traz o piloto, só com referências', () => {
+  const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
+  assert.equal(validateForBundle(bundled).withText, 0);
+  for (const date of ['2026-12-13', '2026-12-14']) {
+    const query = queryDay(bundled, date);
+    assert.equal(query.status, 'dia');
+    assert.equal(query.day.forms[0].completeness, 'referencias');
+  }
+  assert.equal(queryDay(bundled, '2026-12-12').status, 'fora_da_cobertura');
+});

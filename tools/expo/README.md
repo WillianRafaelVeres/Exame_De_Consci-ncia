@@ -29,7 +29,7 @@ O percurso inclui Ajustes com tamanho Extra, Completas e retorno ao Confiteor na
 
 ```powershell
 node node_modules/typescript/lib/tsc.js --noEmit
-node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tools/vault/vault.test.mjs tools/liturgy/catalog.test.mjs
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tools/vault/vault.test.mjs tools/liturgy/catalog.test.mjs tools/liturgy/package.test.mjs
 node tools/breviario/app/testar_repositorio.mjs --amostra 80
 ```
 
