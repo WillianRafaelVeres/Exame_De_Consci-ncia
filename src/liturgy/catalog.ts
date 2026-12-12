@@ -9,6 +9,8 @@ type PsalmNumbering = 'vulgate' | 'hebrew';
 type ReferenceStatus = 'a_conferir';
 
 // Uma edição de texto. Os versículos ficam na fonte, para duas edições nunca se misturarem.
+export type VerseEvidence = { edition: string; credit: string; reference: string };
+
 export type TextSource = {
   id: string;
   edition: string;
@@ -22,6 +24,7 @@ export type TextSource = {
   // Escolha editorial do responsável pelo app. Sem ela o texto não é exibido.
   approval: { by: string; on: string } | null;
   verses: Readonly<Record<string, string>>;
+  verseEvidence?: Readonly<Record<string, VerseEvidence>>;
 };
 
 export type RelatedReference = {
@@ -31,6 +34,8 @@ export type RelatedReference = {
   referenceStatus?: ReferenceStatus;
   psalm?: { vulgate: number; hebrew: number };
   canticle?: boolean;
+  sourceId?: string;
+  paragraphs?: readonly (readonly string[])[];
 };
 
 export type Reading = {
@@ -81,15 +86,20 @@ export type Catalog = {
   days: readonly LiturgicalDay[];
 };
 
+type ResolvedVariant = Omit<RelatedReference, 'sourceId' | 'paragraphs'> & {
+  text?: Pick<ResolvedReading, 'paragraphs' | 'source' | 'evidence'>;
+};
+
 export type ResolvedReading = {
   kind: ReadingKind;
   title: string;
   reference: string;
   referenceStatus?: ReferenceStatus;
   response?: string;
-  relatedReferences?: readonly RelatedReference[];
+  relatedReferences?: readonly ResolvedVariant[];
   paragraphs: string[] | null;
   source: { id: string; edition: string; credit: string } | null;
+  evidence?: readonly VerseEvidence[];
 };
 export type ResolvedForm = Omit<MassForm, 'readings'> & {
   readings: ResolvedReading[];
@@ -195,6 +205,32 @@ export function parseReference(reference: string): ParsedReference | null {
   return ranges.length ? { book, psalmNumbers, ranges } : null;
 }
 
+// Dois salmos na mesma leitura, com a numeração dupla preservada em cada parte.
+export function parseCombinedPsalm(reference: string): ParsedReference[] | null {
+  if (typeof reference !== 'string') return null;
+  const parts = reference.split(/(?:;\s*|\s+e\s+)(?=(?:Sl\.?\s*)?\d{1,3}\(\d{1,3}[AB]?\)\s*,)/i);
+  if (parts.length !== 2) return null;
+  const parsed = [parseReference(parts[0]), parseReference(/^Sl\.?\s/i.test(parts[1]) ? parts[1] : 'Sl ' + parts[1])];
+  if (parsed.some((part) => !part || part.psalmNumbers?.length !== 2 ||
+      !hebrewPsalms(part.psalmNumbers[0]).includes(part.psalmNumbers[1]))) return null;
+  if (parsed[0]!.psalmNumbers![0] === parsed[1]!.psalmNumbers![0]) return null;
+  return parsed as ParsedReference[];
+}
+
+export function combinedPsalmMatches(reading: Reading, parts: ParsedReference[], source: TextSource): boolean {
+  const passages = (reading.paragraphs ?? []).flat();
+  let offset = 0;
+  for (const part of parts) {
+    const chapter = part.psalmNumbers![source.psalmNumbering === 'vulgate' ? 0 : 1];
+    let end = offset;
+    while (end < passages.length && Number(passages[end].split('.')[1]) === chapter) end++;
+    const matched = { ...reading, paragraphs: [passages.slice(offset, end)] };
+    if (end === offset || !passagesMatchReference(matched, part, source, chapter)) return false;
+    offset = end;
+  }
+  return offset === passages.length;
+}
+
 type Atom = { chapter: number; verse: number; part: string };
 
 function atomsOfPoint({ chapter, verse, parts }: Point): Atom[] {
@@ -253,7 +289,13 @@ export function sourceCanBeShown(source: TextSource): boolean {
 
 function resolveReading(reading: Reading, sources: readonly TextSource[]): ResolvedReading {
   const { kind, title, reference, referenceStatus, response, relatedReferences } = reading;
-  const base = { kind, title, reference, referenceStatus, response, relatedReferences, paragraphs: null, source: null };
+  const variants = relatedReferences?.map(({ sourceId, paragraphs, ...variant }) => {
+    if (!sourceId || !paragraphs) return variant;
+    const resolved = resolveReading({ ...variant, kind, title, sourceId, paragraphs }, sources);
+    return resolved.paragraphs ? { ...variant, text: { paragraphs: resolved.paragraphs,
+      source: resolved.source, evidence: resolved.evidence } } : variant;
+  });
+  const base = { kind, title, reference, referenceStatus, response, relatedReferences: variants, paragraphs: null, source: null };
   if (referenceStatus === 'a_conferir') return base;
   try {
     const source = sources.find(({ id }) => id === reading.sourceId);
@@ -262,8 +304,14 @@ function resolveReading(reading: Reading, sources: readonly TextSource[]): Resol
     if (reading.cuts?.some(({ status }) => status !== 'conferido')) return base;
     const reviewed = new Set(reading.cuts?.map(({ passage }) => passage));
     if (reading.paragraphs.flat().some((passage) => /[a-z]$/.test(passage) && !reviewed.has(passage))) return base;
+    const proofs = reading.paragraphs.flat().flatMap((passage) => {
+      const proof = source.verseEvidence?.[passage];
+      return proof ? [proof] : [];
+    });
+    const evidence = [...new Map(proofs.map((proof) => [proof.credit, proof])).values()];
     return {
       ...base,
+      ...(evidence.length ? { evidence } : {}),
       paragraphs: resolveParagraphs(reading, source.verses),
       source: { id: source.id, edition: source.edition, credit: source.credit },
     };

@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ReadingText } from '../../src/components/ReadingText';
 import { typography } from '../../src/constants/typography';
 import { addDays, COLOR_NAMES, COLOR_SWATCH, formatLongDate, localTodayISO } from '../../src/breviario/ui/format';
-import { queryDay, type Catalog, type DayQuery, type ResolvedDay } from '../../src/liturgy/catalog';
+import { queryDay, type Catalog, type DayQuery, type ResolvedDay, type ResolvedReading } from '../../src/liturgy/catalog';
 import data from '../../src/liturgy/data.json';
 import { useBrisaColors } from '../../src/services/brisaPreferences';
 
@@ -150,9 +150,7 @@ function DayReadings({ day }: { day: ResolvedDay }) {
             {reading.response && (
               <Text style={[styles.reference, { color: colors.purpleSoft }]}>{/^R\.?\s/i.test(reading.response) ? reading.response : 'Resposta: ' + reading.response}</Text>
             )}
-            {reading.relatedReferences?.map(({ label, reference }) => (
-              <Text key={reference} style={[styles.reference, { color: colors.purpleSoft }]}>{label + ' · ' + reference}</Text>
-            ))}
+            {reading.relatedReferences?.map((variant) => <ReadingVariant key={variant.reference} variant={variant} />)}
             {reading.paragraphs?.map((paragraph, paragraphIndex) => (
               <ReadingText key={paragraphIndex} prayer verses={reading.kind === 'psalm'} style={styles.paragraph}>
                 {paragraph}
@@ -161,6 +159,9 @@ function DayReadings({ day }: { day: ResolvedDay }) {
             {!reading.paragraphs && form.completeness === 'parcial' && (
               <Text style={[styles.meta, { color: colors.textSecondary }]}>Texto ainda não disponível.</Text>
             )}
+            {reading.evidence?.map(({ credit }) => (
+              <Text key={credit} style={[styles.footer, { color: colors.textSecondary }]}>{credit}</Text>
+            ))}
             {sources.length > 1 && reading.source && (
               <Text style={[styles.footer, { color: colors.textSecondary }]}>{reading.source.edition}</Text>
             )}
@@ -171,6 +172,28 @@ function DayReadings({ day }: { day: ResolvedDay }) {
         </Text>}
       </View>
     </>
+  );
+}
+
+function ReadingVariant({ variant }: { variant: NonNullable<ResolvedReading['relatedReferences']>[number] }) {
+  const colors = useBrisaColors();
+  const [expanded, setExpanded] = useState(false);
+  const label = variant.label + ' · ' + variant.reference;
+  if (!variant.text) return <Text style={[styles.reference, { color: colors.purpleSoft }]}>{label}</Text>;
+  return (
+    <View>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }} aria-expanded={expanded}
+        onPress={() => setExpanded(!expanded)}
+        style={styles.variant}>
+        <Text style={[styles.reference, { color: colors.purpleSoft, flexShrink: 1 }]}>{label}</Text>
+        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} accessible={false} />
+      </Pressable>
+      {expanded && <>
+        {variant.text.paragraphs?.map((paragraph, index) => <ReadingText key={index} prayer>{paragraph}</ReadingText>)}
+        {variant.text.source && <Text style={[styles.footer, { color: colors.textSecondary }]}>{variant.text.source.credit}</Text>}
+        {variant.text.evidence?.map(({ credit }) => <Text key={credit} style={[styles.footer, { color: colors.textSecondary }]}>{credit}</Text>)}
+      </>}
+    </View>
   );
 }
 
@@ -197,5 +220,6 @@ const styles = StyleSheet.create({
   readingTitle: { fontFamily: typography.bold, fontSize: 21 },
   reference: { fontFamily: typography.reading, fontSize: 16, marginTop: 4, marginBottom: 6 },
   paragraph: { marginTop: 7 },
+  variant: { minHeight: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
   footer: { fontFamily: typography.interface, fontSize: 12, marginTop: 10 },
 });

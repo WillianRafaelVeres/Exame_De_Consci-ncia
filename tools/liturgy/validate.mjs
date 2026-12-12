@@ -1,5 +1,5 @@
 import {
-  hebrewPsalms, licenseStatuses, liturgicalColors, parseReference, passagesMatchReference,
+  hebrewPsalms, licenseStatuses, liturgicalColors, parseReference, passagesMatchReference, parseCombinedPsalm, combinedPsalmMatches,
   readingKinds, resolveDay, resolveParagraphs, sourceCanBeShown, verseKey,
 } from '../../src/liturgy/catalog.ts';
 
@@ -60,7 +60,7 @@ function validateSource(value, ids) {
   const label = 'Fonte ' + source.id;
   if (ids.has(source.id)) throw new Error(label + ' · identificador repetido.');
   ids.set(source.id, source);
-  only(source, ['id', 'edition', 'credit', 'psalmNumbering', 'books', 'chapterEnds', 'license', 'approval', 'verses'], label);
+  only(source, ['id', 'edition', 'credit', 'psalmNumbering', 'books', 'chapterEnds', 'license', 'approval', 'verses', 'verseEvidence'], label);
   text(source.edition, label + ' · edição', 200);
   text(source.credit, label + ' · crédito da edição', 300);
   for (const [book, code] of Object.entries(object(source.books ?? {}, label + ' · livros'))) {
@@ -94,6 +94,16 @@ function validateSource(value, ids) {
     text(body, label + ' · versículo ' + key, 1000);
     if (body.includes('�') || /<\/?[a-z][^>]*>|&#?[a-z0-9]+;/i.test(body)) {
       throw new Error(label + ' · versículo ' + key + ' tem caractere corrompido ou sobra de marcação.');
+    }
+  }
+  for (const [key, proof] of Object.entries(object(source.verseEvidence ?? {}, label + ' · provas por versículo'))) {
+    if (!Object.hasOwn(source.verses, key)) throw new Error(label + ' · prova de versículo ausente: ' + key);
+    only(object(proof, label), ['edition', 'credit', 'reference'], label);
+    text(proof.edition, label + ' · edição do versículo', 200);
+    text(proof.credit, label + ' · crédito do versículo', 300);
+    text(proof.reference, label + ' · página de origem', 300);
+    if (!/^https:\/\/archive\.org\/details\/[^/]+\/page\/n\d+$/.test(proof.reference)) {
+      throw new Error(label + ' · imagem da edição de origem inválida: ' + key);
     }
   }
 }
@@ -132,6 +142,11 @@ function validateReference(item, label) {
     return;
   }
   if (item.referenceStatus !== undefined) throw new Error(label + ' · status de referência inválido.');
+  const combined = item.kind === 'psalm' && parseCombinedPsalm(item.reference);
+  if (combined) {
+    if (item.psalm || item.canticle || item.numbering) throw new Error(label + ' · numeração composta deve separar os dois salmos.');
+    return { book: 'Sl', combined };
+  }
   const parsed = parseReference(item.reference);
   if (!parsed) throw new Error(label + ' · referência não reconhecida: ' + item.reference);
   validatePsalm(item, parsed, label);
@@ -160,12 +175,13 @@ function validateReading(value, label, sources) {
   if (reading.relatedReferences !== undefined) {
     const seen = new Set([reading.reference]);
     for (const item of nonEmptyList(reading.relatedReferences, label + ' · referências relacionadas')) {
-      only(object(item, label), ['label', 'reference', 'referenceSource', 'referenceStatus', 'psalm', 'canticle'], label);
+      only(object(item, label), ['label', 'reference', 'referenceSource', 'referenceStatus', 'psalm', 'canticle', 'sourceId', 'paragraphs'], label);
       if (!['Forma breve', 'Alternativa', 'Continuação'].includes(item.label) || seen.has(item.reference)) {
         throw new Error(label + ' · referência relacionada duplicada ou tipo inválido.');
       }
       seen.add(item.reference);
-      validateReference({ ...item, kind: reading.kind }, label + ' · referência relacionada');
+      const { label: title, ...option } = item;
+      validateReading({ ...option, kind: reading.kind, title }, label + ' · referência relacionada', sources);
     }
   }
 
@@ -206,7 +222,9 @@ function validateReading(value, label, sources) {
     if (!reviews.includes(numbering.status)) throw new Error(label + ' · situação da numeração inválida.');
   } else {
     const chapter = parsed.psalmNumbers ? reading.psalm[source.psalmNumbering] : undefined;
-    if (!passagesMatchReference(reading, parsed, source, chapter)) {
+    const matches = parsed.combined ? combinedPsalmMatches(reading, parsed.combined, source)
+      : passagesMatchReference(reading, parsed, source, chapter);
+    if (!matches) {
       throw new Error(label + ' · os recortes não correspondem à referência (livro, versículos ou fim de capítulo).');
     }
   }
