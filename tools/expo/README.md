@@ -1,0 +1,52 @@
+# Regressão local do Brisa no Expo
+
+Execute na raiz da cópia isolada do Brisa. Use o Expo que já está instalado no projeto, Node 24, Chrome e o `playwright-core` já disponível no ambiente de teste. A regressão cria um perfil temporário, prepara apenas valores fictícios e testa uma janela de 320 × 640 em `America/Sao_Paulo`. O Chrome usa um proxy local sem saída para impedir acessos a destinos externos.
+
+## Prévia Web
+
+Em um terminal PowerShell, mantenha o Metro local aberto.
+
+```powershell
+$env:EXPO_OFFLINE = '1'
+$env:EXPO_NO_TELEMETRY = '1'
+$env:CI = '1'
+node node_modules/expo/bin/cli start --localhost --port 8208 --max-workers 1
+```
+
+Em outro terminal, aponte para o Chrome e para o diretório já existente do `playwright-core`. Se o pacote estiver resolvível pelo Node, a variável `BRISA_PLAYWRIGHT` pode ficar vazia.
+
+```powershell
+$env:BRISA_CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+$env:BRISA_PLAYWRIGHT = 'C:/caminho/para/node_modules/playwright-core'
+node tools/expo/web-regression.mjs
+```
+
+O roteiro abre `/breviario` no Metro e passa pela configuração inicial para chegar ao Início. Essa entrada recebe os cabeçalhos que habilitam o SQLite Web. A rota raiz do Metro pode entregar o HTML fora do middleware que aplica esses cabeçalhos. `BRISA_WEB_ORIGIN` aceita outra porta local e `BRISA_WEB_ENTRY` aceita outro caminho no mesmo servidor. O teste interrompe a execução se o documento de entrada não estiver isolado.
+
+O percurso inclui Ajustes com tamanho Extra, Completas e retorno ao Confiteor na data escolhida, as etapas de leitura para a confissão, a Liturgia sem cobertura e as sessões de 5, 15 e 20 mistérios. Depois de carregar os arquivos locais, o teste desliga a rede do navegador e simula a perda e retomada de visibilidade. As verificações offline passam pelo Início, Ofício, Liturgia, Biblioteca e Rosário em PNG. A execução termina com a auditoria dos valores fictícios e dos destinos de rede observados.
+
+## TypeScript e verificações locais
+
+```powershell
+node node_modules/typescript/lib/tsc.js --noEmit
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tools/vault/vault.test.mjs tools/liturgy/catalog.test.mjs
+node tools/breviario/app/testar_repositorio.mjs --amostra 80
+```
+
+## Exportação do Expo para Android
+
+Use um novo diretório para guardar o artefato.
+
+```powershell
+$env:EXPO_OFFLINE = '1'
+$env:EXPO_NO_TELEMETRY = '1'
+$env:CI = '1'
+$brisaExportacao = Join-Path ([System.IO.Path]::GetTempPath()) ('brisa-regressao-' + [Guid]::NewGuid().ToString('N'))
+node node_modules/expo/bin/cli export --platform android --output-dir $brisaExportacao --max-workers 1
+if ($LASTEXITCODE -ne 0) { throw 'Falha na exportação Expo' }
+node tools/expo/check-android-export.mjs $brisaExportacao
+```
+
+O verificador cruza os hashes dos arquivos locais com o manifesto da exportação. Confere os vinte WebP, os vinte PNG correspondentes, a cena de abertura, o banco do Ofício e a fonte Almendra. O WebP de cada mistério deve conter uma animação de quatro segundos e uma reprodução. O comando também informa o nome, o tamanho e o SHA-256 do bundle.
+
+A instalação, a primeira abertura em modo avião, a reprodução em aparelho e os controles do Cofre real ficam na homologação Android. A cobertura da Liturgia e a revisão das citações dependem dos acervos aprovados.

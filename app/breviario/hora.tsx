@@ -84,6 +84,7 @@ export default function HoraScreen() {
           onPress={() => router.back()}
           style={styles.headerButton}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
           accessibilityLabel="Voltar"
         >
           <Feather name="arrow-left" size={22} color={theme.colors.textPrimary} />

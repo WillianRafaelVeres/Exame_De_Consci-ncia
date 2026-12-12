@@ -212,7 +212,14 @@ function SettingsRow({
   const styles = makeStyles(colors);
 
   return (
-    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }} style={styles.row} onPress={onPress} activeOpacity={0.7}>
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={value ? label + ", " + value : label}
+      aria-expanded={expanded}
+      style={styles.row}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
       <Feather name={icon} size={19} color={colors.accent} />
       <View style={styles.switchText}>
         <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{label}</Text>
