@@ -23,11 +23,19 @@ export type TextSource = {
   verses: Readonly<Record<string, string>>;
 };
 
+export type RelatedReference = {
+  label: 'Forma breve' | 'Alternativa' | 'Continuação';
+  reference: string;
+  psalm?: { vulgate: number; hebrew: number };
+  canticle?: boolean;
+};
+
 export type Reading = {
   kind: ReadingKind;
   title: string;
   reference: string;
   response?: string;
+  relatedReferences?: readonly RelatedReference[];
   // Texto: ausente quando só a referência é conhecida.
   sourceId?: string;
   // Cada parágrafo é montado com versículos, fragmentos ou intervalos já revisados.
@@ -62,6 +70,8 @@ export type Catalog = {
   fictional?: boolean;
   coverage: { from: string; to: string } | null;
   calendarCredit: string;
+  /** Com este indicador, dias sem registro dentro do período são lacunas declaradas. */
+  partialCoverage?: true;
   sources: readonly TextSource[];
   days: readonly LiturgicalDay[];
 };
@@ -71,6 +81,7 @@ export type ResolvedReading = {
   title: string;
   reference: string;
   response?: string;
+  relatedReferences?: readonly RelatedReference[];
   paragraphs: string[] | null;
   source: { id: string; edition: string; credit: string } | null;
 };
@@ -83,6 +94,7 @@ export type ResolvedDay = Omit<LiturgicalDay, 'forms'> & { forms: ResolvedForm[]
 export type DayQuery =
   | { status: 'sem_pacote' }
   | { status: 'fora_da_cobertura'; coverage: { from: string; to: string } }
+  | { status: 'sem_referencias' }
   | { status: 'dia'; day: ResolvedDay };
 
 export const verseKey = /^(?:[1-4])?[A-Za-z]+\.[1-9][0-9]{0,2}\.[1-9][0-9]{0,2}[a-z]{0,6}$/;
@@ -232,8 +244,8 @@ export function sourceCanBeShown(source: TextSource): boolean {
 }
 
 function resolveReading(reading: Reading, sources: readonly TextSource[]): ResolvedReading {
-  const { kind, title, reference, response } = reading;
-  const base = { kind, title, reference, response, paragraphs: null, source: null };
+  const { kind, title, reference, response, relatedReferences } = reading;
+  const base = { kind, title, reference, response, relatedReferences, paragraphs: null, source: null };
   try {
     const source = sources.find(({ id }) => id === reading.sourceId);
     if (!source || !reading.paragraphs?.length || !sourceCanBeShown(source)) return base;
@@ -266,10 +278,13 @@ export function resolveDay(day: LiturgicalDay, sources: readonly TextSource[]): 
 // Consulta offline do pacote embutido. Nunca devolve o dia mais próximo.
 export function queryDay(catalog: Catalog, date: string, { allowFictional = false } = {}): DayQuery {
   if (!catalog.coverage || (catalog.fictional && !allowFictional)) return { status: 'sem_pacote' };
-  const day = date >= catalog.coverage.from && date <= catalog.coverage.to
-    ? catalog.days.find((candidate) => candidate.date === date)
-    : undefined;
-  if (!day) return { status: 'fora_da_cobertura', coverage: catalog.coverage };
+  if (date < catalog.coverage.from || date > catalog.coverage.to) {
+    return { status: 'fora_da_cobertura', coverage: catalog.coverage };
+  }
+  const day = catalog.days.find((candidate) => candidate.date === date);
+  if (!day) return catalog.partialCoverage
+    ? { status: 'sem_referencias' }
+    : { status: 'fora_da_cobertura', coverage: catalog.coverage };
   try {
     const resolved = resolveDay(day, catalog.sources);
     if (resolved.forms.length) return { status: 'dia', day: resolved };

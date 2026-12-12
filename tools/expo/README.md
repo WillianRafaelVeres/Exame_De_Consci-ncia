@@ -37,7 +37,7 @@ node tools/breviario/app/testar_repositorio.mjs --amostra 80
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/breviario/app/check-current-calendar.mjs
 ```
 
-O calendário romano atual usa um pacote separado do Ofício. Para conferir um pacote candidato, passe o caminho de seu JSON ao comando `check-current-calendar.mjs`. A checagem exige dados autorizados, valida o período e recusa pacotes fictícios. Sem pacote embutido, o app informa a indisponibilidade do calendário e mantém o Ofício de 1962 nas datas do banco local.
+O calendário brasileiro de 2027 e as referências parciais da Liturgia são gerados por `tools/liturgy/adapt-antigravity-2027.mjs`. Passe como argumento a pasta dos três arquivos da entrega. O comando valida e informa os totais. Acrescente `--write` para atualizar os dois JSONs do app depois da validação. O Ofício de 1962 continua no seu banco próprio.
 
 ## Exportação do Expo para Android
 

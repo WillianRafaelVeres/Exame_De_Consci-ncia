@@ -122,7 +122,7 @@ function validatePsalm(reading, parsed, label) {
 
 function validateReading(value, label, sources) {
   const reading = object(value, label);
-  only(reading, ['kind', 'title', 'reference', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering'], label);
+  only(reading, ['kind', 'title', 'reference', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering', 'relatedReferences'], label);
   if (!readingKinds.includes(reading.kind)) throw new Error(label + ' · tipo inválido.');
   text(reading.title, label + ' · título', 60);
   text(reading.reference, label + ' · referência', 90);
@@ -132,6 +132,19 @@ function validateReading(value, label, sources) {
   const parsed = parseReference(reading.reference);
   if (!parsed) throw new Error(label + ' · referência não reconhecida: ' + reading.reference);
   validatePsalm(reading, parsed, label);
+  if (reading.relatedReferences !== undefined) {
+    const seen = new Set([reading.reference]);
+    for (const item of nonEmptyList(reading.relatedReferences, label + ' · referências relacionadas')) {
+      only(object(item, label), ['label', 'reference', 'psalm', 'canticle'], label);
+      if (!['Forma breve', 'Alternativa', 'Continuação'].includes(item.label) || seen.has(item.reference)) {
+        throw new Error(label + ' · referência relacionada duplicada ou tipo inválido.');
+      }
+      seen.add(item.reference);
+      const related = parseReference(item.reference);
+      if (!related) throw new Error(label + ' · referência relacionada não reconhecida.');
+      validatePsalm({ ...item, kind: reading.kind }, related, label);
+    }
+  }
 
   if (reading.paragraphs === undefined && reading.sourceId === undefined) {
     if (reading.cuts !== undefined || reading.numbering !== undefined) {
@@ -212,7 +225,10 @@ function validateForm(value, date, ids, names, sources) {
 export function validateCatalog(value, requiredCoverage = null) {
   const catalog = object(value, 'Acervo');
   if (catalog.schemaVersion !== 2) throw new Error('Versão de acervo não reconhecida (esperada: 2).');
-  only(catalog, ['schemaVersion', 'fictional', 'coverage', 'calendarCredit', 'sources', 'days'], 'Acervo');
+  only(catalog, ['schemaVersion', 'fictional', 'coverage', 'calendarCredit', 'partialCoverage', 'sources', 'days'], 'Acervo');
+  if (catalog.partialCoverage !== undefined && catalog.partialCoverage !== true) {
+    throw new Error('O indicador de cobertura parcial deve ser verdadeiro.');
+  }
   const sources = new Map();
   for (const source of list(catalog.sources, 'Fontes')) validateSource(source, sources);
   const days = list(catalog.days, 'Dias');
@@ -259,9 +275,13 @@ export function validateCatalog(value, requiredCoverage = null) {
     }
   }
 
-  for (let date = coverage.start; date <= coverage.end; date += oneDay) {
-    if (!dates.has(date)) {
-      throw new Error(new Date(date).toISOString().slice(0, 10) + ' está ausente da cobertura declarada.');
+  const requiredDays = catalog.partialCoverage ? requested : coverage;
+  if (catalog.partialCoverage && !dates.size) throw new Error('Acervo parcial precisa de pelo menos um dia.');
+  if (requiredDays) {
+    for (let date = requiredDays.start; date <= requiredDays.end; date += oneDay) {
+      if (!dates.has(date)) {
+        throw new Error(new Date(date).toISOString().slice(0, 10) + ' está ausente da cobertura declarada.');
+      }
     }
   }
   return { coverage: catalog.coverage, days: dates.size, forms, readings, withText };

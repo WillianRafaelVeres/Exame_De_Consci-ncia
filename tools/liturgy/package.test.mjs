@@ -275,13 +275,26 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
   assert.equal(run(manifestPath, '--out', '--dry-run').status, 2);
 });
 
-test('o acervo do app traz o piloto, só com referências', () => {
+test('o acervo preserva o piloto junto com a cobertura parcial de 2027', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
-  assert.equal(validateForBundle(bundled).withText, 0);
+  assert.deepEqual(validateForBundle(bundled), {
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 82, forms: 82, readings: 326, withText: 0,
+  });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
     assert.equal(query.status, 'dia');
     assert.equal(query.day.forms[0].completeness, 'referencias');
   }
-  assert.equal(queryDay(bundled, '2026-12-12').status, 'fora_da_cobertura');
+  assert.equal(queryDay(bundled, '2026-12-12').status, 'sem_referencias');
+  assert.equal(queryDay(bundled, '2027-11-28').status, 'fora_da_cobertura');
+  assert.throws(() => validateForBundle(bundled, { from: '2026-12-11', to: '2026-12-14' }), /2026-12-12.*ausente/);
+  const vigil = queryDay(bundled, '2027-03-27').day.forms[0];
+  assert.equal(vigil.name, 'Vigília Pascal na Noite Santa');
+  assert.equal(vigil.readings.length, 17);
+  assert.equal(vigil.readings[4].reference, 'Ex 14,15-15,1');
+  assert.match(vigil.readings[4].title, /obrigatória/);
+  assert.equal(vigil.readings[0].relatedReferences[0].reference, 'Gn 1,1.26-31a');
+  assert.equal(vigil.readings.at(-1).reference, 'Mc 16,1-7');
+  assert.equal(queryDay(bundled, '2027-10-12').day.forms[0].readings[1].reference,
+    'Sl 44(45),11-12a.12b-13.14-15a.15b-16');
 });

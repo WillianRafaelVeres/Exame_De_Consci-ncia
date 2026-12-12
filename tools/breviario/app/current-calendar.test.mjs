@@ -129,3 +129,29 @@ test('consulta o pacote local sem usar a rede', (t) => {
   assert.equal(createCurrentCalendar(null)(alpha).kind, 'sem_fonte');
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('calendário empacotado tem 364 datas e preserva as cinco referências brasileiras da especificação', async () => {
+  const { brisaCurrentCalendar } = JSON.parse(await readFile(new URL('../../../src/breviario/current-calendar-data.json', import.meta.url), 'utf8'));
+  assert.equal(Object.keys(brisaCurrentCalendar.days).length, 364);
+  const calendar = createCurrentCalendar(brisaCurrentCalendar);
+  const cases = [
+    ['2026-12-13', 'domingo', ['rosa', 'roxo'], 'advento'],
+    ['2027-01-03', 'solenidade', ['branco'], 'natal'],
+    ['2027-05-09', 'solenidade', ['branco'], 'pascoa'],
+    ['2027-05-27', 'solenidade', ['branco'], 'tempo_comum'],
+    ['2027-10-12', 'solenidade', ['branco'], 'tempo_comum'],
+  ];
+  for (const [date, rank, colors, season] of cases) {
+    const day = calendar(date).day;
+    assert.equal(day.principal.rank.value, rank);
+    assert.deepEqual(day.principal.colors.value, colors);
+    assert.equal(day.season.value, season);
+  }
+  assert.match(calendar('2027-10-12').day.principal.title.value, /Conceição Aparecida/);
+  assert.equal(calendar('2026-12-14').day.principal.title.value, 'São João da Cruz, presbítero e doutor');
+  assert.equal(calendar('2027-02-10').day.seasonWeek.status, 'nao_se_aplica');
+  assert.equal(calendar('2026-12-17').day.principal.title.status, 'nao_confirmado');
+  assert.equal(calendar('2026-12-17').day.optional, null);
+  assert.equal(calendar('2026-11-28').kind, 'fora_da_cobertura');
+  assert.equal(calendar('2027-11-28').kind, 'fora_da_cobertura');
+});

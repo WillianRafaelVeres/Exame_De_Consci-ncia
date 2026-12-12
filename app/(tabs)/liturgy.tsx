@@ -76,11 +76,13 @@ function Unavailable({ query }: { query: Exclude<DayQuery, { status: 'dia' }> })
     <View style={[styles.dayCard, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}>
       <Text accessibilityRole="header" style={[styles.dayTitle, { color: colors.textPrimary }]}>Leituras indisponíveis</Text>
       <Text accessibilityLiveRegion="polite" style={[styles.meta, { color: colors.textSecondary }]}>
-        As leituras desta data ainda não estão no acervo offline.
+        {query.status === 'sem_referencias'
+          ? 'As referências desta data ainda não foram conferidas.'
+          : 'As leituras desta data ainda não estão no acervo offline.'}
       </Text>
       {query.status === 'fora_da_cobertura' && (
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {'O acervo atual vai de ' + shortDate(query.coverage.from) + ' a ' + shortDate(query.coverage.to) + '.'}
+          {'Período do acervo: ' + shortDate(query.coverage.from) + ' a ' + shortDate(query.coverage.to) + '.'}
         </Text>
       )}
     </View>
@@ -148,6 +150,9 @@ function DayReadings({ day }: { day: ResolvedDay }) {
             {reading.response && (
               <Text style={[styles.reference, { color: colors.purpleSoft }]}>{'Resposta: ' + reading.response}</Text>
             )}
+            {reading.relatedReferences?.map(({ label, reference }) => (
+              <Text key={reference} style={[styles.reference, { color: colors.purpleSoft }]}>{label + ' · ' + reference}</Text>
+            ))}
             {reading.paragraphs?.map((paragraph, paragraphIndex) => (
               <ReadingText key={paragraphIndex} prayer verses={reading.kind === 'psalm'} style={styles.paragraph}>
                 {paragraph}
@@ -161,9 +166,9 @@ function DayReadings({ day }: { day: ResolvedDay }) {
             )}
           </View>
         ))}
-        <Text style={[styles.footer, { color: colors.textSecondary }]}>
-          {[...sources.map(({ credit }) => credit), catalog.calendarCredit].join('\n')}
-        </Text>
+        {sources.length > 0 && <Text style={[styles.footer, { color: colors.textSecondary }]}>
+          {sources.map(({ credit }) => credit).join('\n')}
+        </Text>}
       </View>
     </>
   );

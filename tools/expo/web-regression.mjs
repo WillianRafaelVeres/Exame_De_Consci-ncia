@@ -185,11 +185,12 @@ try {
   }
 
   const officeEdition = 'Ofício: edição de 1962';
-  const currentNoSource = 'Calendário atual do Brasil ainda não disponível nesta versão.';
+  const currentLabel = 'Romano atual (Brasil)';
+  const unknownCelebration = 'Celebração não confirmada';
   const legacyLabel = 'Calendário Romano de 1962';
   await openTab('Breviário', 'Horas do dia');
-  await visibleText('Romano atual (Brasil)').waitFor();
-  await visibleText(currentNoSource).waitFor();
+  await visibleText(currentLabel).waitFor();
+  await visibleText(unknownCelebration).waitFor();
   await visibleText(officeEdition).waitFor();
   assert.equal(await visibleText(legacyLabel).count(), 0);
   await back();
@@ -205,10 +206,11 @@ try {
   await pickCalendar('1962');
   await visibleText(legacyLabel).waitFor();
   await visibleText(officeEdition).waitFor();
-  assert.equal(await visibleText(currentNoSource).count(), 0);
+  assert.equal(await visibleText(currentLabel).count(), 0);
   await back();
   await pickCalendar('Romano atual (Brasil)');
-  await visibleText(currentNoSource).waitFor();
+  await visibleText(currentLabel).waitFor();
+  await visibleText(unknownCelebration).waitFor();
   assert.equal(await visibleText(legacyLabel).count(), 0);
   info('Calendários separados, alternância atual → 1962 → atual e Ofício de 1962');
 
@@ -290,7 +292,7 @@ try {
   await verifyLiturgy(/17 de dezembro de 2026/, /18 de dezembro de 2026/, 'Completas');
   await openTab('Liturgia', 'Liturgia Diária');
   const noText = 'Só as referências nesta data. O texto das leituras ainda não está disponível.';
-  await visibleText('O acervo atual vai de 13/12/2026 a 14/12/2026.').waitFor();
+  await visibleText('As referências desta data ainda não foram conferidas.').waitFor();
   for (let step = 0; step < 3; step++) await tap('Dia anterior');
   await visibleText(/14 de dezembro de 2026/).waitFor();
   await heading('São João da Cruz, presbítero e doutor').waitFor();
@@ -312,7 +314,21 @@ try {
   await visibleText(/17 de dezembro de 2026/).waitFor();
   await back();
   await verifyHome('Completas');
-  info('Liturgia: nove referências de 13 e 14/12, datas fora da cobertura e retorno a hoje');
+  await page.clock.setSystemTime(new Date('2027-03-28T00:10:00Z'));
+  await openTab('Liturgia', 'Liturgia Diária');
+  await visibleText('Vigília Pascal na Noite Santa').waitFor();
+  await heading('3ª leitura do Antigo Testamento (obrigatória)').waitFor();
+  await visibleText('Forma breve · Gn 1,1.26-31a').waitFor();
+  await visibleText('Mc 16,1-7').waitFor();
+  await visibleText(noText).waitFor();
+  await back();
+  await page.clock.setSystemTime(new Date('2027-11-29T00:10:00Z'));
+  await openTab('Liturgia', 'Liturgia Diária');
+  await heading('Leituras indisponíveis').waitFor();
+  await visibleText('Período do acervo: 29/11/2026 a 27/11/2027.').waitFor();
+  await back();
+  await page.clock.setSystemTime(new Date('2026-12-18T00:10:00Z'));
+  info('Liturgia: piloto, lacuna dentro do período, Vigília Pascal e limite do acervo');
 
   async function setVisibility(state) {
     await page.evaluate((value) => {
