@@ -150,7 +150,6 @@ function DayReadings({ day }: { day: ResolvedDay }) {
             {reading.response && (
               <Text style={[styles.reference, { color: colors.purpleSoft }]}>{/^R\.?\s/i.test(reading.response) ? reading.response : 'Resposta: ' + reading.response}</Text>
             )}
-            {reading.relatedReferences?.map((variant) => <ReadingVariant key={variant.reference} variant={variant} />)}
             {reading.paragraphs?.map((paragraph, paragraphIndex) => (
               <ReadingText key={paragraphIndex} prayer verses={reading.kind === 'psalm'} style={styles.paragraph}>
                 {paragraph}
@@ -162,6 +161,7 @@ function DayReadings({ day }: { day: ResolvedDay }) {
             {reading.evidence?.map(({ credit }) => (
               <Text key={credit} style={[styles.footer, { color: colors.textSecondary }]}>{credit}</Text>
             ))}
+            {reading.relatedReferences?.map((variant) => <ReadingVariant key={variant.reference} variant={variant} />)}
             {sources.length > 1 && reading.source && (
               <Text style={[styles.footer, { color: colors.textSecondary }]}>{reading.source.edition}</Text>
             )}
@@ -179,16 +179,19 @@ function ReadingVariant({ variant }: { variant: NonNullable<ResolvedReading['rel
   const colors = useBrisaColors();
   const [expanded, setExpanded] = useState(false);
   const label = variant.label + ' · ' + variant.reference;
+  const continuation = variant.label === 'Continuação';
   if (!variant.text) return <Text style={[styles.reference, { color: colors.purpleSoft }]}>{label}</Text>;
   return (
     <View>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }} aria-expanded={expanded}
-        onPress={() => setExpanded(!expanded)}
-        style={styles.variant}>
-        <Text style={[styles.reference, { color: colors.purpleSoft, flexShrink: 1 }]}>{label}</Text>
-        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} accessible={false} />
-      </Pressable>
-      {expanded && <>
+      {continuation ? <Text style={[styles.reference, { color: colors.purpleSoft }]}>{label}</Text> : (
+        <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }} aria-expanded={expanded}
+          onPress={() => setExpanded(!expanded)}
+          style={styles.variant}>
+          <Text style={[styles.reference, { color: colors.purpleSoft, flexShrink: 1 }]}>{label}</Text>
+          <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} accessible={false} />
+        </Pressable>
+      )}
+      {(continuation || expanded) && <>
         {variant.text.paragraphs?.map((paragraph, index) => <ReadingText key={index} prayer>{paragraph}</ReadingText>)}
         {variant.text.source && <Text style={[styles.footer, { color: colors.textSecondary }]}>{variant.text.source.credit}</Text>}
         {variant.text.evidence?.map(({ credit }) => <Text key={credit} style={[styles.footer, { color: colors.textSecondary }]}>{credit}</Text>)}

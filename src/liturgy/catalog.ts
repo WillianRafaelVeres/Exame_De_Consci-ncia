@@ -43,6 +43,7 @@ export type Reading = {
   title: string;
   reference: string;
   referenceSource?: string;
+  normalizedReference?: string;
   referenceStatus?: ReferenceStatus;
   response?: string;
   relatedReferences?: readonly RelatedReference[];
@@ -55,7 +56,7 @@ export type Reading = {
   // Um registro por fragmento de versículo usado (chave terminada em letra).
   cuts?: readonly { passage: string; status: Review }[];
   // Só quando a edição numera os versículos de outro modo que a referência.
-  numbering?: { note: string; status: Review };
+  numbering?: { note: string; status: Review; reference?: string };
 };
 
 export type MassForm = {
@@ -205,6 +206,14 @@ export function parseReference(reference: string): ParsedReference | null {
   return ranges.length ? { book, psalmNumbers, ranges } : null;
 }
 
+// Permite corrigir só a pontuação de uma lista com capítulos de salmo ou de outro livro.
+export function equivalentReferenceNotation(published: string, normalized: string): boolean {
+  if (!parseReference(normalized) || parseReference(published)) return false;
+  const comma = published.indexOf(',');
+  if (comma < 0 || published.slice(0, comma) !== normalized.split(',')[0]) return false;
+  return published.slice(0, comma + 1) + published.slice(comma + 1).replace(/,/g, '.') === normalized;
+}
+
 // Dois salmos na mesma leitura, com a numeração dupla preservada em cada parte.
 export function parseCombinedPsalm(reference: string): ParsedReference[] | null {
   if (typeof reference !== 'string') return null;
@@ -325,8 +334,11 @@ export function resolveDay(day: LiturgicalDay, sources: readonly TextSource[]): 
   const forms = day.forms.map((form) => {
     const readings = form.readings.map((reading) => resolveReading(reading, sources));
     const withText = readings.filter(({ paragraphs }) => paragraphs).length;
-    const completeness: ResolvedForm['completeness'] =
-      withText === readings.length ? 'completa' : withText ? 'parcial' : 'referencias';
+    const continuations = readings.flatMap(({ relatedReferences }) =>
+      relatedReferences?.filter(({ label }) => label === 'Continuação') ?? []);
+    const complete = withText === readings.length && continuations.every(({ text }) => text?.paragraphs?.length);
+    const hasText = withText > 0 || continuations.some(({ text }) => text?.paragraphs?.length);
+    const completeness: ResolvedForm['completeness'] = complete ? 'completa' : hasText ? 'parcial' : 'referencias';
     return { ...form, readings, completeness };
   });
   return { ...day, forms };

@@ -1,5 +1,5 @@
 import {
-  hebrewPsalms, licenseStatuses, liturgicalColors, parseReference, passagesMatchReference, parseCombinedPsalm, combinedPsalmMatches,
+  hebrewPsalms, licenseStatuses, liturgicalColors, parseReference, passagesMatchReference, parseCombinedPsalm, combinedPsalmMatches, equivalentReferenceNotation,
   readingKinds, resolveDay, resolveParagraphs, sourceCanBeShown, verseKey,
 } from '../../src/liturgy/catalog.ts';
 
@@ -147,7 +147,10 @@ function validateReference(item, label) {
     if (item.psalm || item.canticle || item.numbering) throw new Error(label + ' · numeração composta deve separar os dois salmos.');
     return { book: 'Sl', combined };
   }
-  const parsed = parseReference(item.reference);
+  if (item.normalizedReference !== undefined && !equivalentReferenceNotation(item.reference, item.normalizedReference)) {
+    throw new Error(label + ' · normalização alterou a referência publicada.');
+  }
+  const parsed = parseReference(item.normalizedReference ?? item.reference);
   if (!parsed) throw new Error(label + ' · referência não reconhecida: ' + item.reference);
   validatePsalm(item, parsed, label);
   return parsed;
@@ -165,7 +168,7 @@ function isResponseReference(value) {
 
 function validateReading(value, label, sources) {
   const reading = object(value, label);
-  only(reading, ['kind', 'title', 'reference', 'referenceSource', 'referenceStatus', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering', 'relatedReferences'], label);
+  only(reading, ['kind', 'title', 'reference', 'referenceSource', 'normalizedReference', 'referenceStatus', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering', 'relatedReferences'], label);
   if (!readingKinds.includes(reading.kind)) throw new Error(label + ' · tipo inválido.');
   text(reading.title, label + ' · título', 60);
   const parsed = validateReference(reading, label);
@@ -217,9 +220,18 @@ function validateReading(value, label, sources) {
 
   if (reading.numbering !== undefined) {
     const numbering = object(reading.numbering, label + ' · numeração da edição');
-    only(numbering, ['note', 'status'], label + ' · numeração');
+    only(numbering, ['note', 'status', 'reference'], label + ' · numeração');
     text(numbering.note, label + ' · explicação da numeração', 300);
     if (!reviews.includes(numbering.status)) throw new Error(label + ' · situação da numeração inválida.');
+    if (numbering.reference !== undefined) {
+      const mapped = parseReference(numbering.reference);
+      const samePsalm = JSON.stringify(mapped?.psalmNumbers) === JSON.stringify(parsed.psalmNumbers);
+      const chapter = mapped?.psalmNumbers ? reading.psalm[source.psalmNumbering] : undefined;
+      if (!mapped || mapped.book !== parsed.book || !samePsalm ||
+          !passagesMatchReference(reading, mapped, source, chapter)) {
+        throw new Error(label + ' · os recortes não correspondem à numeração documentada.');
+      }
+    }
   } else {
     const chapter = parsed.psalmNumbers ? reading.psalm[source.psalmNumbering] : undefined;
     const matches = parsed.combined ? combinedPsalmMatches(reading, parsed.combined, source)

@@ -279,7 +279,7 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 545,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 592,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -290,12 +290,12 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
   }
   const source = bundled.sources.find(({ id }) => id === 'figueiredo-scriptura-1950');
-  assert.equal(Object.keys(source.verses).length, 2726);
-  assert.equal(Object.keys(source.verseEvidence).length, 267);
+  assert.equal(Object.keys(source.verses).length, 2851);
+  assert.equal(Object.keys(source.verseEvidence).length, 283);
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 33, parcial: 256, referencias: 75 });
+  assert.deepEqual(coverage, { completa: 48, parcial: 253, referencias: 63 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
@@ -317,7 +317,8 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
   assert.deepEqual(forms.map(({ id }) => id), ['dia', 'facultativas-da-semana']);
   assert.equal(forms[1].readings.at(-1).reference, 'Jo 11,1-45');
   const short = readingsFor('2027-02-02').at(-1).relatedReferences;
-  assert.deepEqual(short, [{ reference: 'Lc 2,22-32', label: 'Forma breve' }]);
+  assert.deepEqual(short.map(({ reference, label }) => ({ reference, label })), [{ reference: 'Lc 2,22-32', label: 'Forma breve' }]);
+  assert.ok(short[0].text?.paragraphs.length);
   const combined = readingsFor('2027-03-01').find(({ kind }) => kind === 'psalm');
   assert.equal(combined.reference, 'Sl 41(42),2.3;Sl 42(43),3.4');
   assert.equal(combined.response, 'R. 41[42],3');
@@ -379,8 +380,15 @@ test('as cinco missas de Natal preservam o dia e aplicam o bloqueio de texto a c
   const forms = queryDay(catalog, '2026-12-25').day.forms;
   assert.deepEqual(forms.map(({ id }) => id), ['dia', 'natal-vigilia', 'natal-noite', 'natal-aurora']);
   assert.deepEqual(forms.map(({ readings }) => readings.filter(({ paragraphs }) => paragraphs).map(({ reference }) => reference)),
-    [['Is 52,7-10', 'Hb 1,1-6', 'Jo 1,1-18'], ['Is 62,1-5', 'Sl 88(89),4-5.16-17.27.29', 'At 13,16-17.22-25'],
-      ['Tt 2,11-14'], ['Is 62,11-12', 'Sl 96(97),1.6.11-12']]);
+    [['Is 52,7-10', 'Sl 97(98),1.2-3ab.3cd-4.5-6', 'Hb 1,1-6', 'Jo 1,1-18'],
+      ['Is 62,1-5', 'Sl 88(89),4-5.16-17.27.29', 'At 13,16-17.22-25'],
+      ['Is 9,1-6', 'Tt 2,11-14'], ['Is 62,11-12', 'Sl 96(97),1.6.11-12']]);
+  assert.equal(forms[0].completeness, 'completa');
+  const badNumbering = structuredClone(catalog);
+  const advent = badNumbering.days.find(({ date }) => date === '2026-12-25').forms[2].readings[0];
+  assert.equal(advent.numbering.reference, 'Is 9,2-7');
+  advent.numbering.reference = 'Is 9,1-6';
+  assert.throws(() => validateForBundle(badNumbering), /numeração documentada/);
   assert.ok(forms[0].readings[0].evidence.some(({ credit }) => credit.includes('1950')));
   assert.equal(queryDay(catalog, '2027-07-10').day.forms[0].readings[0].paragraphs, null);
   assert.equal(queryDay(catalog, '2027-06-01').day.forms[0].readings[0].paragraphs, null);
@@ -396,4 +404,11 @@ test('as cinco missas de Natal preservam o dia e aplicam o bloqueio de texto a c
   const gospel = queryDay(catalog, '2026-12-05').day.forms[0].readings.at(-1);
   assert.equal(gospel.reference, 'Mt 9,35-10,1.6-8');
   assert.ok(gospel.paragraphs);
+  const notation = catalog.days.find(({ date }) => date === '2027-11-11').forms[0].readings[1];
+  assert.equal(notation.reference, 'Sl 118(119),89,90.91.130.135.175');
+  assert.equal(notation.normalizedReference, 'Sl 118(119),89.90.91.130.135.175');
+  assert.ok(notation.paragraphs.length);
+  const changedVerse = structuredClone(catalog);
+  changedVerse.days.find(({ date }) => date === '2027-11-11').forms[0].readings[1].normalizedReference = 'Sl 118(119),89.90.91.130.135.176';
+  assert.throws(() => validateForBundle(changedVerse), /normalização alterou/);
 });
