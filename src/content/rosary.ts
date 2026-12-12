@@ -57,7 +57,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
     sourceNote: 'Misterios da infancia de Jesus, contemplados com Maria.',
     decades: [
       {
-        title: 'Anunciacao a Maria',
+        title: 'Anunciação a Maria',
         reference: 'Lc 1,26-38',
         scripture:
           'O anjo Gabriel foi enviado por Deus a uma virgem chamada Maria. Ele a saudou: "Alegra-te, cheia de graca, o Senhor esta contigo". Maria perguntou como aquilo aconteceria, e o anjo respondeu que o Espirito Santo viria sobre ela. Entao Maria disse: "Eis aqui a serva do Senhor; faca-se em mim segundo a tua palavra".',
@@ -65,7 +65,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'Contemple a humildade de Maria diante da vontade de Deus. Peca a graca de dizer sim sem reservas quando o Senhor chamar.',
       },
       {
-        title: 'Visitacao de Nossa Senhora a Santa Isabel',
+        title: 'Visitação de Nossa Senhora a Santa Isabel',
         reference: 'Lc 1,39-56',
         scripture:
           'Maria partiu apressadamente para a regiao montanhosa e entrou na casa de Zacarias, saudando Isabel. Ao ouvir a saudacao, Isabel ficou cheia do Espirito Santo e bendisse Maria entre as mulheres. Maria respondeu engrandecendo o Senhor e reconhecendo que Deus olhou para a humildade de sua serva.',
@@ -81,7 +81,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'O Filho de Deus nasce pobre e escondido. Peca desapego, simplicidade e amor por Jesus presente nas pequenas coisas.',
       },
       {
-        title: 'Apresentacao do Menino Jesus no Templo',
+        title: 'Apresentação do Menino Jesus no Templo',
         reference: 'Lc 2,22-35',
         scripture:
           'Maria e Jose levaram o Menino a Jerusalem para apresenta-lo ao Senhor. Simeao tomou Jesus nos bracos, bendisse a Deus e anunciou que Ele seria luz para as nacoes. Tambem disse a Maria que uma espada atravessaria sua alma.',

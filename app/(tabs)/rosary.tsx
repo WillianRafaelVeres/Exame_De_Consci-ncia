@@ -13,7 +13,8 @@ import { theme } from '../../src/constants/theme';
 import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
 import { typography } from '../../src/constants/typography';
 import { ReadingText } from '../../src/components/ReadingText';
-import { SorrowfulDecades } from '../../src/components/SorrowfulDecades';
+import { RosaryDecades } from '../../src/components/RosaryDecades';
+import { rosaryScenes } from '../../src/content/rosaryScenes';
 import { useLocalSearchParams } from 'expo-router';
 import { availableMysteryGroups, mysteryForDay, mysteryLabels } from '../../src/content/rosarySchedule';
 import { useBrisaPreferences } from '../../src/services/brisaPreferences';
@@ -35,7 +36,8 @@ export default function RosaryScreen() {
   const isTodayGroup = selectedGroup === dayGroup;
   const [mode, setMode] = useState<RosaryMode>('today');
 
-  if (group === 'sorrowful') return <SorrowfulDecades />;
+  const scenes = group === selectedGroup ? rosaryScenes[selectedGroup] : undefined;
+  if (scenes) return <RosaryDecades key={selectedGroup} group={selectedGroup} scenes={scenes} />;
 
   return (
     <SafeAreaView style={styles.container}>

@@ -7,48 +7,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from './Button';
 import { ReadingText } from './ReadingText';
 import { typography } from '../constants/typography';
-import { rosaryMysteries } from '../content/rosary';
+import { rosaryMysteries, type RosaryMysteryKey } from '../content/rosary';
+import type { RosaryScene, RosaryScenes } from '../content/rosaryScenes';
 import { mysteryLabels } from '../content/rosarySchedule';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useBrisaColors } from '../services/brisaPreferences';
 
-type Scene = { animation: number; still: number };
-
-const scenes: readonly Scene[] = [
-  {
-    animation: require('../../assets/rosary/01-agonia-no-horto.webp'),
-    still: require('../../assets/rosary/01-agonia-no-horto.png'),
-  },
-  {
-    animation: require('../../assets/rosary/02-flagelacao-de-jesus.webp'),
-    still: require('../../assets/rosary/02-flagelacao-de-jesus.png'),
-  },
-  {
-    animation: require('../../assets/rosary/03-coroacao-de-espinhos.webp'),
-    still: require('../../assets/rosary/03-coroacao-de-espinhos.png'),
-  },
-  {
-    animation: require('../../assets/rosary/04-jesus-carrega-a-cruz.webp'),
-    still: require('../../assets/rosary/04-jesus-carrega-a-cruz.png'),
-  },
-  {
-    animation: require('../../assets/rosary/05-crucificacao.webp'),
-    still: require('../../assets/rosary/05-crucificacao.png'),
-  },
-];
-
-export function SorrowfulDecades() {
+export function RosaryDecades({ group, scenes }: { group: RosaryMysteryKey; scenes: RosaryScenes }) {
   const router = useRouter();
   const colors = useBrisaColors();
   const [index, setIndex] = useState(0);
-  const { decades } = rosaryMysteries.sorrowful;
+  const { decades } = rosaryMysteries[group];
   const decade = decades[index];
   const scene = scenes[index];
   const last = index === decades.length - 1;
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{ title: mysteryLabels.sorrowful }} />
+      <Stack.Screen options={{ title: mysteryLabels[group] }} />
       <LinearGradient
         pointerEvents="none"
         colors={[colors.cardSoft, colors.background]}
@@ -77,7 +53,7 @@ export function SorrowfulDecades() {
   );
 }
 
-function DecadeScene({ scene, title }: { scene: Scene; title: string }) {
+function DecadeScene({ scene, title }: { scene: RosaryScene; title: string }) {
   const { ready, reduced } = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const colors = useBrisaColors();
