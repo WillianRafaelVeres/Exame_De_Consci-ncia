@@ -48,4 +48,26 @@ export const rosaryScenes: Partial<Record<RosaryMysteryKey, RosaryScenes>> = {
       still: require('../../assets/rosary/05-gozoso-encontro-de-jesus-no-templo.png'),
     },
   ],
+  luminous: [
+    {
+      animation: require('../../assets/rosary/01-luminoso-batismo-de-jesus-no-jordao.webp'),
+      still: require('../../assets/rosary/01-luminoso-batismo-de-jesus-no-jordao.png'),
+    },
+    {
+      animation: require('../../assets/rosary/02-luminoso-bodas-de-cana.webp'),
+      still: require('../../assets/rosary/02-luminoso-bodas-de-cana.png'),
+    },
+    {
+      animation: require('../../assets/rosary/03-luminoso-anuncio-do-reino.webp'),
+      still: require('../../assets/rosary/03-luminoso-anuncio-do-reino.png'),
+    },
+    {
+      animation: require('../../assets/rosary/04-luminoso-transfiguracao.webp'),
+      still: require('../../assets/rosary/04-luminoso-transfiguracao.png'),
+    },
+    {
+      animation: require('../../assets/rosary/05-luminoso-instituicao-da-eucaristia.webp'),
+      still: require('../../assets/rosary/05-luminoso-instituicao-da-eucaristia.png'),
+    },
+  ],
 };

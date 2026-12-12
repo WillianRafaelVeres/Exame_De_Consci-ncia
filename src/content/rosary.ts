@@ -106,7 +106,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
     sourceNote: 'Misterios da vida publica de Cristo propostos por Sao Joao Paulo II.',
     decades: [
       {
-        title: 'Batismo de Jesus no rio Jordao',
+        title: 'Batismo de Jesus no rio Jordão',
         reference: 'Mt 3,13-17',
         scripture:
           'Jesus veio da Galileia ao Jordao para ser batizado por Joao. Depois do batismo, saiu da agua, os ceus se abriram e o Espirito de Deus desceu sobre Ele como uma pomba. Entao veio uma voz do ceu: "Este e o meu Filho amado, em quem me comprazo".',
@@ -114,7 +114,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'Jesus entra nas aguas e revela sua missao. Renove a graca do seu batismo e peca docilidade ao Espirito Santo.',
       },
       {
-        title: 'Autorrevelacao de Jesus nas Bodas de Cana',
+        title: 'Autorrevelação de Jesus nas Bodas de Caná',
         reference: 'Jo 2,1-12',
         scripture:
           'Nas bodas de Cana, faltou o vinho. Maria disse a Jesus: "Eles nao tem vinho", e depois orientou os serventes: "Fazei tudo o que Ele vos disser". Jesus mandou encher as talhas de agua, e a agua se tornou vinho. Assim manifestou sua gloria, e os discipulos creram nele.',
@@ -122,7 +122,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'Maria aponta para Cristo: fazei tudo o que Ele disser. Peca confianca obediente, mesmo quando a hora de Deus parece escondida.',
       },
       {
-        title: 'Anuncio do Reino de Deus e convite a conversao',
+        title: 'Anúncio do Reino de Deus e convite à conversão',
         reference: 'Mc 1,14-15',
         scripture:
           'Jesus foi para a Galileia proclamando o Evangelho de Deus. Ele dizia: "Completou-se o tempo, e o Reino de Deus esta proximo. Convertei-vos e crede no Evangelho".',
@@ -130,7 +130,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'Cristo chama a conversao agora. Peca coragem para romper com o pecado concreto e crer de verdade no Evangelho.',
       },
       {
-        title: 'Transfiguracao de Jesus',
+        title: 'Transfiguração de Jesus',
         reference: 'Mt 17,1-8',
         scripture:
           'Jesus levou Pedro, Tiago e Joao a um alto monte. Ali foi transfigurado diante deles: seu rosto brilhou como o sol e suas vestes ficaram luminosas. Uma nuvem os cobriu, e uma voz disse: "Este e o meu Filho amado; escutai-o".',
@@ -138,7 +138,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'No monte, Cristo mostra sua gloria antes da cruz. Peca luz para permanecer fiel quando a fe exigir perseveranca.',
       },
       {
-        title: 'Instituicao da Eucaristia',
+        title: 'Instituição da Eucaristia',
         reference: 'Mt 26,26-29',
         scripture:
           'Durante a ceia, Jesus tomou o pao, pronunciou a bencao, partiu-o e o deu aos discipulos dizendo: "Tomai e comei, isto e o meu corpo". Depois tomou o calice e disse: "Bebei dele todos, pois isto e o meu sangue da alianca".',
