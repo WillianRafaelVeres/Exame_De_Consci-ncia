@@ -18,11 +18,11 @@ import {
 } from '../../src/breviario/ui/prefs';
 import { LanguagePicker } from '../../src/breviario/ui/LanguagePicker';
 import { addDays, formatLongDate, localTodayISO, titleOf } from '../../src/breviario/ui/format';
-import { learningNotes } from '../../src/breviario/learn';
-import { HourIntro, SectionNote } from '../../src/breviario/ui/Learn';
+import { learningNotes, SECTIONS } from '../../src/breviario/learn';
+import { SectionNote } from '../../src/breviario/ui/Learn';
 import { isPrayed, usePrayedHours } from '../../src/breviario/ui/progress';
 
-const LEARN_BLUE = '#8FB3D9';
+const HELP_COLOR = '#C8B5E1';
 
 function parseHour(v: string | undefined): HourIndex {
   const n = Number(v);
@@ -57,8 +57,8 @@ export default function HoraScreen() {
   const [prayedMask, togglePrayed] = usePrayedHours(date);
   const prayed = isPrayed(prayedMask, hour);
   const notes = useMemo(
-    () => (result.state === 'ready' ? learningNotes(result.data.office.blocks) : []),
-    [result],
+    () => (prefs.learn && result.state === 'ready' ? learningNotes(result.data.office.blocks) : []),
+    [prefs.learn, result],
   );
   const examSection = useMemo(() => {
     if (hour !== 7 || result.state !== 'ready' || result.data.office.date !== date) return null;
@@ -96,12 +96,13 @@ export default function HoraScreen() {
         </View>
         <TouchableOpacity
           onPress={() => setPrefs({ learn: !prefs.learn })}
-          style={[styles.headerButton, prefs.learn && styles.learnOn]}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityLabel={prefs.learn ? 'Desligar modo de aprendizado' : 'Ligar modo de aprendizado'}
-          accessibilityState={{ selected: prefs.learn }}
+          style={[styles.helpButton, prefs.learn && styles.learnOn]}
+          accessibilityRole="button"
+          accessibilityLabel="Como rezar"
+          accessibilityState={{ expanded: prefs.learn }}
+          aria-expanded={prefs.learn}
         >
-          <Feather name="compass" size={20} color={prefs.learn ? LEARN_BLUE : theme.colors.textPrimary} />
+          <Feather name="help-circle" size={23} color={prefs.learn ? HELP_COLOR : theme.colors.textPrimary} />
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setShowSettings((s) => !s)}
@@ -136,15 +137,6 @@ export default function HoraScreen() {
                 <Text style={[styles.fontButtonText, { fontSize: 18 }]}>A+</Text>
               </TouchableOpacity>
             </View>
-          </View>
-          <View style={styles.settingsRow}>
-            <Text style={styles.settingsLabel}>Modo de aprendizado (explica cada parte)</Text>
-            <Switch
-              value={prefs.learn}
-              onValueChange={(v) => setPrefs({ learn: v })}
-              trackColor={{ true: theme.colors.accentDark, false: theme.colors.cardSoft }}
-              thumbColor={prefs.learn ? theme.colors.accent : theme.colors.textMuted}
-            />
           </View>
           <View style={styles.settingsRow}>
             <Text style={styles.settingsLabel}>Destacar rascunhos de tradução</Text>
@@ -189,38 +181,48 @@ export default function HoraScreen() {
             markDrafts={prefs.markDrafts}
             onInfo={() => router.push('/breviario/creditos')}
           />
-          {prefs.learn && <HourIntro hour={hour} onGuide={() => router.push('/breviario/guia')} />}
-          {result.data.office.blocks.map((b, i) => (
-            <React.Fragment key={`${b.id}-${i}`}>
-              {prefs.learn && notes[i] && <SectionNote section={notes[i]!} />}
-              {b === examSection?.block ? (
-                <>
-                  <OfficeBlock block={examSection.opening} prefs={prefs} onHourLink={onHourLink} />
-                  <Text accessibilityRole="header" style={styles.sectionTitle}>Exame de consciência</Text>
-                  <OfficeBlock block={examSection.exam} prefs={prefs} onHourLink={onHourLink} />
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel="Iniciar exame"
-                    onPress={() => router.push({ pathname: '/exam', params: { completas: date } })}
-                    style={styles.examButton}
-                  >
-                    <Text style={styles.examButtonText}>Iniciar exame</Text>
-                    <Feather name="arrow-right" size={20} color={theme.colors.accent} />
-                  </TouchableOpacity>
-                  <View onLayout={(event) => {
-                    const { y } = event.nativeEvent.layout;
-                    if (resumePending.current && y > 0 && scroll.current) {
-                      resumePending.current = false;
-                      scroll.current.scrollTo({ y, animated: false });
-                    }
-                  }}>
-                    <Text accessibilityRole="header" style={styles.sectionTitle}>Confiteor</Text>
-                    <OfficeBlock block={examSection.confiteor} prefs={prefs} onHourLink={onHourLink} />
-                  </View>
-                </>
-              ) : <OfficeBlock block={b} prefs={prefs} onHourLink={onHourLink} />}
-            </React.Fragment>
-          ))}
+          {result.data.office.blocks.map((b, i) => {
+            const section = notes[i];
+            const note = section ? <SectionNote text={SECTIONS[section].text} /> : null;
+            return (
+              <React.Fragment key={`${b.id}-${i}`}>
+                {b === examSection?.block ? (
+                  <>
+                    <Text accessibilityRole="header" style={styles.sectionTitle}>Abertura</Text>
+                    {prefs.learn && <SectionNote text="Leia o versículo e depois a resposta." />}
+                    <OfficeBlock block={examSection.opening} prefs={prefs} onHourLink={onHourLink} />
+                    <Text accessibilityRole="header" style={styles.sectionTitle}>Exame de consciência</Text>
+                    {note}
+                    <OfficeBlock block={examSection.exam} prefs={prefs} onHourLink={onHourLink} />
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="Iniciar exame"
+                      onPress={() => router.push({ pathname: '/exam', params: { completas: date } })}
+                      style={styles.examButton}
+                    >
+                      <Text style={styles.examButtonText}>Iniciar exame</Text>
+                      <Feather name="arrow-right" size={20} color={theme.colors.accent} />
+                    </TouchableOpacity>
+                    <View onLayout={(event) => {
+                      const { y } = event.nativeEvent.layout;
+                      if (resumePending.current && y > 0 && scroll.current) {
+                        resumePending.current = false;
+                        scroll.current.scrollTo({ y, animated: false });
+                      }
+                    }}>
+                      <Text accessibilityRole="header" style={styles.sectionTitle}>Confiteor</Text>
+                      <OfficeBlock block={examSection.confiteor} prefs={prefs} onHourLink={onHourLink} />
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    {note}
+                    <OfficeBlock block={b} prefs={prefs} onHourLink={onHourLink} />
+                  </>
+                )}
+              </React.Fragment>
+            );
+          })}
           <TouchableOpacity
             style={[styles.prayedButton, prayed && styles.prayedButtonOn]}
             onPress={() => togglePrayed(hour, !prayed)}
@@ -246,6 +248,16 @@ export default function HoraScreen() {
               <Feather name="chevron-right" size={18} color={theme.colors.accent} />
             </TouchableOpacity>
           </View>
+          {prefs.learn && (
+            <TouchableOpacity
+              accessibilityRole="link"
+              onPress={() => router.push('/breviario/guia')}
+              style={styles.guideLink}
+            >
+              <Text style={styles.guideText}>Guia completo do Breviário</Text>
+              <Feather name="chevron-right" size={16} color={HELP_COLOR} />
+            </TouchableOpacity>
+          )}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -315,7 +327,10 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.colors.cardBorder,
   },
   headerButton: { padding: theme.spacing.xs, borderRadius: 10 },
-  learnOn: { backgroundColor: 'rgba(143,179,217,0.15)' },
+  helpButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  learnOn: { backgroundColor: 'rgba(200,181,225,0.14)' },
+  guideLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: 8 },
+  guideText: { color: HELP_COLOR, fontFamily: typography.semibold, fontSize: 14, flexShrink: 1 },
   prayedButton: {
     flexDirection: 'row',
     alignItems: 'center',
