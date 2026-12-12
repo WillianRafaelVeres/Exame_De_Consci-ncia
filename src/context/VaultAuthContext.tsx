@@ -2,13 +2,14 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { VaultOperations, type VaultStatus } from '../vault/operations';
 
-const VaultAuthContext = createContext<VaultStatus | null>(null);
+const VaultAuthContext = createContext<{ vault: VaultOperations; status: VaultStatus; generation: number } | null>(null);
 const serverStatus = (): VaultStatus => 'suspended';
 
 export function VaultAuthProvider({ children }: { children: ReactNode }) {
   // This build has no approved device adapter.
   const [vault] = useState(() => new VaultOperations(null, { foreground: false }));
   const status = useSyncExternalStore(vault.subscribe, vault.getSnapshot, serverStatus);
+  const generation = useSyncExternalStore(vault.subscribe, vault.getAccessGeneration, () => 0);
 
   useEffect(() => {
     let state: AppStateStatus | null = AppState.currentState;
@@ -36,11 +37,15 @@ export function VaultAuthProvider({ children }: { children: ReactNode }) {
     };
   }, [vault]);
 
-  return <VaultAuthContext.Provider value={status}>{children}</VaultAuthContext.Provider>;
+  return <VaultAuthContext.Provider value={{ vault, status, generation }}>{children}</VaultAuthContext.Provider>;
+}
+
+export function useVault() {
+  const value = useContext(VaultAuthContext);
+  if (value === null) throw new Error('VaultAuthProvider ausente.');
+  return value;
 }
 
 export function useVaultStatus(): VaultStatus {
-  const status = useContext(VaultAuthContext);
-  if (status === null) throw new Error('VaultAuthProvider ausente.');
-  return status;
+  return useVault().status;
 }

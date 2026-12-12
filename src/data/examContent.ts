@@ -1,4 +1,4 @@
-import { QuestionAudience, SinSourceType } from '../types';
+import type { QuestionAudience, SinSourceType } from '../types';
 
 /**
  * Fonte única do conteúdo do exame de consciência.

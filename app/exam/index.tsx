@@ -1,10 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue } from 'react-native';
+import { randomUUID } from 'expo-crypto';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { CompletionModal } from '../../src/components/CompletionModal';
+import { Button } from '../../src/components/Button';
+import { useVault } from '../../src/context/VaultAuthContext';
+import { localTodayISO } from '../../src/breviario/ui/format';
+import { emptySection, markedQuestionKeys, questionsForExam } from '../../src/content/privateExam';
+import {
+  EXAM_NOTE_LIMIT, EXAM_PURPOSE_LIMIT, pendingExamPurpose,
+  type ExamMode, type ExamSectionDraft, type PurposeReview,
+} from '../../src/vault/examJournal';
+import type { ExamProfile } from '../../src/types';
 import { Header } from '../../src/components/Header';
 import { ReadingText } from '../../src/components/ReadingText';
 import { typography } from '../../src/constants/typography';
@@ -21,9 +31,12 @@ import {
   gratitudeReflections,
   heavenReflectionIntro,
   omissionExam,
+  questionsByRoot,
 } from '../../src/data/examContent';
 
-type ExamMode = 'daily' | 'confession';
+const purposeOptions: { value: PurposeReview; label: string }[] = [
+  { value: 'kept', label: 'Cumpri' }, { value: 'partly', label: 'Em parte' }, { value: 'missed', label: 'Não cumpri' },
+];
 type ConfessionOrigin = '/confession' | '/(tabs)/exam';
 type ExamStep =
   | { kind: 'source'; source: ExamSource }
@@ -54,6 +67,7 @@ function nextButtonTitle(steps: ExamStep[], position: number): string {
 
 export default function ExamScreen() {
   const { mode, completas, origem } = useLocalSearchParams<{ mode?: string; completas?: string; origem?: string }>();
+  const { generation } = useVault();
   const examMode = mode === 'confession' ? 'confession' : 'daily';
   const officeDate = examMode === 'daily' && typeof completas === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(completas)
     ? completas
@@ -61,7 +75,7 @@ export default function ExamScreen() {
   const confessionOrigin: ConfessionOrigin = origem === 'aba-exame' ? '/(tabs)/exam' : '/confession';
   return (
     <ExamReading
-      key={officeDate ?? examMode}
+      key={(officeDate ?? examMode) + ':' + generation}
       mode={examMode}
       officeDate={officeDate}
       confessionOrigin={confessionOrigin}
@@ -83,6 +97,47 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
   const [position, setPosition] = useState(first);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [completed, setCompleted] = useState(false);
+  const { vault, status, generation } = useVault();
+  const [recorded, setRecorded] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const [entryId] = useState(() => generation ? randomUUID() : '');
+  const [examDate] = useState(localTodayISO);
+  const [pastMarks, setPastMarks] = useState<string[]>([]);
+  const [profile, setProfile] = useState<ExamProfile | null>(null);
+  const [sections, setSections] = useState<Record<string, ExamSectionDraft>>({});
+  const [purpose, setPurpose] = useState('');
+  const [review, setReview] = useState<PurposeReview>();
+  const [pendingPurpose, setPendingPurpose] = useState<ReturnType<typeof pendingExamPurpose>>(null);
+  const protectedMode = generation > 0;
+  const relatedQuestions = new Set([...pastMarks, ...markedQuestionKeys(Object.values(sections))]);
+
+  useEffect(() => {
+    if (!protectedMode) return;
+    let current = true;
+    void vault.readExamJournal().then((journal) => {
+      if (!current || vault.getAccessGeneration() !== generation) return;
+      setProfile(journal.profile);
+      setPastMarks(markedQuestionKeys(journal.entries.flatMap((entry) => entry.sections)));
+      setPendingPurpose(pendingExamPurpose(journal, examDate));
+    }).catch(() => {
+      if (current) setNotice('O Cofre não pôde abrir o exame protegido.');
+    });
+    return () => { current = false; };
+  }, [examDate, generation, protectedMode, vault]);
+
+  const unlock = async () => {
+    setNotice(null);
+    try {
+      if (!await vault.unlock()) setNotice('O Cofre continua bloqueado.');
+    } catch {
+      setNotice('O Cofre continua bloqueado.');
+    }
+  };
+
+  const updateSection = (sourceId: string, change: (draft: ExamSectionDraft) => ExamSectionDraft) =>
+    setSections((previous) => ({ ...previous, [sourceId]: change(previous[sourceId] ?? emptySection(sourceId)) }));
 
   const daily = mode === 'daily';
   const title = daily ? 'Exame diário' : 'Exame para a confissão';
@@ -109,23 +164,95 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
     else router.replace(daily ? '/' : confessionOrigin);
   };
 
-  const advance = () => {
-    if (position === last) setCompleted(true);
-    else setPosition(position + 1);
+  const advance = async () => {
+    if (position !== last) {
+      setPosition(position + 1);
+      return;
+    }
+    if (!protectedMode) {
+      setCompleted(true);
+      return;
+    }
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const completedSections = Object.values(sections)
+        .filter(({ marks, note }) => marks.length > 0 || note.trim())
+        .map((draft) => ({ ...draft, note: draft.note.trim() }));
+      await vault.saveExam({ id: entryId, date: examDate, mode, sections: completedSections, purpose: purpose.trim() },
+        pendingPurpose && review ? { purposeId: pendingPurpose.id, value: review } : undefined);
+      if (vault.getAccessGeneration() !== generation) return;
+      setRecorded(true);
+      setCompleted(true);
+    } catch {
+      setNotice('Não foi possível confirmar o registro protegido. Tente novamente.');
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
   };
 
-  const renderQuestions = (source: ExamSource) => source.questions.map((question) => (
-    <View key={question.id} style={styles.questionRow}>
-      <Text style={[styles.question, { fontSize: 16 * fontScale, lineHeight: 23 * fontScale }]}>
-        {question.text}
-      </Text>
-      {question.grave && <Text style={[styles.grave, { color: graveColor }]}>Matéria grave</Text>}
-      {question.hint?.show === 'always' && <Text style={styles.secondary}>{question.hint.text}</Text>}
-      {source.type === 'confession' && question.hint?.show === 'checked' && (
-        <ConfessionGuidance text={question.hint.text} styles={styles} />
-      )}
-    </View>
-  ));
+  const renderQuestions = (source: ExamSource) => {
+    const draft = sections[source.id] ?? emptySection(source.id);
+    return questionsForExam(source, profile).map((question) => {
+      const selected = draft.marks.includes(question.id);
+      const questionText = <Text style={[styles.question, { fontSize: 16 * fontScale, lineHeight: 23 * fontScale }]}>{question.text}</Text>;
+      return (
+        <View key={question.id} style={styles.questionRow}>
+          {protectedMode ? (
+            <Pressable
+              accessibilityRole="checkbox" accessibilityState={{ checked: selected }} aria-checked={selected}
+              onPress={() => updateSection(source.id, (current) => ({
+                ...current, marks: current.marks.includes(question.id)
+                  ? current.marks.filter((id) => id !== question.id) : [...current.marks, question.id],
+              }))}
+              style={[styles.questionChoice, selected && styles.selected]}
+            >{questionText}</Pressable>
+          ) : questionText}
+          {question.grave && <Text style={[styles.grave, { color: graveColor }]}>Matéria grave</Text>}
+          {question.hint?.show === 'always' && <Text style={styles.secondary}>{question.hint.text}</Text>}
+          {source.type === 'confession' && question.hint?.show === 'checked' && (
+            protectedMode ? selected && <Text style={styles.secondary}>{question.hint.text}</Text>
+              : <ConfessionGuidance text={question.hint.text} styles={styles} />
+          )}
+        </View>
+      );
+    });
+  };
+
+  const renderRelatedQuestions = (source: ExamSource) => {
+    if (!protectedMode || !source.rootId) return null;
+    const related = questionsByRoot[source.rootId]?.filter(({ key }) => relatedQuestions.has(key)) ?? [];
+    return related.length ? (
+      <View style={styles.rootQuestions}>
+        <Text style={styles.sectionTitle}>Faltas relacionadas</Text>
+        {related.map(({ key, text }) => <Text key={key} style={styles.secondary}>{text}</Text>)}
+      </View>
+    ) : null;
+  };
+
+  const renderNote = (sourceId: string) => {
+    if (!protectedMode) return null;
+    const draft = sections[sourceId] ?? emptySection(sourceId);
+    return (
+      <View style={styles.rootQuestions}>
+        <TextInput
+          accessibilityLabel="Anotação opcional" placeholder="Anotação opcional" placeholderTextColor={colors.textMuted}
+          value={draft.note} onChangeText={(note) => updateSection(sourceId, (current) => ({ ...current, note }))}
+          multiline autoCorrect={false} spellCheck={false} autoComplete="off" maxLength={EXAM_NOTE_LIMIT} style={styles.input}
+        />
+        <Pressable
+          accessibilityRole="checkbox" accessibilityState={{ checked: draft.forConfession }} aria-checked={draft.forConfession}
+          onPress={() => updateSection(sourceId, (current) => ({ ...current, forConfession: !current.forConfession }))}
+          style={[styles.questionChoice, draft.forConfession && styles.selected]}
+        >
+          <Text style={styles.question}>Levar esta seção para a confissão</Text>
+        </Pressable>
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -155,12 +282,18 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
           style={[styles.scroll, { opacity }]}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
+          {vault.available && !protectedMode && position === first && (
+            <Button title="Abrir Cofre para anotar" variant="secondary" onPress={() => void unlock()} disabled={status === 'authenticating' || status === 'suspended'} />
+          )}
           {position === 0 && (
             <>
               <Text accessibilityRole="header" style={styles.title}>Oração inicial</Text>
               <Text style={styles.secondary}>{daily ? 'Um olhar sincero sobre o dia.' : 'Reveja sua vida desde a última confissão.'}</Text>
-              <Text style={styles.preview}>Prévia de leitura. Anotações e registros dependem do Cofre cifrado.</Text>
+              {!protectedMode && <Text style={styles.preview}>
+                {vault.available ? 'Modo leitura. Abra o Cofre para fazer anotações.' : 'Modo leitura. O Cofre está indisponível nesta versão.'}
+              </Text>}
               <View style={styles.readingCard}><ReadingText prayer>{openingPrayer}</ReadingText></View>
             </>
           )}
@@ -176,6 +309,19 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
                   {gratitudeReflections[0]}
                 </Text>
               </View>
+              {protectedMode && pendingPurpose && (
+                <View style={styles.readingCard}>
+                  <Text style={styles.sectionTitle}>Como foi o seu propósito?</Text>
+                  <Text style={styles.question}>{pendingPurpose.text}</Text>
+                  <View style={styles.options}>{purposeOptions.map(({ value, label }) => (
+                    <Pressable key={value} accessibilityRole="radio" aria-checked={review === value}
+                      accessibilityState={{ checked: review === value }} onPress={() => setReview(value)}
+                      style={[styles.questionChoice, review === value && styles.selected]}>
+                      <Text style={styles.question}>{label}</Text>
+                    </Pressable>
+                  ))}</View>
+                </View>
+              )}
             </>
           )}
 
@@ -191,7 +337,9 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
                 <Text style={styles.virtue}><Text style={styles.strong}>Virtudes</Text>{' · '}{step.source.virtue}</Text>
               )}
               <Text accessibilityRole="header" style={styles.sectionTitle}>{step.source.rootId ? 'Motivações e disposições' : 'Perguntas'}</Text>
+              {renderRelatedQuestions(step.source)}
               {renderQuestions(step.source)}
+              {renderNote(step.source.id)}
             </>
           )}
 
@@ -221,7 +369,9 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
                       {open && (
                         <View style={styles.rootQuestions}>
                           <Text accessibilityRole="header" style={styles.sectionTitle}>Motivações e disposições</Text>
+                          {renderRelatedQuestions(source)}
                           {renderQuestions(source)}
+                          {renderNote(source.id)}
                         </View>
                       )}
                     </View>
@@ -239,6 +389,17 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
                 <>
                   <Text accessibilityRole="header" style={styles.sectionTitle}>Propósito para os próximos dias</Text>
                   <Text style={styles.secondary}>Escolha um passo concreto.</Text>
+                  {protectedMode && (
+                    <>
+                      {commandmentExam.slice(0, 2).map((source) => (
+                        <Button key={source.id} variant="secondary" title={source.howToImprove[0]}
+                          onPress={() => setPurpose(source.howToImprove[0])} />
+                      ))}
+                      <TextInput accessibilityLabel="Propósito opcional" placeholder="Propósito opcional"
+                        placeholderTextColor={colors.textMuted} value={purpose} onChangeText={setPurpose}
+                        multiline autoCorrect={false} spellCheck={false} autoComplete="off" maxLength={EXAM_PURPOSE_LIMIT} style={styles.input} />
+                    </>
+                  )}
                 </>
               )}
             </>
@@ -246,10 +407,13 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
         </Animated.ScrollView>
 
         <View style={styles.footer}>
+          {notice && <Text aria-live="polite" style={styles.secondary}>{notice}</Text>}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={action}
-            onPress={advance}
+            onPress={() => void advance()}
+            disabled={busy}
+            accessibilityState={{ disabled: busy }}
             style={({ pressed }) => [styles.action, pressed && styles.pressed]}
           >
             <LinearGradient
@@ -266,8 +430,8 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
       </View>
       <CompletionModal
         visible={completed}
-        title={daily ? 'Exame concluído' : 'Leitura concluída'}
-        message={daily ? 'Você chegou ao fim da leitura. A conclusão fica apenas nesta prévia.' : 'Você chegou ao fim da leitura.'}
+        title={daily || recorded ? 'Exame concluído' : 'Leitura concluída'}
+        message={recorded ? 'Seu exame foi registrado no Cofre.' : 'Você chegou ao fim da leitura.'}
         primary={officeDate ? {
           label: 'Voltar às Completas',
           onPress: () => router.dismissTo({ pathname: '/breviario/hora', params: { data: officeDate, hora: '7', retomar: 'confiteor' } }),
@@ -319,6 +483,11 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   sectionTitle: { color: colors.textPrimary, fontFamily: typography.bold, fontSize: 18 },
   questionRow: { gap: 5, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.cardBorder },
   question: { color: colors.textPrimary, fontFamily: typography.interface },
+  questionChoice: { minHeight: 44, justifyContent: 'center', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.cardBorder },
+  selected: { backgroundColor: colors.cardSoft, borderColor: colors.purpleSoft },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  input: { minHeight: 85, textAlignVertical: 'top', borderWidth: 1, borderRadius: 12, borderColor: colors.cardBorder, padding: 12,
+    color: colors.textPrimary, backgroundColor: colors.card, fontFamily: typography.interface },
   grave: { fontFamily: typography.semibold, fontSize: 14 },
   sectionLabel: { color: colors.purpleSoft, fontFamily: typography.semibold, fontSize: 15 },
   guidanceButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },

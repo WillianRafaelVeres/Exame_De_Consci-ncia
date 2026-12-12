@@ -8,11 +8,9 @@ import { BrandMark } from '../../src/components/BrandMark';
 import { RosaryIcon } from '../../src/components/RosaryIcon';
 import { typography } from '../../src/constants/typography';
 import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
-import { useAppStore } from '../../src/store/appStore';
-import { useDatabase } from '../../src/hooks/useDatabase';
+import { useVault } from '../../src/context/VaultAuthContext';
 import { HOUR_NAMES_PT, type HourIndex } from '../../src/breviario';
 import { localTodayISO } from '../../src/breviario/ui/format';
-import { formatRelative } from '../../src/utils/date';
 
 type Icon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -42,37 +40,33 @@ export default function HomeScreen() {
   const colors = useBrisaColors();
   const paper = useBrisaAppearance() === 'paper';
   const { width, height, fontScale } = useWindowDimensions();
-  const { lastConfessionDate, todayExamDone } = useAppStore();
-  const { refreshAppState } = useDatabase();
+  const { vault, generation } = useVault();
   const [now, setNow] = useState(() => new Date());
+  const today = localTodayISO(now);
+  const [completion, setCompletion] = useState<{ generation: number; date: string } | null>(null);
+  const todayExamDone = !!generation && completion?.generation === generation && completion?.date === today;
+
+  useFocusEffect(useCallback(() => {
+    if (!generation) return;
+    let current = true;
+    void vault.isDailyExamComplete(today).then((done) => {
+      if (current && vault.getAccessGeneration() === generation) setCompletion(done ? { generation, date: today } : null);
+    }).catch(() => { if (current) setCompletion(null); });
+    return () => { current = false; };
+  }, [generation, today, vault]));
   const hour = hourForClock(now);
   const compact = width / fontScale < 300;
   const heroHeight = Math.max(190, Math.min(height * 0.30, 260));
 
   useFocusEffect(useCallback(() => {
-    let day = localTodayISO();
-    const refresh = () => {
-      setNow(new Date());
-      void refreshAppState();
-    };
+    const refresh = () => setNow(new Date());
     refresh();
-    const timer = setInterval(() => {
-      const next = new Date();
-      const nextDay = localTodayISO(next);
-      if (day !== nextDay) {
-        day = nextDay;
-        void refreshAppState();
-      }
-      setNow(next);
-    }, 15000);
+    const timer = setInterval(refresh, 15000);
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        day = localTodayISO();
-        refresh();
-      }
+      if (state === 'active') refresh();
     });
     return () => { clearInterval(timer); subscription.remove(); };
-  }, [refreshAppState]));
+  }, []));
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -115,7 +109,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={[styles.list, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-          <Access title="Preparar confissão" subtitle={lastConfessionDate ? 'Última confissão ' + formatRelative(lastConfessionDate) : undefined} icon="book-cross" onPress={() => router.push('/confession')} />
+          <Access title="Preparar confissão" icon="book-cross" onPress={() => router.push('/confession')} />
           <View style={[styles.separator, { backgroundColor: colors.cardBorder }]} />
           <Access title="Cofre privado" icon="lock-outline" onPress={() => router.push('/(tabs)/sins')} />
         </View>

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { VAULT_PERSISTENCE_AVAILABLE, isPublicStorageKey } from '../../src/vault/availability.ts';
-import { VaultOperationError, VaultOperations } from '../../src/vault/operations.ts';
+import '../prayers/load-ts.mjs';
+
+const { VaultOperationError, VaultOperations } = await import('../../src/vault/operations.ts');
 
 const fixture = Object.freeze({
   'custodia:sins': '[{"id":21,"title":"Anotação fictícia","nearOccasion":"Campo legado fictício"}]',

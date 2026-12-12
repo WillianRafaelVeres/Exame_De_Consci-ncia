@@ -1,4 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Button } from './Button';
+import { useVault } from '../context/VaultAuthContext';
+import { VOCATION_OPTIONS } from '../services/examProfile';
+import type { ExamProfile } from '../types';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -95,10 +99,60 @@ function ChoiceGroup<Value extends string | number>({
 
 function LifestylePreview() {
   const colors = useBrisaColors();
-  return (
+  const { vault, status, generation } = useVault();
+  if (!vault.available) return (
     <Text style={[styles.intro, { color: colors.textSecondary }]}>
       As preferências de estilo de vida estarão disponíveis com o Cofre privado.
     </Text>
+  );
+  return generation
+    ? <ProtectedLifestyle key={generation} />
+    : <Button title="Abrir Cofre para personalizar" variant="secondary"
+        disabled={status === 'authenticating' || status === 'suspended'}
+        onPress={() => void vault.unlock().catch(() => undefined)} />;
+}
+
+function ProtectedLifestyle() {
+  const colors = useBrisaColors();
+  const { vault, generation } = useVault();
+  const [profile, setProfile] = useState<ExamProfile | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [busy, notice, save] = useSave();
+
+  useEffect(() => {
+    let current = true;
+    void vault.readExamJournal().then((journal) => {
+      if (current && vault.getAccessGeneration() === generation) setProfile(journal.profile);
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, [generation, vault]);
+
+  if (!profile) return null;
+  return (
+    <>
+      <Text style={[styles.intro, { color: colors.textSecondary }]}>
+        Suas respostas ajudam a escolher as perguntas do exame que mais se encaixam na sua vida.
+      </Text>
+      <ChoiceGroup
+        label="Qual é o seu estado de vida?"
+        options={[...VOCATION_OPTIONS, { value: 'none', label: 'Prefiro não responder' }] as const}
+        value={profile.vocation ?? 'none'}
+        disabled={busy}
+        onSelect={(vocation) => { setSaved(false); setProfile({ ...profile, vocation: vocation === 'none' ? null : vocation }); }}
+      />
+      <ChoiceGroup label="Você tem filhos?"
+        options={[{ value: 'yes', label: 'Sim' }, { value: 'no', label: 'Não' }] as const}
+        value={profile.hasChildren ? 'yes' : 'no'} disabled={busy}
+        onSelect={(value) => { setSaved(false); setProfile({ ...profile, hasChildren: value === 'yes' }); }}
+      />
+      <Button title="Salvar estilo de vida" disabled={busy} onPress={() => save(async () => {
+        await vault.saveExamProfile(profile);
+        if (vault.getAccessGeneration() === generation) setSaved(true);
+      })} />
+      {(notice || saved) && <Text aria-live="polite" style={[styles.intro, { color: colors.textSecondary }]}>
+        {notice?.message ?? 'Estilo de vida salvo no Cofre.'}
+      </Text>}
+    </>
   );
 }
 

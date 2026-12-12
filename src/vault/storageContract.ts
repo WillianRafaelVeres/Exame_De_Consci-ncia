@@ -36,6 +36,11 @@ export interface VaultStorageSession {
    */
   replaceImport(expected: string | null, replacement: string, signal: AbortSignal): Promise<boolean>;
 
+  /** Authenticated data of the bound cycle only. Never backed by public storage. */
+  readExamJournal(signal: AbortSignal): Promise<string | null>;
+  /** Same atomicity, encryption and revocation guarantees as replaceImport. */
+  replaceExamJournal(expected: string | null, replacement: string, signal: AbortSignal): Promise<boolean>;
+
   /**
    * Durably seal the bound cycle before any destructive step and deny reads and
    * writes across all handles. An uncertain commit must never appear open.

@@ -1,3 +1,5 @@
+import { decodeExamJournal, isExamEntry, isExamProfile, type ExamEntry, type ExamJournal, type PurposeReview } from './examJournal';
+import type { ExamProfile } from '../types';
 import type { VaultCycle, VaultPurpose, VaultStorage, VaultStorageSession } from './storageContract';
 
 export type VaultDiscardConfirmation = {
@@ -53,7 +55,13 @@ const monotonicClock: VaultClock = {
   },
 };
 
+type GuardedAccess = {
+  ensureCurrent(): void;
+  call<T>(action: (session: VaultStorageSession, signal: AbortSignal) => Promise<T>): Promise<T>;
+};
+
 type State = {
+  generation: number;
   purpose: VaultPurpose;
   controller: AbortController;
   cycle?: VaultCycle;
@@ -102,6 +110,7 @@ function encodeImport(phase: 'staged' | 'verified', snapshot: LegacyVaultSnapsho
 
 export class VaultOperations {
   #state: State | null = null;
+  #generation = 0;
   #foreground: boolean;
   #status: VaultStatus;
   #discardTarget: string | null = null;
@@ -128,6 +137,12 @@ export class VaultOperations {
   }
 
   getSnapshot = (): VaultStatus => this.#status;
+
+  getAccessGeneration = (): number => this.#status === 'unlocked' ? this.#state?.generation ?? 0 : 0;
+
+  get available(): boolean {
+    return this.#storage !== null;
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener);
@@ -178,7 +193,7 @@ export class VaultOperations {
   }
 
   #startAuthentication(purpose: VaultPurpose, storage: VaultStorage) {
-    const state: State = { purpose, controller: new AbortController() };
+    const state: State = { purpose, generation: ++this.#generation, controller: new AbortController() };
     this.#state = state;
     const attempt = Promise.resolve().then(() => this.#authenticate(state, storage));
     state.attempt = attempt;
@@ -365,6 +380,59 @@ export class VaultOperations {
     }
   }
 
+  async readExamJournal(): Promise<ExamJournal> {
+    const access = this.#access();
+    const { journal } = await this.#readJournal(access);
+    access.ensureCurrent();
+    return journal;
+  }
+
+  async isDailyExamComplete(date: string): Promise<boolean> {
+    const access = this.#access();
+    const { journal } = await this.#readJournal(access);
+    access.ensureCurrent();
+    return journal.entries.some((entry) => entry.mode === 'daily' && entry.date === date);
+  }
+
+  saveExam(entry: ExamEntry, review?: { purposeId: string; value: PurposeReview }): Promise<void> {
+    if (!isExamEntry(entry)) return Promise.reject(new VaultOperationError('invalid-snapshot'));
+    return this.#changeJournal((journal) => {
+      if (journal.entries.some(({ id }) => id === entry.id)) return journal;
+      const entries = review ? journal.entries.map((previous) => previous.id === review.purposeId && previous.purpose && !previous.review
+        ? { ...previous, review: review.value } : previous) : journal.entries;
+      return { ...journal, entries: [...entries, entry] };
+    });
+  }
+
+  saveExamProfile(profile: ExamProfile): Promise<void> {
+    if (!isExamProfile(profile)) return Promise.reject(new VaultOperationError('invalid-snapshot'));
+    return this.#changeJournal((journal) => ({ ...journal, profile }));
+  }
+
+  async #readJournal(access: GuardedAccess) {
+    return access.call(async (connection, signal) => {
+      const previous = await connection.readExamJournal(signal);
+      return { previous, journal: decodeExamJournal(previous) };
+    });
+  }
+
+  async #changeJournal(change: (journal: ExamJournal) => ExamJournal): Promise<void> {
+    const access = this.#access();
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { previous, journal } = await this.#readJournal(access);
+      access.ensureCurrent();
+      const next = change(journal);
+      if (next === journal) return;
+      const payload = JSON.stringify(next);
+      const committed = await access.call((connection, signal) => connection.replaceExamJournal(previous, payload, signal));
+      if (committed) {
+        access.ensureCurrent();
+        return;
+      }
+    }
+    throw new VaultOperationError('storage-failed');
+  }
+
   async #discardCycle(state: State): Promise<void> {
     const cycle = state.cycle;
     const connection = state.connection;
@@ -398,7 +466,7 @@ export class VaultOperations {
     return this.#guarded(state, connection);
   }
 
-  #guarded(state: State, connection: VaultStorageSession) {
+  #guarded(state: State, connection: VaultStorageSession): GuardedAccess {
     const ensureCurrent = () => {
       if (state.controller.signal.aborted || this.#remaining(state) === null) {
         throw new VaultOperationError('locked');

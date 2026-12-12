@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import { useVault } from '../../src/context/VaultAuthContext';
 import { theme } from '../../src/constants/theme';
 import { BrandMark } from '../../src/components/BrandMark';
 import { Header } from '../../src/components/Header';
@@ -37,6 +38,7 @@ type Detail = 'language' | 'size' | 'appearance' | 'about';
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { vault } = useVault();
   const colors = useBrisaColors();
   const styles = makeStyles(colors);
   const { preferences, update } = useBrisaPreferences();
@@ -101,7 +103,7 @@ export default function SettingsScreen() {
       >
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Exame de consciência</Text>
-          <SettingsRow icon="user" label="Estilo de vida" value="Indisponível na prévia" onPress={() => router.push('/preferencias/estilo-de-vida')} />
+          <SettingsRow icon="user" label="Estilo de vida" value={vault.available ? undefined : 'Indisponível na prévia'} onPress={() => router.push('/preferencias/estilo-de-vida')} />
         </View>
 
         <View style={styles.section}>

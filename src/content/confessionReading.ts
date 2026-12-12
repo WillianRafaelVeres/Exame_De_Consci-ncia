@@ -10,7 +10,7 @@ const preceptQuestions = new Map([
 const guidance = 'Conte isso ao padre na próxima confissão. Ele pode orientar você sobre como proceder.';
 
 export const confessionReadingSources: ExamSource[] = fullExamContent.map((source) => {
-  const questions = source.questions.filter((question) => !question.audience?.length);
+  const { questions } = source;
 
   if (source.type === 'church_precept') {
     return {

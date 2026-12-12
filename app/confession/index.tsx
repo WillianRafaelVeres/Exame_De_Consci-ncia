@@ -4,13 +4,16 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../src/components/Header';
+import { useVault } from '../../src/context/VaultAuthContext';
 import { theme } from '../../src/constants/theme';
 import { typography } from '../../src/constants/typography';
 import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
 
 export default function ConfessionScreen() {
   const router = useRouter();
+  const { vault } = useVault();
   const colors = useBrisaColors();
+  const privateColor = vault.available ? colors.textPrimary : colors.textMuted;
   const paper = useBrisaAppearance() === 'paper';
   const gradient: [string, string, string] = paper
     ? ['#E6DBEB', '#DAC9DF', '#D4BDD9']
@@ -70,13 +73,14 @@ export default function ConfessionScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Anotações para a confissão"
-            accessibilityState={{ disabled: true }}
-            disabled
+            accessibilityState={{ disabled: !vault.available }}
+            disabled={!vault.available}
+            onPress={() => router.push('/confession/anotacoes')}
             style={styles.row}
           >
             <Feather name="lock" size={24} color={colors.textMuted} />
             <View style={styles.rowText}>
-              <Text style={[styles.actionText, { color: colors.textMuted }]}>
+              <Text style={[styles.actionText, { color: privateColor }]}>
                 Anotações para a confissão
               </Text>
               <Text style={[styles.description, { color: colors.textMuted }]}>Acesso privado</Text>
@@ -88,16 +92,17 @@ export default function ConfessionScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Registrar confissão"
-            accessibilityState={{ disabled: true }}
-            disabled
+            accessibilityState={{ disabled: !vault.available }}
+            disabled={!vault.available}
+            onPress={() => router.push('/confession/registrar')}
             style={[styles.register, { borderColor: colors.cardBorder }]}
           >
             <MaterialCommunityIcons name="calendar-check-outline" size={25} color={colors.textMuted} />
-            <Text style={[styles.actionText, { color: colors.textMuted }]}>Registrar confissão</Text>
+            <Text style={[styles.actionText, { color: privateColor }]}>Registrar confissão</Text>
           </Pressable>
-          <Text style={[styles.description, { color: colors.textSecondary }]}>
+          {!vault.available && <Text style={[styles.description, { color: colors.textSecondary }]}>
             Anotações e registro dependem do armazenamento protegido do Cofre.
-          </Text>
+          </Text>}
         </View>
       </ScrollView>
     </SafeAreaView>
