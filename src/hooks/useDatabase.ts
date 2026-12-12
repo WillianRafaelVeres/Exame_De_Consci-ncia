@@ -1,8 +1,5 @@
 import { useCallback } from 'react';
 import { initializeDatabase as initializeLocalDatabase } from '../db';
-import { countActiveSins } from '../db/queries/sins';
-import { getTodayExam } from '../db/queries/exams';
-import { getLastConfession } from '../db/queries/confessions';
 import { useAppStore } from '../store/appStore';
 
 export function useDatabase() {
@@ -15,20 +12,10 @@ export function useDatabase() {
   } = useAppStore();
 
   const refreshAppState = useCallback(async (): Promise<void> => {
-    try {
-      const [sinCount, todayExam, lastConfession] = await Promise.all([
-        countActiveSins(),
-        getTodayExam(),
-        getLastConfession(),
-      ]);
-      setActiveSinCount(sinCount);
-      setTodayExamDone(todayExam?.completed ?? false);
-      setLastConfessionDate(lastConfession?.date ?? null);
-      setLoaded(true);
-    } catch (error) {
-      console.error('Error refreshing app state:', error);
-      setLoaded(true);
-    }
+    setActiveSinCount(0);
+    setTodayExamDone(false);
+    setLastConfessionDate(null);
+    setLoaded(true);
   }, [setActiveSinCount, setTodayExamDone, setLastConfessionDate, setLoaded]);
 
   const initializeDatabase = useCallback(async (): Promise<void> => {
@@ -36,9 +23,5 @@ export function useDatabase() {
     await refreshAppState();
   }, [refreshAppState]);
 
-  return {
-    initializeDatabase,
-    refreshAppState,
-    loaded,
-  };
+  return { initializeDatabase, refreshAppState, loaded };
 }

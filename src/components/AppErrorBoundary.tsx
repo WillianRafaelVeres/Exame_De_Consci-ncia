@@ -13,7 +13,7 @@ interface AppErrorBoundaryProps {
 }
 
 interface AppErrorBoundaryState {
-  error: Error | null;
+  failed: boolean;
 }
 
 export class AppErrorBoundary extends React.Component<
@@ -21,15 +21,11 @@ export class AppErrorBoundary extends React.Component<
   AppErrorBoundaryState
 > {
   state: AppErrorBoundaryState = {
-    error: null,
+    failed: false,
   };
 
-  static getDerivedStateFromError(error: Error): AppErrorBoundaryState {
-    return { error };
-  }
-
-  componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('Erro global no app:', error, info);
+  static getDerivedStateFromError(): AppErrorBoundaryState {
+    return { failed: true };
   }
 
   private restart = () => {
@@ -38,20 +34,17 @@ export class AppErrorBoundary extends React.Component<
       return;
     }
 
-    this.setState({ error: null });
+    this.setState({ failed: false });
   };
 
   render() {
-    if (this.state.error) {
+    if (this.state.failed) {
       return (
         <View style={styles.container}>
           <Text style={styles.title}>Algo deu errado ao carregar o app.</Text>
           <TouchableOpacity style={styles.button} onPress={this.restart}>
             <Text style={styles.buttonText}>Reiniciar app</Text>
           </TouchableOpacity>
-          {__DEV__ && (
-            <Text style={styles.details}>{this.state.error.message}</Text>
-          )}
         </View>
       );
     }
@@ -85,11 +78,5 @@ const styles = StyleSheet.create({
     color: theme.colors.background,
     fontSize: theme.fontSize.md,
     fontWeight: '700',
-  },
-  details: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSize.xs,
-    marginTop: theme.spacing.lg,
-    textAlign: 'center',
   },
 });

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,13 +7,7 @@ import { READING_MODES, useBreviarioPrefs } from '../breviario/ui/prefs';
 import { theme } from '../constants/theme';
 import { typography } from '../constants/typography';
 import { useBrisaColors, useBrisaPreferences } from '../services/brisaPreferences';
-import {
-  EMPTY_PROFILE,
-  VOCATION_OPTIONS,
-  getExamProfile,
-  saveExamProfile,
-  type EditableExamProfile,
-} from '../services/examProfile';
+
 
 type Notice = { message: string; retry: () => void };
 type Save = (action: () => Promise<void>) => void;
@@ -99,65 +93,12 @@ function ChoiceGroup<Value extends string | number>({
   );
 }
 
-function LifestyleOptions({ save, disabled }: { save: Save; disabled: boolean }) {
+function LifestylePreview() {
   const colors = useBrisaColors();
-  const [profile, setProfile] = useState<EditableExamProfile | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    getExamProfile().then(
-      (value) => { if (active) setProfile(value); },
-      () => { if (active) setLoadFailed(true); },
-    );
-    return () => { active = false; };
-  }, [attempt]);
-
-  if (loadFailed) {
-    return (
-      <Retry
-        message="Não foi possível carregar o estilo de vida."
-        retry={() => {
-          setLoadFailed(false);
-          setAttempt((current) => current + 1);
-        }}
-      />
-    );
-  }
-  if (!profile) return <ActivityIndicator accessibilityLabel="Carregando estilo de vida" color={colors.accent} />;
-
-  function update(next: EditableExamProfile) {
-    save(async () => {
-      await saveExamProfile(next);
-      setProfile(next);
-    });
-  }
-
   return (
-    <>
-      <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        Suas respostas ajudam o Brisa a adaptar o exame de consciência à sua realidade.
-      </Text>
-      <ChoiceGroup
-        label="Qual é seu estado de vida?"
-        value={profile.vocation ?? 'unspecified'}
-        options={[...VOCATION_OPTIONS, { value: 'unspecified' as const, label: 'Prefiro não responder' }]}
-        disabled={disabled}
-        onSelect={(value) => update({ ...profile, vocation: value === 'unspecified' ? EMPTY_PROFILE.vocation : value })}
-      />
-      <ChoiceGroup
-        label="Você tem filhos?"
-        value={profile.childrenAnswered ? (profile.hasChildren ? 'yes' : 'no') : 'unspecified'}
-        options={[
-          { value: 'yes', label: 'Sim' },
-          { value: 'no', label: 'Não' },
-          { value: 'unspecified', label: 'Prefiro não responder' },
-        ]}
-        disabled={disabled}
-        onSelect={(value) => update({ ...profile, hasChildren: value === 'yes', childrenAnswered: value !== 'unspecified' })}
-      />
-    </>
+    <Text style={[styles.intro, { color: colors.textSecondary }]}>
+      As preferências de estilo de vida estarão disponíveis com o Cofre privado.
+    </Text>
   );
 }
 
@@ -289,18 +230,16 @@ function PreferencesPage({
 
 export function LifestylePreferencesScreen() {
   const router = useRouter();
-  const [busy, notice, save] = useSave();
   return (
     <PreferencesPage
       title="Estilo de vida"
       back={() => {
-        if (busy) return;
         if (router.canGoBack()) router.back();
         else router.replace('/(tabs)/settings');
       }}
-      notice={notice}
+      notice={null}
     >
-      <LifestyleOptions save={save} disabled={busy} />
+      <LifestylePreview />
     </PreferencesPage>
   );
 }
@@ -363,7 +302,7 @@ export function FirstRunPreferencesScreen() {
         </View>
       )}
     >
-      {step === 0 && <LifestyleOptions save={save} disabled={busy} />}
+      {step === 0 && <LifestylePreview />}
       {step === 1 && <CalendarRosaryOptions save={save} disabled={busy} />}
       {last && <>
         <BreviarioLanguageOptions />

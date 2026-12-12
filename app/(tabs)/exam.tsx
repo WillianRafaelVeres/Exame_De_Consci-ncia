@@ -1,26 +1,17 @@
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { useBrisaColors, useBrisaAppearance } from '../../src/services/brisaPreferences';
-import { getExamProfile, isProfileSet } from '../../src/services/examProfile';
 
 export default function ExamTabScreen() {
   const colors = useBrisaColors();
   const styles = makeStyles(colors);
   const paper = useBrisaAppearance() === 'paper';
   const router = useRouter();
-  const [profileMissing, setProfileMissing] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      getExamProfile().then((profile) => setProfileMissing(!isProfileSet(profile)));
-    }, [])
-  );
-
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
@@ -66,24 +57,6 @@ export default function ExamTabScreen() {
           </View>
           <Feather name="chevron-right" size={18} color={colors.textMuted} />
         </TouchableOpacity>
-
-        {profileMissing && (
-          <TouchableOpacity
-            style={styles.profileCard}
-            onPress={() => router.push('/(tabs)/settings')}
-            activeOpacity={0.76}
-          >
-            <Feather name="user" size={20} color={colors.accent} />
-            <View style={styles.profileText}>
-              <Text style={styles.infoTitle}>Personalize seu exame</Text>
-              <Text style={styles.infoSub}>
-                Informe seu estado de vida para ver só as perguntas que se aplicam
-                a você.
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={18} color={colors.textMuted} />
-          </TouchableOpacity>
-        )}
 
         <View style={styles.grid}>
           <ExamInfoCard

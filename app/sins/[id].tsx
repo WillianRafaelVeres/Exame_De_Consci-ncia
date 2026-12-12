@@ -14,6 +14,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { Button } from '../../src/components/Button';
+import { VaultLockScreen } from '../../src/components/VaultLockScreen';
+import { useVaultAuth } from '../../src/context/VaultAuthContext';
 import { Sin } from '../../src/types';
 import { SIN_SOURCE_LABEL } from '../../src/constants/sinSources';
 import { deleteSin, getSin, updateSin } from '../../src/db/queries/sins';
@@ -21,6 +23,18 @@ import { useDatabase } from '../../src/hooks/useDatabase';
 
 
 export default function SinDetailScreen() {
+  const router = useRouter();
+  const { vaultUnlocked } = useVaultAuth();
+  if (!vaultUnlocked) {
+    return <VaultLockScreen onBack={() => {
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+    }} />;
+  }
+  return <SinDetailEditor />;
+}
+
+function SinDetailEditor() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { refreshAppState } = useDatabase();
