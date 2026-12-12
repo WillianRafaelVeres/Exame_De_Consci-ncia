@@ -120,29 +120,51 @@ function validatePsalm(reading, parsed, label) {
   }
 }
 
+function validateReference(item, label) {
+  text(item.reference, label + ' · referência', 90);
+  if (item.referenceStatus === 'a_conferir') {
+    const notation = item.reference.replace(/\s+e\s+|;\s*Sl\s*/g, ';');
+    if (!/^(?:[1-3] ?)?[A-ZÀ-Ú][A-Za-zÀ-ú]{0,7} ?\d[\d.,();–-]*(?:[a-z]{1,4}[\d.,();–-]+)*[a-z]{0,4}$/u.test(notation) ||
+        item.sourceId !== undefined || item.paragraphs !== undefined) {
+      throw new Error(label + ' · referência em revisão precisa ser uma citação sem texto.');
+    }
+    return;
+  }
+  if (item.referenceStatus !== undefined) throw new Error(label + ' · status de referência inválido.');
+  const parsed = parseReference(item.reference);
+  if (!parsed) throw new Error(label + ' · referência não reconhecida: ' + item.reference);
+  validatePsalm(item, parsed, label);
+  return parsed;
+}
+
+function isResponseReference(value) {
+  if (typeof value !== 'string' || value.length > 90) return false;
+  if (parseReference(value)) return true;
+  if (!/^R\.?\s/i.test(value)) return false;
+  const verse = value.replace(/^R\.?\s+(?:cf\.\s*)?/i, '');
+  return Boolean(parseReference(verse)) || verse === 'Aleluia' ||
+    /^\d{1,3}\[\d{1,3}\],\s*\d{1,3}[a-d]{0,4}$/i.test(verse) ||
+    /^\d{1,3}[a-d]{0,4}(?:(?:\.|\s+(?:e|ou)\s+)\d{1,3}[a-d]{0,4})*$/i.test(verse);
+}
+
 function validateReading(value, label, sources) {
   const reading = object(value, label);
-  only(reading, ['kind', 'title', 'reference', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering', 'relatedReferences'], label);
+  only(reading, ['kind', 'title', 'reference', 'referenceStatus', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering', 'relatedReferences'], label);
   if (!readingKinds.includes(reading.kind)) throw new Error(label + ' · tipo inválido.');
   text(reading.title, label + ' · título', 60);
-  text(reading.reference, label + ' · referência', 90);
-  if (reading.response !== undefined && !parseReference(reading.response)) {
+  const parsed = validateReference(reading, label);
+  if (reading.response !== undefined && !isResponseReference(reading.response)) {
     throw new Error(label + ' · a resposta deve ser uma referência, não um texto.');
   }
-  const parsed = parseReference(reading.reference);
-  if (!parsed) throw new Error(label + ' · referência não reconhecida: ' + reading.reference);
-  validatePsalm(reading, parsed, label);
   if (reading.relatedReferences !== undefined) {
     const seen = new Set([reading.reference]);
     for (const item of nonEmptyList(reading.relatedReferences, label + ' · referências relacionadas')) {
-      only(object(item, label), ['label', 'reference', 'psalm', 'canticle'], label);
+      only(object(item, label), ['label', 'reference', 'referenceStatus', 'psalm', 'canticle'], label);
       if (!['Forma breve', 'Alternativa', 'Continuação'].includes(item.label) || seen.has(item.reference)) {
         throw new Error(label + ' · referência relacionada duplicada ou tipo inválido.');
       }
       seen.add(item.reference);
-      const related = parseReference(item.reference);
-      if (!related) throw new Error(label + ' · referência relacionada não reconhecida.');
-      validatePsalm({ ...item, kind: reading.kind }, related, label);
+      validateReference({ ...item, kind: reading.kind }, label + ' · referência relacionada');
     }
   }
 
@@ -261,7 +283,7 @@ export function validateCatalog(value, requiredCoverage = null) {
     text(day.title, day.date + ' · celebração');
     text(day.rank, day.date + ' · grau');
     text(day.season, day.date + ' · tempo');
-    if (!liturgicalColors.includes(day.color)) throw new Error(day.date + ' · cor litúrgica inválida.');
+    if (day.color !== null && !liturgicalColors.includes(day.color)) throw new Error(day.date + ' · cor litúrgica inválida.');
 
     const ids = new Set();
     const names = new Set();

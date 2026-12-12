@@ -135,6 +135,7 @@ test('nenhum campo livre leva texto sem licença para dentro do app', () => {
     [(m) => { m.days[0].forms[0].readings[0].response = long; }, /deve ser uma referência/],
     [(m) => { m.days[0].forms[0].readings[0].reference = 'Is 61,1 (um trecho inteiro do texto)'; }, /referência não reconhecida/],
     [(m) => { m.days[0].forms[0].readings[0].reference = long; }, /passa de 90/],
+    [(m) => { m.days[0].forms[0].readings[0].referenceStatus = 'a_conferir'; m.days[0].forms[0].readings[0].reference = 'Is 61,1 texto sem autorização'; }, /precisa ser uma citação sem texto/],
     [(m) => { m.days[0].forms[0].readings[0].text = long; }, /campo não reconhecido: text/],
     [(m) => { m.days[0].title = long; }, /passa de 120/],
     [(m) => { m.rascunho = long; }, /campo não reconhecido: rascunho/],
@@ -275,10 +276,10 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
   assert.equal(run(manifestPath, '--out', '--dry-run').status, 2);
 });
 
-test('o acervo revisado de 2027 mantém o piloto e separa as lacunas de texto das lacunas de referência', () => {
+test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 82, forms: 82, readings: 326, withText: 165,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 365, readings: 1176, withText: 167,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -293,7 +294,7 @@ test('o acervo revisado de 2027 mantém o piloto e separa as lacunas de texto da
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 7, parcial: 72, referencias: 3 });
+  assert.deepEqual(coverage, { completa: 7, parcial: 74, referencias: 283 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
@@ -313,9 +314,23 @@ test('o acervo revisado de 2027 mantém o piloto e separa as lacunas de texto da
   ]) {
     assert.equal(readingsFor(date).find((reading) => reading.reference === reference)?.paragraphs, null, date);
   }
-  assert.equal(queryDay(bundled, '2026-12-12').status, 'sem_referencias');
+  assert.ok(readingsFor('2026-12-12').find(({ reference }) => reference === 'Gl 4,4-7')?.paragraphs);
+  assert.equal(readingsFor('2026-12-12').find(({ kind }) => kind === 'psalm').paragraphs, null);
+  const christmasEve = queryDay(bundled, '2026-12-24').day.forms[0];
+  assert.equal(christmasEve.name, 'Missa da manhã');
+  assert.ok(christmasEve.readings.find(({ kind }) => kind === 'psalm').paragraphs);
+  const forms = queryDay(bundled, '2027-03-15').day.forms;
+  assert.deepEqual(forms.map(({ id }) => id), ['dia', 'facultativas-da-semana']);
+  assert.equal(forms[1].readings.at(-1).reference, 'Jo 11,1-45');
+  const short = readingsFor('2027-02-02').at(-1).relatedReferences;
+  assert.deepEqual(short, [{ reference: 'Lc 2,22-32', label: 'Forma breve' }]);
+  const pending = readingsFor('2027-03-01').find(({ kind }) => kind === 'psalm');
+  assert.equal(pending.referenceStatus, 'a_conferir');
+  assert.equal(pending.reference, 'Sl 41(42),2.3;Sl 42(43),3.4');
+  assert.equal(pending.response, 'R. 41[42],3');
+  assert.equal(pending.paragraphs, null);
   assert.equal(queryDay(bundled, '2027-11-28').status, 'fora_da_cobertura');
-  assert.throws(() => validateForBundle(bundled, { from: '2026-12-11', to: '2026-12-14' }), /2026-12-12.*ausente/);
+  assert.doesNotThrow(() => validateForBundle(bundled, bundled.coverage));
   const vigil = queryDay(bundled, '2027-03-27').day.forms[0];
   assert.equal(vigil.name, 'Vigília Pascal na Noite Santa');
   assert.equal(vigil.readings.length, 17);

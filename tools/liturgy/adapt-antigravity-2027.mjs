@@ -22,7 +22,7 @@ const liturgicalIndex = 'https://catholic-resources.org/Lectionary/';
 const sundayIndex = liturgicalIndex + '1998USL-OrdB.htm';
 const adventIndex = liturgicalIndex + '1998USL-Adv-Weekdays.htm';
 const weekdayIndex = liturgicalIndex + '1998USL-Ord-Weekdays1.htm';
-const rankLabels = {
+export const rankLabels = {
   Domingo: ['domingo', 'Domingo'],
   Feria: ['feria', 'Féria'],
   'Feria privilegiada': ['feria', 'Féria privilegiada'],
@@ -35,7 +35,7 @@ const rankLabels = {
   'Triduo Pascal': [null, 'Tríduo Pascal'],
   Comemoracao: [null, 'Comemoração'],
 };
-const seasons = {
+export const seasons = {
   Advento: ['advento', 'Advento'],
   'Tempo do Natal': ['natal', 'Tempo do Natal'],
   'Tempo Comum': ['tempo_comum', 'Tempo Comum'],
@@ -44,7 +44,7 @@ const seasons = {
   'Triduo Pascal': ['triduo', 'Tríduo Pascal'],
   'Tempo Pascal': ['pascoa', 'Tempo Pascal'],
 };
-const colors = { roxo: 'violet', branco: 'white', rosa: 'rose', vermelho: 'red', verde: 'green' };
+export const colors = { roxo: 'violet', branco: 'white', rosa: 'rose', vermelho: 'red', verde: 'green' };
 const accents = {
   'Terca-feira': 'Terça-feira', 'Sabado': 'Sábado', Familia: 'Família',
   Conceicao: 'Conceição', Estevao: 'Estêvão', protomartir: 'protomártir',
@@ -63,7 +63,7 @@ const accents = {
   Rodriguez: 'Rodríguez', Septimo: 'Sétimo',
 };
 
-function displayTitle(title) {
+export function displayTitle(title) {
   return title.replace(/[A-Za-z]+(?:-feira)?/g, (word) => accents[word] ?? word)
     .replace(/(\d+)([oa])\b/g, (_, number, suffix) => number + (suffix === 'o' ? 'º' : 'ª'));
 }
@@ -99,7 +99,7 @@ function calendarDay(day, pilot) {
   };
 }
 
-function reading(kind, title, reference) {
+export function reading(kind, title, reference) {
   const parsed = parseReference(reference);
   assert.ok(parsed, 'Referência inválida: ' + reference);
   const pair = parsed.psalmNumbers;
@@ -264,7 +264,7 @@ export function adaptAntigravity2027(calendar, sundays, weekdays, pilot) {
   return { calendarData, liturgy, summary };
 }
 
-function writeCatalog(path, envelope, entries, field, delimiters) {
+export function writeCatalog(path, envelope, entries, field, delimiters) {
   // Um registro por linha permite comparar as datas do pacote com o arquivo de origem.
   const header = JSON.stringify(envelope, null, 2).replace(/\n\}$/, ',');
   writeFileSync(path, header + '\n  "' + field + '": ' + delimiters[0] + '\n' +
@@ -280,6 +280,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const pilot = read(new URL('./manifests/piloto-2026-12-13_14.json', import.meta.url));
   const { calendarData, liturgy, summary } = adaptAntigravity2027(...inputs, pilot);
   if (args.includes('--write')) {
+    const liturgyFile = new URL('../../src/liturgy/data.json', import.meta.url);
+    const currentLiturgy = read(liturgyFile);
+    assert.ok(!currentLiturgy.sources.some(({ verses }) => Object.keys(verses).length) &&
+      currentLiturgy.days.length <= liturgy.days.length,
+    'A base Antigravity não pode sobrescrever o acervo integrado. Use o integrador aditivo do lote CNBB.');
     const { days, ...calendarEnvelope } = calendarData;
     const calendarFile = new URL('../../src/breviario/current-calendar-data.json', import.meta.url);
     const values = Object.entries(days).map(([key, value]) => '    ' + JSON.stringify(key) + ': ' + JSON.stringify(value));
@@ -287,7 +292,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     writeFileSync(calendarFile, '{\n  "brisaCurrentCalendar": {\n' + header +
       ',\n    "days": {\n' + values.map((line) => '  ' + line).join(',\n') + '\n    }\n  }\n}\n');
     const { days: readings, ...envelope } = liturgy;
-    writeCatalog(new URL('../../src/liturgy/data.json', import.meta.url), envelope,
+    writeCatalog(liturgyFile, envelope,
       readings.map((day) => '    ' + JSON.stringify(day)), 'days', ['[', ']']);
   }
   console.log(JSON.stringify({ calendarDays: Object.keys(calendarData.days).length, ...summary, noReferences: 364 - summary.days }));

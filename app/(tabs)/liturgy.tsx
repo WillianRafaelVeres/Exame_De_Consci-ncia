@@ -108,9 +108,9 @@ function DayReadings({ day }: { day: ResolvedDay }) {
       <View style={[styles.dayCard, { borderColor: colors.purpleSoft, backgroundColor: colors.cardSoft }]}>
         <Text style={[styles.calendarLabel, { color: colors.purpleSoft }]}>Calendário Romano atual</Text>
         <View style={styles.metaRow}>
-          <View style={[styles.swatch, { backgroundColor: colorSwatches[day.color], borderColor: colors.purpleSoft }]} />
+          {day.color && <View style={[styles.swatch, { backgroundColor: colorSwatches[day.color], borderColor: colors.purpleSoft }]} />}
           <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            {[colorNames[day.color], day.rank, day.season].join(' · ')}
+            {[day.color && colorNames[day.color], day.rank, day.season].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <Text accessibilityRole="header" style={[styles.dayTitle, { color: colors.textPrimary }]}>{day.title}</Text>
@@ -148,7 +148,7 @@ function DayReadings({ day }: { day: ResolvedDay }) {
             <Text accessibilityRole="header" style={[styles.readingTitle, { color: colors.textPrimary }]}>{reading.title}</Text>
             <Text style={[styles.reference, { color: colors.purpleSoft }]}>{reading.reference}</Text>
             {reading.response && (
-              <Text style={[styles.reference, { color: colors.purpleSoft }]}>{'Resposta: ' + reading.response}</Text>
+              <Text style={[styles.reference, { color: colors.purpleSoft }]}>{/^R\.?\s/i.test(reading.response) ? reading.response : 'Resposta: ' + reading.response}</Text>
             )}
             {reading.relatedReferences?.map(({ label, reference }) => (
               <Text key={reference} style={[styles.reference, { color: colors.purpleSoft }]}>{label + ' · ' + reference}</Text>

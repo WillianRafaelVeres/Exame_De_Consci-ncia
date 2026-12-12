@@ -6,6 +6,7 @@ export type LiturgicalColor = typeof liturgicalColors[number];
 type ReadingKind = typeof readingKinds[number];
 type Review = 'conferido' | 'pendente';
 type PsalmNumbering = 'vulgate' | 'hebrew';
+type ReferenceStatus = 'a_conferir';
 
 // Uma edição de texto. Os versículos ficam na fonte, para duas edições nunca se misturarem.
 export type TextSource = {
@@ -26,6 +27,7 @@ export type TextSource = {
 export type RelatedReference = {
   label: 'Forma breve' | 'Alternativa' | 'Continuação';
   reference: string;
+  referenceStatus?: ReferenceStatus;
   psalm?: { vulgate: number; hebrew: number };
   canticle?: boolean;
 };
@@ -34,6 +36,7 @@ export type Reading = {
   kind: ReadingKind;
   title: string;
   reference: string;
+  referenceStatus?: ReferenceStatus;
   response?: string;
   relatedReferences?: readonly RelatedReference[];
   // Texto: ausente quando só a referência é conhecida.
@@ -58,7 +61,7 @@ export type MassForm = {
 export type LiturgicalDay = {
   date: string;
   title: string;
-  color: LiturgicalColor;
+  color: LiturgicalColor | null;
   rank: string;
   season: string;
   forms: readonly MassForm[];
@@ -80,6 +83,7 @@ export type ResolvedReading = {
   kind: ReadingKind;
   title: string;
   reference: string;
+  referenceStatus?: ReferenceStatus;
   response?: string;
   relatedReferences?: readonly RelatedReference[];
   paragraphs: string[] | null;
@@ -158,6 +162,8 @@ export function parseReference(reference: string): ParsedReference | null {
   const clean = reference
     .replace(/[\u2012-\u2015\u2212]/g, '-')
     .replace(/^\s*cf\.\s*/i, '')
+    .replace(/^C[âa]nt\.?:\s*/i, '')
+    .replace(/(\d[a-z]{0,4})\s+e\s+(?=\d)/g, '$1.')
     .replace(annotation, '')
     .trim();
   const psalm = /^(?:Sl\.?|Salmo)\s*([0-9]{1,3})[AB]?\s*(?:\(\s*([0-9]{1,3})[AB]?\s*\))?[AB]?\s*,(.+)$/i.exec(clean);
@@ -244,8 +250,9 @@ export function sourceCanBeShown(source: TextSource): boolean {
 }
 
 function resolveReading(reading: Reading, sources: readonly TextSource[]): ResolvedReading {
-  const { kind, title, reference, response, relatedReferences } = reading;
-  const base = { kind, title, reference, response, relatedReferences, paragraphs: null, source: null };
+  const { kind, title, reference, referenceStatus, response, relatedReferences } = reading;
+  const base = { kind, title, reference, referenceStatus, response, relatedReferences, paragraphs: null, source: null };
+  if (referenceStatus === 'a_conferir') return base;
   try {
     const source = sources.find(({ id }) => id === reading.sourceId);
     if (!source || !reading.paragraphs?.length || !sourceCanBeShown(source)) return base;

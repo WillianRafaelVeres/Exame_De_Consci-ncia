@@ -150,7 +150,14 @@ test('calendário empacotado tem 364 datas e preserva as cinco referências bras
   assert.match(calendar('2027-10-12').day.principal.title.value, /Conceição Aparecida/);
   assert.equal(calendar('2026-12-14').day.principal.title.value, 'São João da Cruz, presbítero e doutor');
   assert.equal(calendar('2027-02-10').day.seasonWeek.status, 'nao_se_aplica');
-  assert.equal(calendar('2026-12-17').day.principal.title.status, 'nao_confirmado');
+  assert.equal(calendar('2026-12-17').day.principal.title.status, 'derivado');
+  assert.equal(calendar('2026-12-17').day.principal.rank.value, 'feria');
+  assert.equal(calendar('2026-12-12').day.principal.rank.value, 'festa');
+  const carmo = calendar('2027-07-16').day.principal;
+  assert.match(carmo.title.value, /Monte Carmelo/);
+  assert.equal(carmo.title.status, 'conferido');
+  assert.equal(carmo.rank.value, 'festa');
+  assert.equal(carmo.colors.status, 'nao_confirmado');
   assert.equal(calendar('2026-12-17').day.optional, null);
   assert.equal(calendar('2026-11-28').kind, 'fora_da_cobertura');
   assert.equal(calendar('2027-11-28').kind, 'fora_da_cobertura');

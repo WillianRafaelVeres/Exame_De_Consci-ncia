@@ -24,7 +24,7 @@ node tools/expo/private-exam-flow.mjs
 
 O roteiro abre `/breviario` no Metro e passa pela configuração inicial para chegar ao Início. Essa entrada recebe os cabeçalhos que habilitam o SQLite Web. A rota raiz do Metro pode entregar o HTML fora do middleware que aplica esses cabeçalhos. `BRISA_WEB_ORIGIN` aceita outra porta local e `BRISA_WEB_ENTRY` aceita outro caminho no mesmo servidor. O teste interrompe a execução se o documento de entrada não estiver isolado.
 
-O percurso inclui Ajustes com tamanho Extra, alternância dos calendários, Completas e retorno ao Confiteor na data escolhida, leitura para a confissão, o piloto de referências da Liturgia e datas sem cobertura, seleção de idioma na Biblioteca e sessões de 5, 15 e 20 mistérios. Depois de carregar os arquivos locais, o teste desliga a rede do navegador e simula a perda e retomada de visibilidade. As verificações offline passam pelo Início, Ofício, Liturgia, Biblioteca e Rosário em PNG. A execução termina com a auditoria dos valores fictícios e dos destinos de rede observados.
+O percurso inclui Ajustes com tamanho Extra, alternância dos calendários, Completas e retorno ao Confiteor na data escolhida, leitura para a confissão, as referências, o texto parcial e os limites da cobertura da Liturgia, seleção de idioma na Biblioteca e sessões de 5, 15 e 20 mistérios. Depois de carregar os arquivos locais, o teste desliga a rede do navegador e simula a perda e retomada de visibilidade. As verificações offline passam pelo Início, Ofício, Liturgia, Biblioteca e Rosário em PNG. A execução termina com a auditoria dos valores fictícios e dos destinos de rede observados.
 
 O segundo roteiro testa o Exame e a Confissão protegidos com armazenamento em memória, injetado somente na aba descartável. A prévia normal continua sem armazenamento privado.
 
@@ -37,7 +37,9 @@ node tools/breviario/app/testar_repositorio.mjs --amostra 80
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/breviario/app/check-current-calendar.mjs
 ```
 
-O calendário brasileiro de 2027 e as referências parciais da Liturgia são gerados por `tools/liturgy/adapt-antigravity-2027.mjs`. Passe como argumento a pasta dos três arquivos da entrega. O comando valida e informa os totais. Acrescente `--write` para atualizar os dois JSONs do app depois da validação. O Ofício de 1962 continua no seu banco próprio.
+A base do calendário brasileiro de 2027 é gerada por `tools/liturgy/adapt-antigravity-2027.mjs`, com a pasta dos três arquivos da entrega Antigravity. O lote complementar entra com `tools/liturgy/integrate-cnbb-2027.mjs LOTE CAPTURAS BASE_ANTIGRAVITY`, a partir dos pacotes existentes. Esse comando valida o resultado e lista as divergências. O Ofício de 1962 continua no seu banco próprio.
+
+Depois da importação de Figueiredo, use `tools/liturgy/reuse-reviewed-figueiredo.mjs DE A FARINHA_EPUB` para conferir reaproveitamentos no intervalo. O comando reaproveita somente leituras já integradas, com a mesma referência e versículos conferidos novamente no EPUB. Nos dois comandos do lote novo, `--write` grava o resultado validado.
 
 ## Exportação do Expo para Android
 

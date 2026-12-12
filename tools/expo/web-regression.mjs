@@ -279,13 +279,15 @@ try {
   await verifyHome('Completas');
   info('Exame para a confissão em 23 etapas e retorno à preparação, com perfil vazio');
 
+  const noText = 'Só as referências nesta data. O texto das leituras ainda não está disponível.';
+  const partialText = 'Leituras incompletas nesta data. Algumas mostram só a referência.';
   async function verifyLiturgy(today, tomorrow, currentHour) {
     await openTab('Liturgia', 'Liturgia Diária');
     await visibleText(today).waitFor();
-    await heading('Leituras indisponíveis').waitFor();
+    await visibleText(noText).waitFor();
     await tap('Próximo dia');
     await visibleText(tomorrow).waitFor();
-    await heading('Leituras indisponíveis').waitFor();
+    await visibleText(noText).waitFor();
     await tap(/^Voltar para hoje/);
     await visibleText(today).waitFor();
     await back();
@@ -294,9 +296,7 @@ try {
 
   await verifyLiturgy(/17 de dezembro de 2026/, /18 de dezembro de 2026/, 'Completas');
   await openTab('Liturgia', 'Liturgia Diária');
-  const noText = 'Só as referências nesta data. O texto das leituras ainda não está disponível.';
-  const partialText = 'Leituras incompletas nesta data. Algumas mostram só a referência.';
-  await visibleText('As referências desta data ainda não foram conferidas.').waitFor();
+  await visibleText('Mt 1,1-17').waitFor();
   for (let step = 0; step < 3; step++) await tap('Dia anterior');
   await visibleText(/14 de dezembro de 2026/).waitFor();
   await heading('São João da Cruz, presbítero e doutor').waitFor();
@@ -315,7 +315,8 @@ try {
   await visibleText(/Digitalização do Scriptura/).waitFor();
   assert.equal(await visibleText(/fictícia|texto inventado/i).count(), 0);
   await tap('Dia anterior');
-  await heading('Leituras indisponíveis').waitFor();
+  await visibleText('Gl 4,4-7').waitFor();
+  await visibleText(partialText).waitFor();
   await tap(/^Voltar para hoje/);
   await visibleText(/17 de dezembro de 2026/).waitFor();
   await back();
@@ -326,7 +327,7 @@ try {
   await heading('3ª leitura do Antigo Testamento (obrigatória)').waitFor();
   await visibleText('Forma breve · Gn 1,1.26-31a').waitFor();
   await visibleText('Mc 16,1-7').waitFor();
-  await visibleText(noText).waitFor();
+  await visibleText(partialText).waitFor();
   await back();
   await page.clock.setSystemTime(new Date('2027-11-29T00:10:00Z'));
   await openTab('Liturgia', 'Liturgia Diária');
@@ -334,7 +335,7 @@ try {
   await visibleText('Período do acervo: 29/11/2026 a 27/11/2027.').waitFor();
   await back();
   await page.clock.setSystemTime(new Date('2026-12-18T00:10:00Z'));
-  info('Liturgia: piloto, lacuna dentro do período, Vigília Pascal e limite do acervo');
+  info('Liturgia: piloto, novas referências, Vigília Pascal e limite do acervo');
 
   async function setVisibility(state) {
     await page.evaluate((value) => {
