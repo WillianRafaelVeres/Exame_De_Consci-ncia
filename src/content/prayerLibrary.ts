@@ -1,10 +1,16 @@
 import { contritionPrayer, openingPrayer } from './examPrayers';
+import {
+  hasProvenPermission, hasProvenSource, isPublishable, screenApprovedIds, versionRecords, type VersionRecord,
+} from './prayerRecords';
 import { rosaryAngelus, rosaryOffering, rosaryThanksgiving, salveRainhaParagraphs, signOfTheCross } from './rosaryPrayers';
 
-type Variant = {
+type Reading = { edition: string; paragraphs: readonly string[] };
+
+export type Variant = {
   id: string;
   label: string;
-  reading?: { edition: string; paragraphs: readonly string[] };
+  record: VersionRecord;
+  reading?: Reading; // presente só quando a versão pode ser publicada
 };
 
 export type LibraryPrayer = {
@@ -19,9 +25,16 @@ type Category = {
   prayers: readonly LibraryPrayer[];
 };
 
-const pending = (id: string, label = 'Português'): Variant => ({ id, label });
+// Toda versão passa por aqui: texto sem direito de publicação não chega à tela.
+function version(id: string, label: string, reading?: Reading): Variant {
+  const record = versionRecords[id];
+  if (!record) throw new Error('Versão sem registro: ' + id);
+  const publish = reading && isPublishable(id, record, reading.paragraphs);
+  return publish ? { id, label, record, reading } : { id, label, record };
+}
+const pending = (id: string, label = 'Português'): Variant => version(id, label);
 const approved = (id: string, label: string, edition: string, paragraphs: readonly string[]): Variant =>
-  ({ id, label, reading: { edition, paragraphs } });
+  version(id, label, { edition, paragraphs });
 const prayer = (id: string, title: string, variants: Variant[] = [pending(id)]): LibraryPrayer => ({ id, title, variants });
 
 function bilingual(id: string, title: string, latinId: string, latinTitle: string): LibraryPrayer {
@@ -160,4 +173,33 @@ export function findPrayerCategory(value: string | undefined): Category | undefi
   const key = normalizeLabel(value);
   const id = legacyCategoryIds.get(key) ?? key;
   return prayerCategories.find((category) => category.id === id || normalizeLabel(category.title) === key);
+}
+
+const languageNames = { 'pt-BR': 'Português', la: 'Latim' } as const;
+
+// As duas linhas que a tela mostra sobre a versão escolhida: revisão e, abaixo, língua e fonte.
+// Situação da permissão e notas de pesquisa são internas: ficam no registro e na conferência.
+export function versionNotes({ record, reading }: Variant): { status: string; detail: string } {
+  const edition = record.source.status === 'conferida' && hasProvenSource(record)
+    ? record.source.edition
+    : 'fonte e edição ainda não confirmadas';
+  return {
+    status: reading ? 'Versão aprovada · ' + reading.edition : 'Esta versão está em revisão.',
+    detail: languageNames[record.language] + ' · ' + edition,
+  };
+}
+
+export type LaunchBlocker = { id: string; title: string; reasons: string[]; pendencies: readonly string[] };
+
+// Textos que o app já mostra e que não podem ir a lançamento como estão. As sete aprovadas contam
+// sempre: o Terço e o Exame as mostram sem passar pela Biblioteca.
+export function launchBlockers(categories = prayerCategories): LaunchBlocker[] {
+  return categories.flatMap((category) => category.prayers.flatMap((item) =>
+    item.variants.filter((variant) => variant.reading || screenApprovedIds.includes(variant.id)).flatMap(({ id, label, record }) => {
+      const reasons = [
+        !hasProvenSource(record) && 'fonte e edição não conferidas',
+        !hasProvenPermission(record) && 'permissão não comprovada',
+      ].filter((reason): reason is string => Boolean(reason));
+      return reasons.length ? [{ id, title: item.title + ' (' + label + ')', reasons, pendencies: record.pendencies }] : [];
+    })));
 }

@@ -374,6 +374,17 @@ try {
   await heading('Nossa Senhora').waitFor();
   await tap('Salve-Rainha');
   await visibleText(/^Salve, Rainha, Mãe de misericórdia/).waitFor();
+  await visibleText('Português · fonte e edição ainda não confirmadas').waitFor();
+  const salveVersions = named('group', 'Versões de Salve-Rainha');
+  const latinSalve = salveVersions.getByRole('button', { name: 'Latim · Salve Regina', exact: true });
+  await latinSalve.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await latinSalve.getAttribute('aria-pressed'), 'true');
+  await visibleText('Esta versão está em revisão.').waitFor();
+  await visibleText('Latim · fonte e edição ainda não confirmadas').waitFor();
+  assert.equal(await visibleText(/^Salve, Rainha, Mãe de misericórdia/).count(), 0);
+  await salveVersions.getByRole('button', { name: 'Português', exact: true }).click();
+  await visibleText(/^Salve, Rainha, Mãe de misericórdia/).waitFor();
   await back();
   await back();
   await rosary(traditionalRosary, 'png', { resume: true });
