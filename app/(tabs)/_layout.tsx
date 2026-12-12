@@ -31,7 +31,7 @@ export default function HomeStack() {
       <Stack.Screen name="rosary" options={{ title: 'Terço' }} />
       <Stack.Screen name="prayers" options={{ title: 'Orações' }} />
       <Stack.Screen name="breviario" options={{ title: 'Horas do dia' }} />
-      <Stack.Screen name="liturgy" options={{ title: 'Liturgia' }} />
+      <Stack.Screen name="liturgy" options={{ title: 'Liturgia Diária' }} />
       <Stack.Screen name="settings" options={{ headerShown: false }} />
       <Stack.Screen name="guide" options={{ title: 'Guia do exame' }} />
       <Stack.Screen name="sins" options={{ title: 'Cofre privado' }} />
