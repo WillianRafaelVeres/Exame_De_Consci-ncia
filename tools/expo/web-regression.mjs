@@ -165,6 +165,18 @@ try {
   await verifyHome('Completas');
   info('Primeira abertura, seis destinos no Início, Ajustes e tamanho Extra');
 
+  await tap('Cofre privado');
+  await heading('Cofre indisponível').waitFor();
+  assert.deepEqual(await page.getByRole('button').allTextContents(), ['Voltar']);
+  await setVisibility('hidden');
+  await heading('Cofre bloqueado').waitFor();
+  await setVisibility('visible');
+  await heading('Cofre indisponível').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.brisaRegressionAudit()), { accesses: [], intact: true });
+  await back();
+  await verifyHome('Completas');
+  info('Cofre indisponível na prévia, bloqueado ao suspender e chaves fictícias intactas');
+
   async function finishCommandments(lastAction) {
     for (let index = 1; index <= 10; index++) {
       await heading(index + 'º Mandamento').waitFor();

@@ -1,22 +1,10 @@
-/**
- * Contract for an authenticated device adapter. The adapter must encrypt before
- * writing to durable storage. This module handles session lifetime and migration
- * and has no filesystem, Keystore, backup, or network implementation.
- */
-export interface VaultStorage {
-  authenticate(signal: AbortSignal): Promise<VaultStorageSession | null>;
-}
+import type { VaultCycle, VaultPurpose, VaultStorage, VaultStorageSession } from './storageContract';
 
-export interface VaultStorageSession {
-  /** A unique authenticated handle. Closing it must revoke access synchronously and must not throw. */
-  close(): void;
-  readImport(signal: AbortSignal): Promise<string | null>;
-  /**
-   * An atomic and durable compare-and-replace. Honor revocation before commit.
-   * If interrupted after commit, leave the complete replacement readable.
-   */
-  replaceImport(expected: string | null, replacement: string, signal: AbortSignal): Promise<boolean>;
-}
+export type VaultDiscardConfirmation = {
+  /** Valid once and only for the freshly authenticated session. */
+  confirm(): Promise<void>;
+  cancel(): void;
+};
 
 const legacyCollections = {
   'custodia:sins': 'array',
@@ -46,7 +34,9 @@ export class VaultOperationError extends Error {
   }
 }
 
-export type VaultStatus = 'unavailable' | 'suspended' | 'locked' | 'authenticating' | 'unlocked' | 'error';
+export type VaultStatus =
+  | 'unavailable' | 'suspended' | 'locked' | 'authenticating' | 'unlocked' | 'error'
+  | 'confirming-discard' | 'discarding' | 'discard-pending';
 
 export interface VaultClock {
   now(): number;
@@ -64,7 +54,10 @@ const monotonicClock: VaultClock = {
 };
 
 type State = {
+  purpose: VaultPurpose;
   controller: AbortController;
+  cycle?: VaultCycle;
+  discardStarted?: boolean;
   connection?: VaultStorageSession;
   attempt?: Promise<boolean>;
   deadline?: number;
@@ -111,6 +104,7 @@ export class VaultOperations {
   #state: State | null = null;
   #foreground: boolean;
   #status: VaultStatus;
+  #discardTarget: string | null = null;
   #revocationFailed = false;
   #revoking = false;
   readonly #listeners = new Set<() => void>();
@@ -142,7 +136,7 @@ export class VaultOperations {
 
   get unlocked(): boolean {
     const state = this.#state;
-    return !!state?.connection && this.#remaining(state) !== null;
+    return state?.purpose === 'access' && state.cycle?.phase === 'open' && this.#remaining(state) !== null;
   }
 
   setForeground(active: boolean): void {
@@ -153,24 +147,49 @@ export class VaultOperations {
   }
 
   unlock(): Promise<boolean> {
-    if (!this.#storage || !this.#foreground || this.#revocationFailed || this.#revoking) return Promise.resolve(false);
+    if (!this.#storage || !this.#canAuthenticate() || this.#discardTarget || this.#state?.purpose === 'discard') {
+      return Promise.resolve(false);
+    }
     if (this.unlocked) return Promise.resolve(true);
     if (this.#revocationFailed) return Promise.resolve(false);
     if (this.#state?.attempt) return this.#state.attempt;
+    return this.#startAuthentication('access', this.#storage).attempt;
+  }
 
+  async authenticateForDiscard(): Promise<VaultDiscardConfirmation | null> {
     const storage = this.#storage;
-    const state: State = { controller: new AbortController() };
+    if (!storage || !this.#canAuthenticate() || this.#state?.purpose === 'discard') return null;
+
+    // Never reuse an access session as permission for a destructive operation.
+    this.#close('locked');
+    if (!this.#canAuthenticate() || this.#state) return null;
+    const { state, attempt } = this.#startAuthentication('discard', storage);
+    if (!await attempt || this.#remaining(state) === null) return null;
+    return {
+      confirm: () => this.#discardCycle(state),
+      cancel: () => {
+        if (this.#state === state && !state.discardStarted) this.lock();
+      },
+    };
+  }
+
+  #canAuthenticate(): boolean {
+    return this.#foreground && !this.#revocationFailed && !this.#revoking;
+  }
+
+  #startAuthentication(purpose: VaultPurpose, storage: VaultStorage) {
+    const state: State = { purpose, controller: new AbortController() };
     this.#state = state;
     const attempt = Promise.resolve().then(() => this.#authenticate(state, storage));
     state.attempt = attempt;
     this.#publish('authenticating');
-    return attempt;
+    return { state, attempt };
   }
 
   async #authenticate(state: State, storage: VaultStorage): Promise<boolean> {
     if (this.#state !== state) return false;
     try {
-      const connection = await storage.authenticate(state.controller.signal);
+      const connection = await storage.authenticate(state.controller.signal, state.purpose);
       if (this.#state !== state) {
         try {
           connection?.close();
@@ -186,6 +205,19 @@ export class VaultOperations {
       }
 
       state.connection = connection;
+      const cycle = connection.cycle;
+      if (!cycle || typeof cycle.id !== 'string' || !cycle.id.trim() ||
+          !['open', 'discard-pending', 'discarded'].includes(cycle.phase) ||
+          (this.#discardTarget !== null && cycle.id !== this.#discardTarget)) {
+        throw new VaultOperationError('storage-failed');
+      }
+      state.cycle = { id: cycle.id, phase: cycle.phase };
+      if (cycle.phase === 'discard-pending') this.#discardTarget = cycle.id;
+      if (state.purpose === 'access' && cycle.phase !== 'open') {
+        this.lock();
+        return false;
+      }
+
       const now = this.#clock.now();
       const deadline = now + this.#autoLockMs;
       if (!Number.isFinite(now) || !Number.isFinite(deadline) || deadline <= now) {
@@ -194,7 +226,7 @@ export class VaultOperations {
       state.lastTick = now;
       state.deadline = deadline;
       this.#schedule(state, this.#autoLockMs);
-      this.#publish('unlocked');
+      this.#publish(state.purpose === 'access' ? 'unlocked' : 'confirming-discard');
       return this.#state === state;
     } catch {
       if (this.#state !== state) return false;
@@ -210,7 +242,8 @@ export class VaultOperations {
   #closedStatus(next: 'locked' | 'error'): VaultStatus {
     if (!this.#foreground) return 'suspended';
     if (!this.#storage) return 'unavailable';
-    return this.#revocationFailed ? 'error' : next;
+    if (this.#revocationFailed || next === 'error') return 'error';
+    return this.#discardTarget === null ? 'locked' : 'discard-pending';
   }
 
   #publish(status: VaultStatus): void {
@@ -332,11 +365,40 @@ export class VaultOperations {
     }
   }
 
+  async #discardCycle(state: State): Promise<void> {
+    const cycle = state.cycle;
+    const connection = state.connection;
+    if (!connection || !cycle || state.purpose !== 'discard' || state.discardStarted || this.#remaining(state) === null) {
+      throw new VaultOperationError('locked');
+    }
+
+    state.discardStarted = true;
+    this.#discardTarget = cycle.id;
+    this.#publish('discarding');
+    const access = this.#guarded(state, connection);
+    if (cycle.phase !== 'discarded') {
+      await access.call((session, signal) => session.sealCycleForDiscard(signal));
+      await access.call((session, signal) => session.completeCycleDiscard(signal));
+    }
+    await access.call(async (session, signal) => {
+      const receipt = await session.verifyCycleDiscard(signal);
+      if (receipt?.cycleId !== cycle.id || receipt.keyUnavailable !== true || receipt.artifactsCleared !== true) {
+        throw new VaultOperationError('storage-failed');
+      }
+    });
+    access.ensureCurrent();
+    this.#discardTarget = null;
+    this.lock();
+  }
+
   #access() {
     const state = this.#state;
     const connection = state?.connection;
-    if (!state || !connection || this.#remaining(state) === null) throw new VaultOperationError('locked');
+    if (!state || !connection || !this.unlocked) throw new VaultOperationError('locked');
+    return this.#guarded(state, connection);
+  }
 
+  #guarded(state: State, connection: VaultStorageSession) {
     const ensureCurrent = () => {
       if (state.controller.signal.aborted || this.#remaining(state) === null) {
         throw new VaultOperationError('locked');

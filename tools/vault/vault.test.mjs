@@ -55,14 +55,26 @@ function createVault(adapter, options = {}) {
   return new VaultOperations(adapter, { clock: fakeClock(), ...options });
 }
 
-// Deliberately only a memory test double. No app code imports this file.
-function mockAdapter({ beforeAuthentication, beforeRead, beforeReplace, afterCommit, deny = false } = {}) {
+const openCycle = Object.freeze({ id: 'fixture-cycle-1', phase: 'open' });
+
+// This double models durable transitions in memory. It contains no cryptography.
+function mockAdapter({
+  beforeAuthentication, beforeRead, beforeReplace, afterCommit, deny = false,
+  beforeSeal, afterSeal, afterKeyRemoval, afterDiscard, beforeVerification, mapReceipt,
+} = {}) {
   let value = null;
   let writes = 0;
   let closes = 0;
+  let phase = 'open';
+  let keyAvailable = true;
+  let derived = 'Derivação fictícia';
+  let keyRemovals = 0;
+  let cycleId = openCycle.id;
+  const purposes = [];
   const adapter = {
-    async authenticate(signal) {
-      await beforeAuthentication?.();
+    async authenticate(signal, purpose) {
+      purposes.push(purpose);
+      await beforeAuthentication?.(purpose);
       if (deny) return null;
       let closed = false;
       const active = (operationSignal) => {
@@ -70,33 +82,84 @@ function mockAdapter({ beforeAuthentication, beforeRead, beforeReplace, afterCom
         if (closed || signal.aborted) throw new Error('revoked');
       };
 
+      const boundId = cycleId;
+      const data = (operationSignal) => {
+        active(operationSignal);
+        if (phase !== 'open' || cycleId !== boundId || purpose !== 'access') throw new Error('sealed');
+      };
+      const disposal = (operationSignal) => {
+        active(operationSignal);
+        if (cycleId !== boundId || purpose !== 'discard') throw new Error('wrong target');
+      };
+
       return {
+        cycle: { id: boundId, phase },
         close() {
           if (closed) return;
           closed = true;
           closes++;
         },
         async readImport(operationSignal) {
-          active(operationSignal);
+          data(operationSignal);
           await beforeRead?.(value);
-          active(operationSignal);
+          data(operationSignal);
           return value;
         },
         async replaceImport(expected, replacement, operationSignal) {
-          active(operationSignal);
+          data(operationSignal);
           await beforeReplace?.();
-          active(operationSignal);
+          data(operationSignal);
           if (value !== expected) return false;
           value = replacement;
           writes++;
           await afterCommit?.(writes);
           return true;
         },
+        async sealCycleForDiscard(operationSignal) {
+          disposal(operationSignal);
+          await beforeSeal?.();
+          disposal(operationSignal);
+          if (phase === 'open') phase = 'discard-pending';
+          await afterSeal?.();
+        },
+        async completeCycleDiscard(operationSignal) {
+          disposal(operationSignal);
+          if (phase !== 'discard-pending') throw new Error('not sealed');
+          if (keyAvailable) {
+            keyAvailable = false;
+            keyRemovals++;
+          }
+          await afterKeyRemoval?.();
+          disposal(operationSignal);
+          value = null;
+          derived = null;
+          phase = 'discarded';
+          await afterDiscard?.();
+        },
+        async verifyCycleDiscard(operationSignal) {
+          disposal(operationSignal);
+          await beforeVerification?.();
+          disposal(operationSignal);
+          const receipt = phase === 'discarded' && !keyAvailable && value === null && derived === null
+            ? { cycleId: boundId, keyUnavailable: true, artifactsCleared: true }
+            : null;
+          return mapReceipt ? mapReceipt(receipt) : receipt;
+        },
       };
     },
   };
 
-  return { adapter, value: () => value, writes: () => writes, closes: () => closes };
+  return {
+    adapter, value: () => value, writes: () => writes, closes: () => closes, purposes,
+    inspect: () => ({ phase, keyAvailable, derived, keyRemovals }),
+    startNextCycle() {
+      assert.equal(phase, 'discarded');
+      cycleId = 'fixture-cycle-2';
+      phase = 'open';
+      keyAvailable = true;
+      derived = 'Segunda derivação fictícia';
+    },
+  };
 }
 
 test('Expo preview denies private and unknown keys at the storage boundary', () => {
@@ -289,7 +352,7 @@ test('lock scheduled immediately after a read resolves prevents publication', as
   const verified = JSON.stringify({ version: 1, phase: 'verified', snapshot: fixture });
   const vault = createVault({
     async authenticate() {
-      return { close() {}, readImport: () => gate.promise };
+      return { cycle: openCycle, close() {}, readImport: () => gate.promise };
     },
   });
   await vault.unlock();
@@ -302,7 +365,7 @@ test('lock scheduled immediately after a read resolves prevents publication', as
 test('an adapter close failure leaves the session locked and sanitizes the error', async () => {
   const vault = createVault({
     async authenticate() {
-      return { close() { throw new Error('DETALHE FICTÍCIO DO ADAPTADOR'); } };
+      return { cycle: openCycle, close() { throw new Error('DETALHE FICTÍCIO DO ADAPTADOR'); } };
     },
   });
   await vault.unlock();
@@ -497,7 +560,7 @@ test('close failure latches the error for the instance, including after foregrou
   const vault = createVault({
     async authenticate() {
       calls++;
-      return { close() { throw new Error('DETALHE FICTÍCIO DO ADAPTADOR'); } };
+      return { cycle: openCycle, close() { throw new Error('DETALHE FICTÍCIO DO ADAPTADOR'); } };
     },
   });
   await vault.unlock();
@@ -531,7 +594,7 @@ test('a late handle that fails to close also revokes the replacement session', a
         entered.resolve();
         return oldHandle.promise;
       }
-      return { close() { closed++; } };
+      return { cycle: openCycle, close() { closed++; } };
     },
   });
   const late = vault.unlock();
@@ -583,4 +646,242 @@ test('a read already in flight cannot publish at the deadline even if the timer 
   await read;
   assert.equal(vault.getSnapshot(), 'locked');
   assert.equal(fake.closes(), 1);
+});
+
+test('the preview cannot start an authenticated discard session', async () => {
+  const vault = createVault(null);
+  assert.equal(await vault.authenticateForDiscard(), null);
+  assert.equal(vault.getSnapshot(), 'unavailable');
+});
+
+test('discard requires fresh authentication and explicit confirmation before any changes', async () => {
+  const fake = mockAdapter();
+  const vault = createVault(fake.adapter);
+  await vault.unlock();
+  await vault.importLegacy(source);
+  const confirmation = await vault.authenticateForDiscard();
+  assert.deepEqual(fake.purposes, ['access', 'discard']);
+  assert.equal(fake.closes(), 1);
+  assert.equal(vault.getSnapshot(), 'confirming-discard');
+  assert.equal(await vault.unlock(), false);
+  await assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
+  await assert.rejects(vault.importLegacy(source), hasCode('locked'));
+  assert.equal(fake.inspect().phase, 'open');
+  confirmation.cancel();
+  await assert.rejects(confirmation.confirm(), hasCode('locked'));
+  assert.equal(await vault.unlock(), true);
+  assert.deepEqual(await vault.readImportedLegacy(), fixture);
+});
+
+test('verified discard locks the vault, clears current artifacts and leaves the legacy source intact', async () => {
+  const fake = mockAdapter();
+  const vault = createVault(fake.adapter);
+  await vault.unlock();
+  await vault.importLegacy(source);
+  const confirmation = await vault.authenticateForDiscard();
+  await confirmation.confirm();
+  assert.equal(vault.getSnapshot(), 'locked');
+  assert.equal(vault.unlocked, false);
+  assert.equal(fake.value(), null);
+  assert.deepEqual(fake.inspect(), { phase: 'discarded', keyAvailable: false, derived: null, keyRemovals: 1 });
+  assert.deepEqual(await source.capture(), fixture);
+  assert.equal(await vault.unlock(), false);
+  await assert.rejects(confirmation.confirm(), hasCode('locked'));
+
+  fake.startNextCycle();
+  assert.equal(await vault.unlock(), true);
+  assert.equal(await vault.readImportedLegacy(), null);
+  await assert.rejects(confirmation.confirm(), hasCode('locked'));
+  assert.equal(fake.inspect().keyAvailable, true);
+  assert.equal(fake.inspect().keyRemovals, 1);
+});
+
+test('only one confirmation can run, and cancellation loses effect once the operation has started', async () => {
+  const gate = deferred();
+  const started = deferred();
+  const fake = mockAdapter({ async beforeSeal() { started.resolve(); await gate.promise; } });
+  const vault = createVault(fake.adapter);
+  const confirmation = await vault.authenticateForDiscard();
+  const first = confirmation.confirm();
+  await started.promise;
+  assert.equal(vault.getSnapshot(), 'discarding');
+  assert.equal(await vault.unlock(), false);
+  assert.equal(await vault.authenticateForDiscard(), null);
+  await assert.rejects(confirmation.confirm(), hasCode('locked'));
+  confirmation.cancel();
+  assert.equal(vault.getSnapshot(), 'discarding');
+  gate.resolve();
+  await first;
+  assert.equal(fake.inspect().keyRemovals, 1);
+});
+
+test('background interruption after sealing blocks the old cycle after reauthentication and restart', async () => {
+  const gate = deferred();
+  const sealed = deferred();
+  let first = true;
+  const fake = mockAdapter({ async afterSeal() {
+    if (first) { first = false; sealed.resolve(); await gate.promise; }
+  } });
+  const vault = createVault(fake.adapter);
+  await vault.unlock();
+  await vault.importLegacy(source);
+  const confirmation = await vault.authenticateForDiscard();
+  const result = assert.rejects(confirmation.confirm(), hasCode('locked'));
+  await sealed.promise;
+  assert.equal(fake.inspect().phase, 'discard-pending');
+  assert.equal(fake.inspect().keyAvailable, true);
+  vault.setForeground(false);
+  assert.equal(vault.getSnapshot(), 'suspended');
+  gate.resolve();
+  await result;
+  vault.setForeground(true);
+  assert.equal(vault.getSnapshot(), 'discard-pending');
+
+  const restarted = createVault(fake.adapter);
+  assert.equal(await restarted.unlock(), false);
+  assert.equal(restarted.getSnapshot(), 'discard-pending');
+  await assert.rejects(restarted.readImportedLegacy(), hasCode('locked'));
+  const resume = await restarted.authenticateForDiscard();
+  await resume.confirm();
+  assert.equal(fake.inspect().phase, 'discarded');
+  assert.equal(fake.inspect().keyRemovals, 1);
+});
+
+test('interruption after simulated key removal resumes cleanup without removing the key twice', async () => {
+  let first = true;
+  const fake = mockAdapter({ afterKeyRemoval() {
+    if (first) { first = false; throw new Error('Falha fictícia durante a limpeza'); }
+  } });
+  const vault = createVault(fake.adapter);
+  await vault.unlock();
+  await vault.importLegacy(source);
+  const confirmation = await vault.authenticateForDiscard();
+  await assert.rejects(confirmation.confirm(), hasCode('storage-failed'));
+  assert.equal(vault.getSnapshot(), 'error');
+  assert.equal(await vault.unlock(), false);
+  assert.equal(fake.inspect().phase, 'discard-pending');
+  assert.equal(fake.inspect().keyAvailable, false);
+  assert.notEqual(fake.inspect().derived, null);
+  const resume = await vault.authenticateForDiscard();
+  await resume.confirm();
+  assert.equal(fake.inspect().keyRemovals, 1);
+  assert.equal(fake.inspect().derived, null);
+});
+
+test('a delayed autolock before the receipt suppresses success, allowing verified recovery', async () => {
+  const gate = deferred();
+  const finished = deferred();
+  let first = true;
+  const fake = mockAdapter({ async afterDiscard() {
+    if (first) { first = false; finished.resolve(); await gate.promise; }
+  } });
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock, autoLockMs: 50 });
+  const confirmation = await vault.authenticateForDiscard();
+  const result = assert.rejects(confirmation.confirm(), hasCode('locked'));
+  await finished.promise;
+  assert.equal(fake.inspect().phase, 'discarded');
+  clock.advance(50, false);
+  gate.resolve();
+  await result;
+  assert.equal(vault.getSnapshot(), 'discard-pending');
+  assert.equal(await vault.unlock(), false);
+
+  const restarted = createVault(fake.adapter);
+  assert.equal(await restarted.unlock(), false);
+  const recovery = await restarted.authenticateForDiscard();
+  await recovery.confirm();
+  assert.equal(restarted.getSnapshot(), 'locked');
+  assert.equal(fake.inspect().keyRemovals, 1);
+});
+
+test('a missing or inconsistent receipt fails closed without leaking adapter exceptions', async () => {
+  const invalidReceipts = [null, { cycleId: 'another-cycle', keyUnavailable: true, artifactsCleared: true },
+    { cycleId: openCycle.id, keyUnavailable: false, artifactsCleared: true },
+    { cycleId: openCycle.id, keyUnavailable: true, artifactsCleared: false }];
+  for (const invalid of invalidReceipts) {
+    let fail = true;
+    const fake = mockAdapter({ mapReceipt(receipt) { return fail ? invalid : receipt; } });
+    const vault = createVault(fake.adapter);
+    const confirmation = await vault.authenticateForDiscard();
+    await assert.rejects(confirmation.confirm(), (error) => hasCode('storage-failed')(error) && !error.cause);
+    assert.equal(vault.getSnapshot(), 'error');
+    assert.equal(await vault.unlock(), false);
+    await assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
+    fail = false;
+    const retry = await vault.authenticateForDiscard();
+    await retry.confirm();
+    assert.equal(vault.getSnapshot(), 'locked');
+  }
+});
+
+test('a failed seal does not touch the key and keeps ordinary access closed until resolution', async () => {
+  let first = true;
+  const fake = mockAdapter({ beforeSeal() {
+    if (first) { first = false; throw new Error('Falha fictícia antes de selar'); }
+  } });
+  const vault = createVault(fake.adapter);
+  const confirmation = await vault.authenticateForDiscard();
+  await assert.rejects(confirmation.confirm(), hasCode('storage-failed'));
+  assert.equal(fake.inspect().phase, 'open');
+  assert.equal(fake.inspect().keyRemovals, 0);
+  assert.equal(await vault.unlock(), false);
+  await (await vault.authenticateForDiscard()).confirm();
+  assert.equal(fake.inspect().keyRemovals, 1);
+});
+
+test('recovery refuses a different cycle without obtaining permission to discard it', async () => {
+  const fake = mockAdapter({ mapReceipt: () => null });
+  const vault = createVault(fake.adapter);
+  const confirmation = await vault.authenticateForDiscard();
+  await assert.rejects(confirmation.confirm(), hasCode('storage-failed'));
+  fake.startNextCycle();
+  await assert.rejects(vault.authenticateForDiscard(), hasCode('storage-failed'));
+  assert.equal(fake.inspect().phase, 'open');
+  assert.equal(fake.inspect().keyAvailable, true);
+  assert.equal(fake.inspect().keyRemovals, 1);
+});
+
+test('invalid lifecycle metadata prevents authorization', async () => {
+  for (const cycle of [undefined, { id: '', phase: 'open' }, { id: 'fixture', phase: 'unknown' }]) {
+    let closed = 0;
+    const vault = createVault({ async authenticate() { return { cycle, close() { closed++; } }; } });
+    await assert.rejects(vault.unlock(), hasCode('storage-failed'));
+    assert.equal(vault.getSnapshot(), 'error');
+    assert.equal(vault.unlocked, false);
+    await assert.rejects(vault.authenticateForDiscard(), hasCode('storage-failed'));
+    assert.equal(closed, 2);
+  }
+});
+
+test('foreground loss invalidates an unconfirmed discard, including after fresh access', async () => {
+  const fake = mockAdapter();
+  const vault = createVault(fake.adapter);
+  const confirmation = await vault.authenticateForDiscard();
+  vault.setForeground(false);
+  vault.setForeground(true);
+  assert.equal(await vault.unlock(), true);
+  await assert.rejects(confirmation.confirm(), hasCode('locked'));
+  confirmation.cancel();
+  assert.equal(vault.getSnapshot(), 'unlocked');
+  assert.equal(fake.inspect().phase, 'open');
+});
+
+test('manual lock during verification suppresses confirmation of a completed discard', async () => {
+  const gate = deferred();
+  const verifying = deferred();
+  const fake = mockAdapter({ async beforeVerification() {
+    verifying.resolve();
+    await gate.promise;
+  } });
+  const vault = createVault(fake.adapter);
+  const confirmation = await vault.authenticateForDiscard();
+  const result = assert.rejects(confirmation.confirm(), hasCode('locked'));
+  await verifying.promise;
+  assert.equal(fake.inspect().phase, 'discarded');
+  vault.lock();
+  gate.resolve();
+  await result;
+  assert.equal(vault.getSnapshot(), 'discard-pending');
+  assert.equal(await vault.unlock(), false);
 });
