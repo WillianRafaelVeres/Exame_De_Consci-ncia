@@ -28,7 +28,7 @@ try {
     const headers = response.headers();
     delete headers['content-encoding'];
     delete headers['content-length'];
-    const source = (await response.text()).replace(/(new [\w.$]+VaultOperations\()null(,\s*\{\s*foreground:\s*false\s*\})/g,
+    const source = (await response.text()).replace(/(new [\w.$]+VaultOperations\()(?:null|adapter)(,\s*\{\s*foreground:\s*false\s*\})/g,
       (_, before, after) => { injected++; return before + 'globalThis.brisaTestVault' + after; });
     await route.fulfill({ response, headers, body: source });
   });

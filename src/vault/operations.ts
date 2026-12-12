@@ -1,5 +1,8 @@
 import { decodeExamJournal, isExamEntry, isExamProfile, type ExamEntry, type ExamJournal, type PurposeReview } from './examJournal';
 import type { ExamProfile } from '../types';
+import {
+  emptyRosaryIntentions, isRosaryIntentionChanges, readRosaryIntentions, type RosaryIntentionsStore,
+} from './rosaryIntentions';
 import type { VaultCycle, VaultPurpose, VaultStorage, VaultStorageSession } from './storageContract';
 
 export type VaultDiscardConfirmation = {
@@ -431,6 +434,39 @@ export class VaultOperations {
       }
     }
     throw new VaultOperationError('storage-failed');
+  }
+
+  openRosaryIntentions(generation: number): RosaryIntentionsStore | null {
+    const state = this.#state;
+    if (!state?.connection || !generation || this.getAccessGeneration() !== generation) return null;
+    const access = this.#guarded(state, state.connection);
+    const read = () => access.call(async (connection, signal) => {
+      const raw = await connection.readRosaryIntentions(signal);
+      return { raw, intentions: readRosaryIntentions(raw) };
+    });
+
+    return {
+      async load() {
+        const { intentions } = await read();
+        access.ensureCurrent();
+        return intentions;
+      },
+      async save(changes) {
+        access.ensureCurrent();
+        if (!isRosaryIntentionChanges(changes)) throw new VaultOperationError('invalid-snapshot');
+        if (!Object.keys(changes).length) return;
+        const entered = Object.fromEntries(Object.entries(changes).map(([group, values]) => [group, [...values]]));
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const { raw, intentions } = await read();
+          const next = { ...(intentions ?? emptyRosaryIntentions()), ...entered };
+          const payload = JSON.stringify(next);
+          if (raw === payload) return;
+          const saved = await access.call((connection, signal) => connection.replaceRosaryIntentions(raw, payload, signal));
+          if (saved) return;
+        }
+        throw new VaultOperationError('storage-failed');
+      },
+    };
   }
 
   async #discardCycle(state: State): Promise<void> {

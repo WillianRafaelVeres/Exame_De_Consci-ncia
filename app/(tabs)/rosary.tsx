@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { Button } from '../../src/components/Button';
+import { useVault } from '../../src/context/VaultAuthContext';
 import { StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { typography } from '../../src/constants/typography';
@@ -27,12 +30,20 @@ export default function RosaryScreen() {
 
 function Intentions({ groups, initialGroup }: { groups: readonly RosaryMysteryKey[]; initialGroup: RosaryMysteryKey }) {
   const colors = useBrisaColors();
-  const store = useRosaryIntentionsStore();
+  const focused = useIsFocused();
+  const { vault, generation, status } = useVault();
+  const [error, setError] = useState(false);
+  const store = useRosaryIntentionsStore(focused);
+  const canUnlock = vault.available && focused && (status === 'locked' || status === 'error');
+  const unlock = async () => {
+    setError(false);
+    try { setError(!await vault.unlock()); } catch { setError(true); }
+  };
   if (store) {
     return (
       <>
         <Stack.Screen options={{ title: 'Intenções' }} />
-        <RosaryIntentionsForm store={store} groups={groups} initialGroup={initialGroup} />
+        <RosaryIntentionsForm key={generation} store={store} groups={groups} initialGroup={initialGroup} />
       </>
     );
   }
@@ -41,7 +52,10 @@ function Intentions({ groups, initialGroup }: { groups: readonly RosaryMysteryKe
       <Stack.Screen options={{ title: 'Intenções' }} />
       <View style={[styles.notice, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Intenções pessoais</Text>
-        <Text style={[styles.message, { color: colors.textSecondary }]}>{VAULT_UNAVAILABLE_MESSAGE}</Text>
+        <Text style={[styles.message, { color: colors.textSecondary }]}>
+          {vault.available ? (error ? 'Não foi possível abrir o Cofre.' : 'Abra o Cofre para consultar ou editar suas intenções.') : VAULT_UNAVAILABLE_MESSAGE}
+        </Text>
+        {canUnlock && <Button title="Desbloquear Cofre" onPress={() => void unlock()} />}
       </View>
     </View>
   );

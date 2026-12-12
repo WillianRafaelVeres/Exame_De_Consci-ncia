@@ -1,12 +1,14 @@
 // Test-only storage. The app does not import this module.
 export function createExamFixtureStorage(initial = null) {
   let payload = initial ? JSON.stringify(initial) : null;
+  let intentions = null;
   let phase = 'open';
   let writes = 0;
   let sealed = false;
   const cycleId = 'test-only-cycle';
   return {
     inspect: () => ({ payload, phase, writes }),
+    inspectIntentions: () => intentions,
     async authenticate(signal, purpose) {
       let closed = false;
       const ensure = (activeSignal, required) => {
@@ -27,6 +29,16 @@ export function createExamFixtureStorage(initial = null) {
           writes++;
           return true;
         },
+        async readRosaryIntentions(activeSignal) {
+          ensure(activeSignal, 'access');
+          return intentions;
+        },
+        async replaceRosaryIntentions(expected, replacement, activeSignal) {
+          ensure(activeSignal, 'access');
+          if (intentions !== expected) return false;
+          intentions = replacement;
+          return true;
+        },
         async sealCycleForDiscard(activeSignal) {
           ensure(activeSignal, 'discard');
           phase = 'discard-pending';
@@ -37,10 +49,11 @@ export function createExamFixtureStorage(initial = null) {
           if (!sealed) throw new Error('fixture-not-sealed');
           phase = 'discarded';
           payload = null;
+          intentions = null;
         },
         async verifyCycleDiscard(activeSignal) {
           ensure(activeSignal, 'discard');
-          return phase === 'discarded' && payload === null
+          return phase === 'discarded' && payload === null && intentions === null
             ? { cycleId, keyUnavailable: true, artifactsCleared: true } : null;
         },
       };

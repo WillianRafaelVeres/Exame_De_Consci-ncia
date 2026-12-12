@@ -19,7 +19,8 @@ export interface VaultStorage {
   /**
    * Require authentication for the requested purpose and bind the handle to one
    * cycle. An interrupted seal must be recovered or rejected before exposing
-   * access. Report pending/closed state without opening its data or a new cycle.
+   * access. Report pending or unverified closed state without opening a new cycle.
+   * A new cycle needs fresh access authentication after durable discard verification.
    */
   authenticate(signal: AbortSignal, purpose: VaultPurpose): Promise<VaultStorageSession | null>;
 }
@@ -40,6 +41,10 @@ export interface VaultStorageSession {
   readExamJournal(signal: AbortSignal): Promise<string | null>;
   /** Same atomicity, encryption and revocation guarantees as replaceImport. */
   replaceExamJournal(expected: string | null, replacement: string, signal: AbortSignal): Promise<boolean>;
+
+  /** Intenções pessoais da sessão e do ciclo ativos. Sem chaves do armazenamento público. */
+  readRosaryIntentions(signal: AbortSignal): Promise<string | null>;
+  replaceRosaryIntentions(expected: string | null, replacement: string, signal: AbortSignal): Promise<boolean>;
 
   /**
    * Durably seal the bound cycle before any destructive step and deny reads and

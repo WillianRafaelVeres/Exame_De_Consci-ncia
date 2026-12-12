@@ -9,7 +9,10 @@ import {
 } from '../content/rosary';
 import { mysteryLabels } from '../content/rosarySchedule';
 import { useBrisaColors } from '../services/brisaPreferences';
-import type { RosaryIntentions, RosaryIntentionsStore } from '../vault/rosaryIntentionsPort';
+import {
+  emptyRosaryIntentions, ROSARY_INTENTION_LIMIT, type RosaryIntentionChanges,
+  type RosaryIntentions, type RosaryIntentionsStore,
+} from '../vault/rosaryIntentions';
 
 type Props = {
   store: RosaryIntentionsStore;
@@ -17,17 +20,12 @@ type Props = {
   initialGroup: RosaryMysteryKey;
 };
 
-// Parte sempre dos quatro grupos: rezar com três não apaga o que foi escrito nos luminosos.
-function complete(saved: RosaryIntentions | null): RosaryIntentions {
-  const five = (group: RosaryMysteryKey) => Array.from({ length: 5 }, (_, index) => saved?.[group]?.[index] ?? '');
-  return { joyful: five('joyful'), luminous: five('luminous'), sorrowful: five('sorrowful'), glorious: five('glorious') };
-}
-
 export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
   const router = useRouter();
   const colors = useBrisaColors();
   const [group, setGroup] = useState(initialGroup);
   const [values, setValues] = useState<RosaryIntentions | null>(null);
+  const [changes, setChanges] = useState<RosaryIntentionChanges>({});
   const [choosing, setChoosing] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -38,7 +36,7 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
     let active = true;
     setError(null);
     store.load().then(
-      (saved) => { if (active) setValues(complete(saved)); },
+      (saved) => { if (active) setValues(saved ?? emptyRosaryIntentions()); },
       () => { if (active) setError('Não foi possível abrir as intenções.'); },
     );
     return () => { active = false; };
@@ -59,15 +57,19 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
 
   const change = (index: number, text: string) => {
     setError(null);
-    setValues({ ...values, [group]: values[group].map((value, position) => (position === index ? text : value)) });
+    setChanges((previous) => ({
+      ...previous,
+      [group]: (previous[group] ?? values[group]).map((value, position) => position === index ? text : value),
+    }));
   };
-  const firstEmpty = values[group].findIndex((value) => !value.trim());
+  const currentGroup = changes[group] ?? values[group];
+  const firstEmpty = currentGroup.findIndex((value) => !value.trim());
 
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      await store.save(values);
+      await store.save(changes);
       if (router.canGoBack()) router.back();
       else router.replace('/(tabs)/rosary-groups');
     } catch {
@@ -104,12 +106,14 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
             <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>{index + 1}ª · {decade.title}</Text>
             <TextInput
               accessibilityLabel={'Intenção do ' + (index + 1) + 'º mistério, ' + decade.title}
-              value={values[group][index]}
+              value={currentGroup[index]}
               onChangeText={(text) => change(index, text)}
               placeholder="Intenção opcional"
               placeholderTextColor={colors.textMuted}
               multiline
-              maxLength={280}
+              maxLength={ROSARY_INTENTION_LIMIT}
+              autoCorrect={false}
+              spellCheck={false}
               editable={!saving}
               autoComplete="off"
               importantForAutofill="no"

@@ -1,13 +1,16 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { VaultOperations, type VaultStatus } from '../vault/operations';
+import { createExpoAndroidVaultStorage } from '../vault/expoAndroidVault';
 
 const VaultAuthContext = createContext<{ vault: VaultOperations; status: VaultStatus; generation: number } | null>(null);
 const serverStatus = (): VaultStatus => 'suspended';
 
 export function VaultAuthProvider({ children }: { children: ReactNode }) {
-  // This build has no approved device adapter.
-  const [vault] = useState(() => new VaultOperations(null, { foreground: false }));
+  const [vault] = useState(() => {
+    const adapter = createExpoAndroidVaultStorage();
+    return new VaultOperations(adapter, { foreground: false });
+  });
   const status = useSyncExternalStore(vault.subscribe, vault.getSnapshot, serverStatus);
   const generation = useSyncExternalStore(vault.subscribe, vault.getAccessGeneration, () => 0);
 
