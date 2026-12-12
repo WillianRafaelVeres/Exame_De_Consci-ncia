@@ -204,7 +204,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
     sourceNote: 'Misterios da vitoria de Cristo e da esperanca do ceu.',
     decades: [
       {
-        title: 'Ressurreicao de Jesus',
+        title: 'Ressurreição de Jesus',
         reference: 'Lc 24,1-12',
         scripture:
           'No primeiro dia da semana, as mulheres foram ao tumulo e encontraram a pedra removida. Dois homens com vestes luminosas disseram: "Por que procurais entre os mortos aquele que vive? Ele nao esta aqui; ressuscitou".',
@@ -212,7 +212,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'Cristo vence a morte. Peca fe viva, esperanca firme e coragem para recomecar depois das quedas.',
       },
       {
-        title: 'Ascensao de Jesus ao Ceu',
+        title: 'Ascensão de Jesus ao Céu',
         reference: 'Mc 16,19-20',
         scripture:
           'Depois de falar aos discipulos, o Senhor Jesus foi elevado ao ceu e sentou-se a direita de Deus. Os discipulos partiram e anunciaram a Palavra, enquanto o Senhor cooperava com eles.',
@@ -220,7 +220,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'Jesus sobe ao Pai e abre o caminho do ceu. Peca desapego da terra e desejo santo da vida eterna.',
       },
       {
-        title: 'Vinda do Espirito Santo',
+        title: 'Vinda do Espírito Santo',
         reference: 'At 2,1-4',
         scripture:
           'No dia de Pentecostes, estavam todos reunidos no mesmo lugar. Veio do ceu um ruido como vento impetuoso, e apareceram linguas como de fogo. Todos ficaram cheios do Espirito Santo e comecaram a anunciar as maravilhas de Deus.',
@@ -228,7 +228,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'O Espirito Santo transforma discipulos medrosos em testemunhas. Peca fortaleza, luz e zelo apostolico.',
       },
       {
-        title: 'Assuncao de Maria',
+        title: 'Assunção de Maria',
         reference: 'Lc 1,48-49',
         scripture:
           'Maria proclamou: "Todas as geracoes me chamarao bem-aventurada, porque o Poderoso fez em mim grandes coisas". A Igreja contempla nessa promessa a vitoria de Deus na vida da Mae do Senhor, elevada ao ceu em corpo e alma.',
@@ -236,7 +236,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'Maria e elevada ao ceu em corpo e alma. Peca pureza, perseveranca e confianca na intercessao da Mae de Deus.',
       },
       {
-        title: 'Coroacao de Maria no Ceu',
+        title: 'Coroação de Maria no Céu',
         reference: 'Ap 12,1',
         scripture:
           'Apareceu no ceu um grande sinal: uma mulher vestida de sol, com a lua debaixo dos pes e uma coroa de doze estrelas sobre a cabeca. A Igreja contempla em Maria a Rainha que intercede por seus filhos.',

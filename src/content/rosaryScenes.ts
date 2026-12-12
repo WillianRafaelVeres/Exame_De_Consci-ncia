@@ -3,7 +3,7 @@ import type { RosaryMysteryKey } from './rosary';
 export type RosaryScene = { animation: number; still: number };
 export type RosaryScenes = readonly [RosaryScene, RosaryScene, RosaryScene, RosaryScene, RosaryScene];
 
-export const rosaryScenes: Partial<Record<RosaryMysteryKey, RosaryScenes>> = {
+export const rosaryScenes: Record<RosaryMysteryKey, RosaryScenes> = {
   sorrowful: [
     {
       animation: require('../../assets/rosary/01-agonia-no-horto.webp'),
@@ -68,6 +68,28 @@ export const rosaryScenes: Partial<Record<RosaryMysteryKey, RosaryScenes>> = {
     {
       animation: require('../../assets/rosary/05-luminoso-instituicao-da-eucaristia.webp'),
       still: require('../../assets/rosary/05-luminoso-instituicao-da-eucaristia.png'),
+    },
+  ],
+  glorious: [
+    {
+      animation: require('../../assets/rosary/01-glorioso-ressurreicao-de-jesus.webp'),
+      still: require('../../assets/rosary/01-glorioso-ressurreicao-de-jesus.png'),
+    },
+    {
+      animation: require('../../assets/rosary/02-glorioso-ascensao-de-jesus.webp'),
+      still: require('../../assets/rosary/02-glorioso-ascensao-de-jesus.png'),
+    },
+    {
+      animation: require('../../assets/rosary/03-glorioso-vinda-do-espirito-santo.webp'),
+      still: require('../../assets/rosary/03-glorioso-vinda-do-espirito-santo.png'),
+    },
+    {
+      animation: require('../../assets/rosary/04-glorioso-assuncao-de-maria.webp'),
+      still: require('../../assets/rosary/04-glorioso-assuncao-de-maria.png'),
+    },
+    {
+      animation: require('../../assets/rosary/05-glorioso-coroacao-de-maria.webp'),
+      still: require('../../assets/rosary/05-glorioso-coroacao-de-maria.png'),
     },
   ],
 };
