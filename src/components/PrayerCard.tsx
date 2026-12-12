@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { typography } from '../constants/typography';
-import { versionNotes, type LibraryPrayer } from '../content/prayerLibrary';
+import type { LibraryPrayer } from '../content/prayerLibrary';
 import { useBrisaColors } from '../services/brisaPreferences';
 import { ReadingText } from './ReadingText';
 
@@ -12,21 +12,18 @@ export function PrayerCard({ prayer, expanded, onToggle }: Props) {
   const colors = useBrisaColors();
   const [variantIndex, setVariantIndex] = useState(0);
   const selected = prayer.variants[variantIndex];
-  const notes = versionNotes(selected);
-  const canRead = prayer.variants.some((variant) => variant.reading);
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={canRead ? prayer.title : prayer.title + ". Texto em revisão"}
+        accessibilityLabel={prayer.title}
         aria-expanded={expanded}
         onPress={onToggle}
         style={({ pressed }) => [styles.header, pressed && { backgroundColor: colors.cardSoft }]}
       >
         <View style={styles.titleBlock}>
           <Text style={[styles.title, { color: colors.textPrimary }]}>{prayer.title}</Text>
-          {!canRead && <Text style={[styles.note, { color: colors.textSecondary }]}>Texto em revisão</Text>}
         </View>
         <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.accent} />
       </Pressable>
@@ -62,16 +59,14 @@ export function PrayerCard({ prayer, expanded, onToggle }: Props) {
             <Text style={[styles.note, { color: colors.textSecondary }]}>{selected.label}</Text>
           )}
           {selected.reading ? (
-            <>
-              {selected.reading.paragraphs.map((paragraph, index) => (
-                <ReadingText key={index} prayer>{paragraph}</ReadingText>
-              ))}
-              <Text style={[styles.note, { color: colors.textSecondary }]}>{notes.status}</Text>
-            </>
+            selected.reading.paragraphs.map((paragraph, index) => (
+              <ReadingText key={index} prayer>{paragraph}</ReadingText>
+            ))
           ) : (
-            <Text aria-live="polite" style={[styles.note, { color: colors.textSecondary }]}>{notes.status}</Text>
+            <Text aria-live="polite" style={[styles.note, { color: colors.textSecondary }]}>
+              O texto desta versão ainda não está disponível.
+            </Text>
           )}
-          <Text style={[styles.note, { color: colors.textSecondary }]}>{notes.detail}</Text>
         </View>
       )}
     </View>

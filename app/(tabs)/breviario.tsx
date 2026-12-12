@@ -8,6 +8,11 @@ import { typography } from '../../src/constants/typography';
 import { useBrisaPreferences } from '../../src/services/brisaPreferences';
 import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useBreviarioDay } from '../../src/breviario/ui/hooks';
+import {
+  createCurrentCalendar, type CalendarField, type CurrentCalendarDay, type CurrentCalendarResult,
+  type CurrentCelebration, type CurrentColor, type CurrentRank, type CurrentSeason,
+} from '../../src/breviario/currentCalendar';
+import currentCalendarData from '../../src/breviario/current-calendar-data.json';
 import { countPrayed, isPrayed, usePrayedHours } from '../../src/breviario/ui/progress';
 import { LanguagePicker } from '../../src/breviario/ui/LanguagePicker';
 import {
@@ -21,6 +26,8 @@ import {
   localTodayISO,
   titleOf,
 } from '../../src/breviario/ui/format';
+
+const queryCurrentCalendar = createCurrentCalendar(currentCalendarData.brisaCurrentCalendar);
 
 const HOUR_INFO: { icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; sub: string }[] = [
   { icon: 'weather-night', sub: 'Salmos e lições' },
@@ -120,7 +127,11 @@ export default function BreviarioScreen() {
         </TouchableOpacity>
       </View>
 
-       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {preferencesReady && (preferences.calendar === 'current'
+          ? <CurrentCalendarCard result={queryCurrentCalendar(date)} />
+          : day && <LegacyCalendarCard day={day} />)}
+
         {loading && (
           <View style={styles.center}>
             <ActivityIndicator color={theme.colors.accent} />
@@ -154,7 +165,8 @@ export default function BreviarioScreen() {
 
         {day && (
           <>
-            <DayCard day={day} prayedCount={countPrayed(prayedMask)} currentUnavailable={preferencesReady && preferences.calendar === 'current'} />
+            <Text style={styles.officeLabel}>Ofício: edição de 1962</Text>
+            <HoursProgress count={countPrayed(prayedMask)} />
             <View style={styles.readingTools}>
               <View style={styles.languageBar}><LanguagePicker showLabel /></View>
               <TouchableOpacity
@@ -215,7 +227,7 @@ export default function BreviarioScreen() {
             <TouchableOpacity style={styles.footerLink} onPress={() => router.push('/breviario/creditos')}>
               <Feather name="book-open" size={15} color={theme.colors.textMuted} />
               <Text style={styles.footerText}>
-                Tradução portuguesa em revisão · Textos e créditos
+                Textos e créditos
               </Text>
             </TouchableOpacity>
           </>
@@ -229,7 +241,7 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function DayCard({ day, prayedCount, currentUnavailable }: { day: Day; prayedCount: number; currentUnavailable: boolean }) {
+function LegacyCalendarCard({ day }: { day: Day }) {
   const comms = day.commemorations;
   return (
     <View style={styles.dayCard}>
@@ -251,17 +263,98 @@ function DayCard({ day, prayedCount, currentUnavailable }: { day: Day; prayedCou
           ))}
         </View>
       )}
-      {currentUnavailable && <Text style={styles.calendarNotice}>O calendário romano atual (Brasil) está pendente nesta prévia.</Text>}
-      {prayedCount > 0 && (
-        <View style={styles.progressRow}>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${(100 * prayedCount) / 8}%` }]} />
-          </View>
-          <Text style={styles.progressText}>
-            {prayedCount === 8 ? 'Todas as horas rezadas' : `${prayedCount} de 8 horas rezadas`}
-          </Text>
+    </View>
+  );
+}
+
+const rankNames: Record<CurrentRank, string> = {
+  solenidade: 'Solenidade', festa: 'Festa', memoria: 'Memória',
+  memoria_facultativa: 'Memória facultativa', domingo: 'Domingo', feria: 'Féria',
+};
+
+const currentSeasonNames: Record<CurrentSeason, string> = {
+  advento: 'Advento', natal: 'Natal', quaresma: 'Quaresma', triduo: 'Tríduo Pascal',
+  pascoa: 'Tempo Pascal', tempo_comum: 'Tempo Comum',
+};
+
+const currentColorStyles: Record<CurrentColor, { label: string; swatch: string }> = {
+  branco: { label: COLOR_NAMES.white, swatch: COLOR_SWATCH.white },
+  vermelho: { label: COLOR_NAMES.red, swatch: COLOR_SWATCH.red },
+  verde: { label: COLOR_NAMES.green, swatch: COLOR_SWATCH.green },
+  roxo: { label: COLOR_NAMES.violet, swatch: COLOR_SWATCH.violet },
+  rosa: { label: COLOR_NAMES.rose, swatch: COLOR_SWATCH.rose },
+  preto: { label: COLOR_NAMES.black, swatch: COLOR_SWATCH.black },
+  dourado: { label: 'Dourado', swatch: '#DDB66F' },
+};
+
+function labelField<T>(field: CalendarField<T>, format: (value: T) => string, unknown: string) {
+  if (field.status === 'nao_se_aplica') return null;
+  return field.value === null ? unknown : format(field.value);
+}
+
+function CurrentCelebrationDetails({ celebration, principal = false }: { celebration: CurrentCelebration; principal?: boolean }) {
+  const title = labelField(celebration.title, (name) => name, 'Celebração não confirmada');
+  const rank = labelField(celebration.rank, (value) => rankNames[value], 'Grau não confirmado');
+  const colors = labelField(celebration.colors, (values) => values.map((color) => currentColorStyles[color].label).join(' ou '), 'Cor não confirmada');
+  return (
+    <>
+      {title && <Text accessibilityRole={principal ? 'header' : undefined} style={principal ? styles.dayTitle : styles.commText}>{title}</Text>}
+      {(rank || colors) && (
+        <View style={styles.dayMeta}>
+          {celebration.colors.value?.map((color) => (
+            <View key={color} style={[styles.colorDot, { backgroundColor: currentColorStyles[color].swatch }]} />
+          ))}
+          <Text style={styles.dayMetaText}>{[colors, rank].filter(Boolean).join(' · ')}</Text>
         </View>
       )}
+    </>
+  );
+}
+
+function CurrentCalendarCard({ result }: { result: CurrentCalendarResult }) {
+  const day = result.kind === 'ok' ? result.day : null;
+  const message = result.kind === 'fora_da_cobertura' || result.kind === 'data_invalida'
+    ? 'Calendário atual do Brasil indisponível para esta data.'
+    : 'Calendário atual do Brasil ainda não disponível nesta versão.';
+  return (
+    <View style={styles.dayCard}>
+      <Text style={styles.calendarLabel}>Romano atual (Brasil)</Text>
+      {day ? (
+        <>
+          <CurrentCelebrationDetails celebration={day.principal} principal />
+          <CurrentSeasonDetails day={day} />
+          {day.optional === null && <Text style={styles.commText}>Celebrações facultativas não confirmadas.</Text>}
+          {day.optional?.map((celebration) => (
+            <View key={celebration.id} style={styles.comms}>
+              <Text style={styles.dayMetaText}>Celebração facultativa</Text>
+              <CurrentCelebrationDetails celebration={celebration} />
+            </View>
+          ))}
+        </>
+      ) : (
+        <Text accessibilityLiveRegion="polite" style={styles.dayMetaText}>{message}</Text>
+      )}
+    </View>
+  );
+}
+
+function CurrentSeasonDetails({ day }: { day: CurrentCalendarDay }) {
+  const season = labelField(day.season, (value) => currentSeasonNames[value], 'Tempo litúrgico não confirmado');
+  const week = labelField(day.seasonWeek, (value) => value + 'ª semana', 'Semana não confirmada');
+  const label = [season, week].filter(Boolean).join(' · ');
+  return label ? <Text style={styles.dayMetaText}>{label}</Text> : null;
+}
+
+function HoursProgress({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <View style={styles.progressRow}>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${(100 * count) / 8}%` }]} />
+      </View>
+      <Text style={styles.progressText}>
+        {count === 8 ? 'Todas as horas rezadas' : `${count} de 8 horas rezadas`}
+      </Text>
     </View>
   );
 }
@@ -319,7 +412,7 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   calendarLabel: { color: theme.colors.purpleSoft, fontFamily: typography.reading, fontSize: 15 },
-  calendarNotice: { color: theme.colors.textSecondary, fontFamily: typography.interface, fontSize: 12 },
+  officeLabel: { color: theme.colors.textSecondary, fontFamily: typography.semibold, fontSize: 14, marginTop: 12 },
   dayMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   colorDot: {
     width: 12,

@@ -175,20 +175,6 @@ export function findPrayerCategory(value: string | undefined): Category | undefi
   return prayerCategories.find((category) => category.id === id || normalizeLabel(category.title) === key);
 }
 
-const languageNames = { 'pt-BR': 'Português', la: 'Latim' } as const;
-
-// As duas linhas que a tela mostra sobre a versão escolhida: revisão e, abaixo, língua e fonte.
-// Situação da permissão e notas de pesquisa são internas: ficam no registro e na conferência.
-export function versionNotes({ record, reading }: Variant): { status: string; detail: string } {
-  const edition = record.source.status === 'conferida' && hasProvenSource(record)
-    ? record.source.edition
-    : 'fonte e edição ainda não confirmadas';
-  return {
-    status: reading ? 'Versão aprovada · ' + reading.edition : 'Esta versão está em revisão.',
-    detail: languageNames[record.language] + ' · ' + edition,
-  };
-}
-
 export type LaunchBlocker = { id: string; title: string; reasons: string[]; pendencies: readonly string[] };
 
 // Textos que o app já mostra e que não podem ir a lançamento como estão. As sete aprovadas contam

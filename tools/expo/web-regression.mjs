@@ -172,13 +172,41 @@ try {
     }
   }
 
+  const officeEdition = 'Ofício: edição de 1962';
+  const currentNoSource = 'Calendário atual do Brasil ainda não disponível nesta versão.';
+  const legacyLabel = 'Calendário Romano de 1962';
   await openTab('Breviário', 'Horas do dia');
+  await visibleText('Romano atual (Brasil)').waitFor();
+  await visibleText(currentNoSource).waitFor();
+  await visibleText(officeEdition).waitFor();
+  assert.equal(await visibleText(legacyLabel).count(), 0);
+  await back();
+
+  async function pickCalendar(option) {
+    await tap('Ajustes');
+    await setting('Calendário e Rosário', option);
+    await back();
+    await back();
+    await openTab('Breviário', 'Horas do dia');
+  }
+
+  await pickCalendar('1962');
+  await visibleText(legacyLabel).waitFor();
+  await visibleText(officeEdition).waitFor();
+  assert.equal(await visibleText(currentNoSource).count(), 0);
+  await back();
+  await pickCalendar('Romano atual (Brasil)');
+  await visibleText(currentNoSource).waitFor();
+  assert.equal(await visibleText(legacyLabel).count(), 0);
+  info('Calendários separados, alternância atual → 1962 → atual e Ofício de 1962');
+
   await visibleText('Agora').waitFor();
   await tap('Próximo dia');
   await visibleText(/18 de dezembro de 2026/).waitFor();
   assert.equal(await visibleText('Agora').count(), 0);
   await tap(/^Completas/);
   await heading('Confiteor').waitFor({ timeout: 22000 });
+  await visibleText(officeEdition).waitFor();
   assert.equal(new URL(page.url()).searchParams.get('data'), '2026-12-18');
   await tap('Iniciar exame');
   await finishCommandments('Omissões');
@@ -374,14 +402,14 @@ try {
   await heading('Nossa Senhora').waitFor();
   await tap('Salve-Rainha');
   await visibleText(/^Salve, Rainha, Mãe de misericórdia/).waitFor();
-  await visibleText('Português · fonte e edição ainda não confirmadas').waitFor();
+  assert.equal(await visibleText(/fonte e edição|Versão aprovada|em revisão/i).count(), 0);
   const salveVersions = named('group', 'Versões de Salve-Rainha');
   const latinSalve = salveVersions.getByRole('button', { name: 'Latim · Salve Regina', exact: true });
   await latinSalve.focus();
   await page.keyboard.press('Enter');
   assert.equal(await latinSalve.getAttribute('aria-pressed'), 'true');
-  await visibleText('Esta versão está em revisão.').waitFor();
-  await visibleText('Latim · fonte e edição ainda não confirmadas').waitFor();
+  await visibleText('O texto desta versão ainda não está disponível.').waitFor();
+  assert.equal(await visibleText(/fonte e edição|Versão aprovada|em revisão/i).count(), 0);
   assert.equal(await visibleText(/^Salve, Rainha, Mãe de misericórdia/).count(), 0);
   await salveVersions.getByRole('button', { name: 'Português', exact: true }).click();
   await visibleText(/^Salve, Rainha, Mãe de misericórdia/).waitFor();

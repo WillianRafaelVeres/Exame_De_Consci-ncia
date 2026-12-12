@@ -94,6 +94,7 @@ export default function HoraScreen() {
           <Text style={styles.headerSub}>
             {formatLongDate(date)}
           </Text>
+          <Text style={styles.headerSub}>Ofício: edição de 1962</Text>
         </View>
         <TouchableOpacity
           onPress={() => setPrefs({ learn: !prefs.learn })}

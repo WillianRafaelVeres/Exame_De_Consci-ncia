@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import './load-ts.mjs';
 
-const { findPrayerCategory, launchBlockers, prayerCategories, versionNotes } = await import('../../src/content/prayerLibrary.ts');
+const { findPrayerCategory, launchBlockers, prayerCategories } = await import('../../src/content/prayerLibrary.ts');
 const { isPublishable, screenApprovedIds, versionRecords } = await import('../../src/content/prayerRecords.ts');
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -100,19 +100,12 @@ test('a exceção das telas aprovadas não se estende a outra versão', () => {
   assert.equal(isPublishable('salve_rainha', { ...unproven, approval: null }, words), false);
 });
 
-test('a tela diz a língua, a revisão e a fonte, sem notas internas', () => {
-  const find = (id) => versions.find((version) => version.id === id);
-  assert.deepEqual(versionNotes(find('salve_rainha')), {
-    status: 'Versão aprovada · Encerramento do Terço',
-    detail: 'Português · fonte e edição ainda não confirmadas',
-  });
-  assert.deepEqual(versionNotes(find('latin_pater_noster')), {
-    status: 'Esta versão está em revisão.',
-    detail: 'Latim · fonte e edição ainda não confirmadas',
-  });
-  const proven = { ...find('salve_rainha'), record: ready };
-  assert.equal(versionNotes(proven).detail, 'Português · Edição de teste');
-  for (const version of versions) assert.doesNotMatch(versionNotes(version).detail, /permiss|encontrada|pesquisada/);
+test('os rótulos de seleção distinguem o idioma sem expor fontes candidatas', () => {
+  const salve = versions.find((version) => version.id === 'salve_rainha');
+  const paterNoster = versions.find((version) => version.id === 'latin_pater_noster');
+  assert.equal(salve.label, 'Português');
+  assert.equal(paterNoster.label, 'Latim · Pater noster');
+  assert.equal(paterNoster.reading, undefined);
 });
 
 test('o Terço e o Exame mostram os textos aprovados: eles contam mesmo fora da Biblioteca', () => {

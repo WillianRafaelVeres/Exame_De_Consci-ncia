@@ -23,15 +23,18 @@ node tools/expo/web-regression.mjs
 
 O roteiro abre `/breviario` no Metro e passa pela configuração inicial para chegar ao Início. Essa entrada recebe os cabeçalhos que habilitam o SQLite Web. A rota raiz do Metro pode entregar o HTML fora do middleware que aplica esses cabeçalhos. `BRISA_WEB_ORIGIN` aceita outra porta local e `BRISA_WEB_ENTRY` aceita outro caminho no mesmo servidor. O teste interrompe a execução se o documento de entrada não estiver isolado.
 
-O percurso inclui Ajustes com tamanho Extra, Completas e retorno ao Confiteor na data escolhida, as etapas de leitura para a confissão, a Liturgia sem cobertura e as sessões de 5, 15 e 20 mistérios. Depois de carregar os arquivos locais, o teste desliga a rede do navegador e simula a perda e retomada de visibilidade. As verificações offline passam pelo Início, Ofício, Liturgia, Biblioteca e Rosário em PNG. A execução termina com a auditoria dos valores fictícios e dos destinos de rede observados.
+O percurso inclui Ajustes com tamanho Extra, alternância dos calendários, Completas e retorno ao Confiteor na data escolhida, leitura para a confissão, o piloto de referências da Liturgia e datas sem cobertura, seleção de idioma na Biblioteca e sessões de 5, 15 e 20 mistérios. Depois de carregar os arquivos locais, o teste desliga a rede do navegador e simula a perda e retomada de visibilidade. As verificações offline passam pelo Início, Ofício, Liturgia, Biblioteca e Rosário em PNG. A execução termina com a auditoria dos valores fictícios e dos destinos de rede observados.
 
 ## TypeScript e verificações locais
 
 ```powershell
 node node_modules/typescript/lib/tsc.js --noEmit
-node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tools/vault/vault.test.mjs tools/liturgy/catalog.test.mjs tools/liturgy/package.test.mjs
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tools/vault/vault.test.mjs tools/liturgy/catalog.test.mjs tools/liturgy/package.test.mjs tools/prayers/library.test.mjs tools/breviario/app/current-calendar.test.mjs
 node tools/breviario/app/testar_repositorio.mjs --amostra 80
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/breviario/app/check-current-calendar.mjs
 ```
+
+O calendário romano atual usa um pacote separado do Ofício. Para conferir um pacote candidato, passe o caminho de seu JSON ao comando `check-current-calendar.mjs`. A checagem exige dados autorizados, valida o período e recusa pacotes fictícios. Sem pacote embutido, o app informa a indisponibilidade do calendário e mantém o Ofício de 1962 nas datas do banco local.
 
 ## Exportação do Expo para Android
 
