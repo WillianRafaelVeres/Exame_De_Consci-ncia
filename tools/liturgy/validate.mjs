@@ -122,6 +122,7 @@ function validatePsalm(reading, parsed, label) {
 
 function validateReference(item, label) {
   text(item.reference, label + ' · referência', 90);
+  if (item.referenceSource !== undefined) text(item.referenceSource, label + ' · fonte da referência', 300);
   if (item.referenceStatus === 'a_conferir') {
     const notation = item.reference.replace(/\s+e\s+|;\s*Sl\s*/g, ';');
     if (!/^(?:[1-3] ?)?[A-ZÀ-Ú][A-Za-zÀ-ú]{0,7} ?\d[\d.,();–-]*(?:[a-z]{1,4}[\d.,();–-]+)*[a-z]{0,4}$/u.test(notation) ||
@@ -149,7 +150,7 @@ function isResponseReference(value) {
 
 function validateReading(value, label, sources) {
   const reading = object(value, label);
-  only(reading, ['kind', 'title', 'reference', 'referenceStatus', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering', 'relatedReferences'], label);
+  only(reading, ['kind', 'title', 'reference', 'referenceSource', 'referenceStatus', 'response', 'sourceId', 'paragraphs', 'psalm', 'canticle', 'cuts', 'numbering', 'relatedReferences'], label);
   if (!readingKinds.includes(reading.kind)) throw new Error(label + ' · tipo inválido.');
   text(reading.title, label + ' · título', 60);
   const parsed = validateReference(reading, label);
@@ -159,7 +160,7 @@ function validateReading(value, label, sources) {
   if (reading.relatedReferences !== undefined) {
     const seen = new Set([reading.reference]);
     for (const item of nonEmptyList(reading.relatedReferences, label + ' · referências relacionadas')) {
-      only(object(item, label), ['label', 'reference', 'referenceStatus', 'psalm', 'canticle'], label);
+      only(object(item, label), ['label', 'reference', 'referenceSource', 'referenceStatus', 'psalm', 'canticle'], label);
       if (!['Forma breve', 'Alternativa', 'Continuação'].includes(item.label) || seen.has(item.reference)) {
         throw new Error(label + ' · referência relacionada duplicada ou tipo inválido.');
       }

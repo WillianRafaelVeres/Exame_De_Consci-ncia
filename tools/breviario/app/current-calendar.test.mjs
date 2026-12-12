@@ -159,6 +159,11 @@ test('calendário empacotado tem 364 datas e preserva as cinco referências bras
   assert.equal(carmo.rank.value, 'festa');
   assert.equal(carmo.colors.status, 'nao_confirmado');
   assert.equal(calendar('2026-12-17').day.optional, null);
+  assert.equal(calendar('2026-11-30').day.principal.title.value, 'Santo André, Apóstolo');
+  assert.equal(calendar('2026-11-30').day.principal.rank.value, 'festa');
+  assert.equal(calendar('2026-11-30').day.principal.colors.status, 'nao_confirmado');
+  assert.equal(calendar('2026-12-03').day.principal.title.value, 'São Francisco Xavier, presbítero');
+  assert.equal(calendar('2026-12-07').day.principal.title.value, 'Santo Ambrósio, bispo e doutor da Igreja');
   assert.equal(calendar('2026-11-28').kind, 'fora_da_cobertura');
   assert.equal(calendar('2027-11-28').kind, 'fora_da_cobertura');
 });

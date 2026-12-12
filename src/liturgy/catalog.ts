@@ -27,6 +27,7 @@ export type TextSource = {
 export type RelatedReference = {
   label: 'Forma breve' | 'Alternativa' | 'Continuação';
   reference: string;
+  referenceSource?: string;
   referenceStatus?: ReferenceStatus;
   psalm?: { vulgate: number; hebrew: number };
   canticle?: boolean;
@@ -36,6 +37,7 @@ export type Reading = {
   kind: ReadingKind;
   title: string;
   reference: string;
+  referenceSource?: string;
   referenceStatus?: ReferenceStatus;
   response?: string;
   relatedReferences?: readonly RelatedReference[];

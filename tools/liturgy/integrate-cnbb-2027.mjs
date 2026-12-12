@@ -219,11 +219,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (options.includes('--write')) {
     const { days, ...envelope } = integrated.liturgy;
     writeCatalog(liturgyPath, envelope, days.map((day) => '    ' + JSON.stringify(day)), 'days', ['[', ']']);
-    const { days: calendarDays, ...header } = integrated.calendar;
-    const formatted = JSON.stringify(header, null, 2).split('\n').slice(1, -1).map((line) => '  ' + line).join('\n');
-    const entries = Object.entries(calendarDays).map(([date, day]) => '      ' + JSON.stringify(date) + ': ' + JSON.stringify(day));
-    writeFileSync(calendarPath, '{\n  "brisaCurrentCalendar": {\n' + formatted +
-      ',\n    "days": {\n' + entries.join(',\n') + '\n    }\n  }\n}\n');
+    writeCurrentCalendar(calendarPath, integrated.calendar);
   }
   console.log(JSON.stringify(integrated.audit, null, 2));
+}
+
+export function writeCurrentCalendar(path, calendar) {
+  const { days: calendarDays, ...header } = calendar;
+  const formatted = JSON.stringify(header, null, 2).split('\n').slice(1, -1).map((line) => '  ' + line).join('\n');
+  const entries = Object.entries(calendarDays).map(([date, day]) => '      ' + JSON.stringify(date) + ': ' + JSON.stringify(day));
+  writeFileSync(path, '{\n  "brisaCurrentCalendar": {\n' + formatted +
+    ',\n    "days": {\n' + entries.join(',\n') + '\n    }\n  }\n}\n');
 }
