@@ -9,6 +9,7 @@ import { Header } from '../../src/components/Header';
 import { ReadingText } from '../../src/components/ReadingText';
 import { typography } from '../../src/constants/typography';
 import { openingPrayer, contritionPrayer } from '../../src/content/examPrayers';
+import { confessionReadingSources } from '../../src/content/confessionReading';
 import { SIN_SOURCE_GROUP_LABEL } from '../../src/constants/sinSources';
 import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
 import { useBreviarioPrefs } from '../../src/breviario/ui/prefs';
@@ -17,13 +18,13 @@ import {
   type ExamSource,
   capitalSinExam,
   commandmentExam,
-  fullExamContent,
   gratitudeReflections,
   heavenReflectionIntro,
   omissionExam,
 } from '../../src/data/examContent';
 
 type ExamMode = 'daily' | 'confession';
+type ConfessionOrigin = '/confession' | '/(tabs)/exam';
 type ExamStep =
   | { kind: 'source'; source: ExamSource }
   | { kind: 'roots' };
@@ -33,7 +34,7 @@ const dailySteps: ExamStep[] = [
   { kind: 'roots' },
 ];
 
-const confessionSteps: ExamStep[] = fullExamContent.map((source) => ({ kind: 'source', source }));
+const confessionSteps: ExamStep[] = confessionReadingSources.map((source) => ({ kind: 'source', source }));
 
 function nextButtonTitle(steps: ExamStep[], position: number): string {
   if (position === 0) return 'Começar';
@@ -46,21 +47,29 @@ function nextButtonTitle(steps: ExamStep[], position: number): string {
   if (next.kind === 'roots') return 'Raízes';
   if (next.source.type === 'commandment') return 'Próximo mandamento';
   if (current.kind !== 'source' || next.source.type !== current.source.type) {
-    return SIN_SOURCE_GROUP_LABEL[next.source.type];
+    return next.source.type === 'capital_sin' ? 'Pecados capitais' : SIN_SOURCE_GROUP_LABEL[next.source.type];
   }
   return 'Próximo';
 }
 
 export default function ExamScreen() {
-  const { mode, completas } = useLocalSearchParams<{ mode?: string; completas?: string }>();
+  const { mode, completas, origem } = useLocalSearchParams<{ mode?: string; completas?: string; origem?: string }>();
   const examMode = mode === 'confession' ? 'confession' : 'daily';
   const officeDate = examMode === 'daily' && typeof completas === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(completas)
     ? completas
     : undefined;
-  return <ExamReading key={officeDate ?? examMode} mode={examMode} officeDate={officeDate} />;
+  const confessionOrigin: ConfessionOrigin = origem === 'aba-exame' ? '/(tabs)/exam' : '/confession';
+  return (
+    <ExamReading
+      key={officeDate ?? examMode}
+      mode={examMode}
+      officeDate={officeDate}
+      confessionOrigin={confessionOrigin}
+    />
+  );
 }
 
-function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string }) {
+function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; officeDate?: string; confessionOrigin: ConfessionOrigin }) {
   const colors = useBrisaColors();
   const paper = useBrisaAppearance() === 'paper';
   const graveColor = paper ? colors.error : '#E08179';
@@ -97,7 +106,7 @@ function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string
     if (position > first) setPosition(position - 1);
     else if (router.canGoBack()) router.back();
     else if (officeDate) router.replace({ pathname: '/breviario/hora', params: { data: officeDate, hora: '7' } });
-    else router.replace(daily ? '/' : '/confession');
+    else router.replace(daily ? '/' : confessionOrigin);
   };
 
   const advance = () => {
@@ -112,6 +121,9 @@ function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string
       </Text>
       {question.grave && <Text style={[styles.grave, { color: graveColor }]}>Matéria grave</Text>}
       {question.hint?.show === 'always' && <Text style={styles.secondary}>{question.hint.text}</Text>}
+      {source.type === 'confession' && question.hint?.show === 'checked' && (
+        <ConfessionGuidance text={question.hint.text} styles={styles} />
+      )}
     </View>
   ));
 
@@ -130,7 +142,9 @@ function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel="Progresso do exame"
-          accessibilityValue={{ min: 0, max: last + 1, now: position + 1 }}
+          aria-valuemin={0}
+          aria-valuemax={last + 1}
+          aria-valuenow={position + 1}
           style={styles.track}
         >
           <View style={[styles.progress, { width: progressWidth }]} />
@@ -145,7 +159,7 @@ function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string
           {position === 0 && (
             <>
               <Text accessibilityRole="header" style={styles.title}>Oração inicial</Text>
-              <Text style={styles.secondary}>{daily ? 'Um olhar sincero sobre o dia.' : 'Examine o período desde a última confissão.'}</Text>
+              <Text style={styles.secondary}>{daily ? 'Um olhar sincero sobre o dia.' : 'Reveja sua vida desde a última confissão.'}</Text>
               <Text style={styles.preview}>Prévia de leitura. Anotações e registros dependem do Cofre cifrado.</Text>
               <View style={styles.readingCard}><ReadingText prayer>{openingPrayer}</ReadingText></View>
             </>
@@ -167,10 +181,15 @@ function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string
 
           {step?.kind === 'source' && (
             <>
+              {step.source.rootId && <Text style={styles.sectionLabel}>Pecados capitais</Text>}
               <Text accessibilityRole="header" style={styles.title}>{step.source.title}</Text>
-              <Text style={styles.subtitle}>{step.source.subtitle}</Text>
+              {!step.source.rootId && <Text style={styles.subtitle}>{step.source.subtitle}</Text>}
               <Text style={styles.secondary}>{step.source.explanation}</Text>
-              {!step.source.rootId && <Text style={styles.virtue}><Text style={styles.strong}>Virtudes</Text>{' · '}{step.source.virtue}</Text>}
+              {step.source.rootId ? (
+                <Text style={styles.virtue}>{step.source.subtitle.replace(': ', ' · ')}</Text>
+              ) : (
+                <Text style={styles.virtue}><Text style={styles.strong}>Virtudes</Text>{' · '}{step.source.virtue}</Text>
+              )}
               <Text accessibilityRole="header" style={styles.sectionTitle}>{step.source.rootId ? 'Motivações e disposições' : 'Perguntas'}</Text>
               {renderQuestions(step.source)}
             </>
@@ -216,8 +235,12 @@ function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string
             <>
               <Text accessibilityRole="header" style={styles.title}>Ato de contrição</Text>
               <View style={styles.readingCard}><ReadingText prayer>{contritionPrayer}</ReadingText></View>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>Propósito para os próximos dias</Text>
-              <Text style={styles.secondary}>Escolha um passo concreto.</Text>
+              {daily && (
+                <>
+                  <Text accessibilityRole="header" style={styles.sectionTitle}>Propósito para os próximos dias</Text>
+                  <Text style={styles.secondary}>Escolha um passo concreto.</Text>
+                </>
+              )}
             </>
           )}
         </Animated.ScrollView>
@@ -243,14 +266,37 @@ function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string
       </View>
       <CompletionModal
         visible={completed}
-        title="Exame concluído"
-        message="Você chegou ao fim da leitura. A conclusão fica apenas nesta prévia."
+        title={daily ? 'Exame concluído' : 'Leitura concluída'}
+        message={daily ? 'Você chegou ao fim da leitura. A conclusão fica apenas nesta prévia.' : 'Você chegou ao fim da leitura.'}
         primary={officeDate ? {
           label: 'Voltar às Completas',
           onPress: () => router.dismissTo({ pathname: '/breviario/hora', params: { data: officeDate, hora: '7', retomar: 'confiteor' } }),
-        } : { label: 'Voltar ao início', onPress: () => router.dismissTo('/') }}
+        } : daily ? {
+          label: 'Voltar ao início',
+          onPress: () => router.dismissTo('/'),
+        } : {
+          label: confessionOrigin === '/confession' ? 'Voltar à preparação' : 'Voltar à aba Exame',
+          onPress: () => router.dismissTo(confessionOrigin),
+        }}
       />
     </SafeAreaView>
+  );
+}
+
+function ConfessionGuidance({ text, styles }: { text: string; styles: ReturnType<typeof makeStyles> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={open}
+        onPress={() => setOpen((visible) => !visible)}
+        style={styles.guidanceButton}
+      >
+        <Text style={styles.virtue}>{open ? 'Ocultar orientação' : 'Ver orientação'}</Text>
+      </Pressable>
+      {open && <Text style={styles.secondary}>{text}</Text>}
+    </>
   );
 }
 
@@ -274,6 +320,8 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   questionRow: { gap: 5, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.cardBorder },
   question: { color: colors.textPrimary, fontFamily: typography.interface },
   grave: { fontFamily: typography.semibold, fontSize: 14 },
+  sectionLabel: { color: colors.purpleSoft, fontFamily: typography.semibold, fontSize: 15 },
+  guidanceButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   root: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.cardBorder },
   rootRow: { minHeight: 56, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 12 },
   rootCopy: { flex: 1, gap: 2 },

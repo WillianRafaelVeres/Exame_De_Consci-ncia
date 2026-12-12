@@ -156,7 +156,13 @@ function Shortcut({ title, subtitle, icon, onPress }: { title: string; subtitle:
 function Access({ title, subtitle, icon, onPress }: { title: string; subtitle?: string; icon: Icon; onPress: () => void }) {
   const colors = useBrisaColors();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.access, pressed && styles.pressed]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={subtitle}
+      onPress={onPress}
+      style={({ pressed }) => [styles.access, pressed && styles.pressed]}
+    >
       <MaterialCommunityIcons name={icon} color={colors.accent} size={24} />
       <View style={styles.accessText}>
         <Text style={[styles.label, { color: colors.textPrimary }]}>{title}</Text>

@@ -44,7 +44,9 @@ export default function ExamTabScreen() {
 
         <TouchableOpacity
           style={styles.profileCard}
-          onPress={() => router.push('/exam?mode=confession')}
+          accessibilityRole="button"
+          accessibilityLabel="Exame para a confissão"
+          onPress={() => router.push('/exam?mode=confession&origem=aba-exame')}
           activeOpacity={0.76}
         >
           <Feather name="shield" size={20} color={colors.accent} />
