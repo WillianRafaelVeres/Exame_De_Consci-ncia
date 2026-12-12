@@ -1,28 +1,37 @@
-import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Button } from './Button';
 import { theme } from '../constants/theme';
 import { typography } from '../constants/typography';
+import { useVaultStatus } from '../context/VaultAuthContext';
 import { useBrisaColors } from '../services/brisaPreferences';
-import { VAULT_UNAVAILABLE_MESSAGE } from '../vault/availability';
+import { getVaultPreviewNotice } from '../vault/availability';
 
-export function VaultLockScreen({ onBack }: { onBack?: () => void }) {
+export function VaultLockScreen() {
+  const router = useRouter();
   const colors = useBrisaColors();
+  const notice = getVaultPreviewNotice(useVaultStatus());
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.icon, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <Feather name="lock" size={28} color={colors.accent} />
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
-          Cofre privado
-        </Text>
-        <Text style={[styles.message, { color: colors.textSecondary }]}>
-          {VAULT_UNAVAILABLE_MESSAGE}
-        </Text>
-        {onBack && <Button title="Voltar" variant="secondary" onPress={onBack} />}
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Cofre privado</Text>
+        <View style={styles.notice}>
+          <Text accessibilityRole="header" aria-live="polite" style={[styles.status, { color: colors.accent }]}>
+            {notice.title}
+          </Text>
+          <Text style={[styles.message, { color: colors.textSecondary }]}>{notice.message}</Text>
+        </View>
+        <Button title="Voltar" variant="secondary" onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/');
+        }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -45,6 +54,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: theme.radius.lg,
   },
+  notice: { gap: 6, alignItems: 'center', maxWidth: 440 },
   title: { fontFamily: typography.semibold, fontSize: theme.fontSize.xl, textAlign: 'center' },
-  message: { fontSize: theme.fontSize.md, maxWidth: 440, textAlign: 'center' },
+  status: { fontFamily: typography.semibold, fontSize: theme.fontSize.md, textAlign: 'center' },
+  message: { fontSize: theme.fontSize.md, textAlign: 'center' },
 });

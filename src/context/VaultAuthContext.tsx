@@ -1,29 +1,46 @@
-import React, { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { VaultOperations, type VaultStatus } from '../vault/operations';
 
-interface VaultAuthContextValue {
-  vaultUnlocked: boolean;
-  lockVault: () => void;
+const VaultAuthContext = createContext<VaultStatus | null>(null);
+const serverStatus = (): VaultStatus => 'suspended';
+
+export function VaultAuthProvider({ children }: { children: ReactNode }) {
+  // This build has no approved device adapter.
+  const [vault] = useState(() => new VaultOperations(null, { foreground: false }));
+  const status = useSyncExternalStore(vault.subscribe, vault.getSnapshot, serverStatus);
+
+  useEffect(() => {
+    let state: AppStateStatus | null = AppState.currentState;
+    let focused = true;
+    const update = () => vault.setForeground(state === 'active' && focused);
+    const change = AppState.addEventListener('change', (next) => {
+      state = next;
+      update();
+    });
+    const blur = Platform.OS === 'android' ? AppState.addEventListener('blur', () => {
+      focused = false;
+      update();
+    }) : undefined;
+    const focus = Platform.OS === 'android' ? AppState.addEventListener('focus', () => {
+      focused = true;
+      update();
+    }) : undefined;
+
+    update();
+    return () => {
+      change?.remove();
+      blur?.remove();
+      focus?.remove();
+      vault.setForeground(false);
+    };
+  }, [vault]);
+
+  return <VaultAuthContext.Provider value={status}>{children}</VaultAuthContext.Provider>;
 }
 
-const lockedPreview: VaultAuthContextValue = {
-  vaultUnlocked: false,
-  lockVault: () => {},
-};
-
-const VaultAuthContext = createContext<VaultAuthContextValue | null>(null);
-
-export function VaultAuthProvider({ children }: { children: React.ReactNode }) {
-  // Unlocking requires a verified private backend with key-bound authentication.
-  // The Expo preview exposes only the locked state to all protected routes.
-  return (
-    <VaultAuthContext.Provider value={lockedPreview}>
-      {children}
-    </VaultAuthContext.Provider>
-  );
-}
-
-export function useVaultAuth(): VaultAuthContextValue {
-  const ctx = useContext(VaultAuthContext);
-  if (!ctx) throw new Error('VaultAuthProvider ausente.');
-  return ctx;
+export function useVaultStatus(): VaultStatus {
+  const status = useContext(VaultAuthContext);
+  if (status === null) throw new Error('VaultAuthProvider ausente.');
+  return status;
 }

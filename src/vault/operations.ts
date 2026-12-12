@@ -1,6 +1,6 @@
 /**
  * Contract for an authenticated device adapter. The adapter must encrypt before
- * writing to durable storage. This module handles only the migration protocol
+ * writing to durable storage. This module handles session lifetime and migration
  * and has no filesystem, Keystore, backup, or network implementation.
  */
 export interface VaultStorage {
@@ -46,9 +46,30 @@ export class VaultOperationError extends Error {
   }
 }
 
+export type VaultStatus = 'unavailable' | 'suspended' | 'locked' | 'authenticating' | 'unlocked' | 'error';
+
+export interface VaultClock {
+  now(): number;
+  /** Schedule one callback asynchronously and return a non-throwing cancellation function. */
+  schedule(callback: () => void, delayMs: number): () => void;
+}
+
+const DEFAULT_SESSION_MS = 5 * 60_000;
+const monotonicClock: VaultClock = {
+  now: () => performance.now(),
+  schedule(callback, delayMs) {
+    const timer = setTimeout(callback, delayMs);
+    return () => clearTimeout(timer);
+  },
+};
+
 type State = {
   controller: AbortController;
   connection?: VaultStorageSession;
+  attempt?: Promise<boolean>;
+  deadline?: number;
+  lastTick?: number;
+  cancelTimer?: () => void;
 };
 
 const legacyKeys = Object.keys(legacyCollections) as LegacyKey[];
@@ -88,48 +109,183 @@ function encodeImport(phase: 'staged' | 'verified', snapshot: LegacyVaultSnapsho
 
 export class VaultOperations {
   #state: State | null = null;
-  readonly #storage: VaultStorage;
+  #foreground: boolean;
+  #status: VaultStatus;
+  #revocationFailed = false;
+  #revoking = false;
+  readonly #listeners = new Set<() => void>();
+  readonly #storage: VaultStorage | null;
+  readonly #clock: VaultClock;
+  readonly #autoLockMs: number;
 
-  constructor(storage: VaultStorage) {
+  constructor(storage: VaultStorage | null, options: {
+    clock?: VaultClock;
+    autoLockMs?: number;
+    foreground?: boolean;
+  } = {}) {
     this.#storage = storage;
+    this.#clock = options.clock ?? monotonicClock;
+    this.#autoLockMs = options.autoLockMs ?? DEFAULT_SESSION_MS;
+    if (!Number.isFinite(this.#autoLockMs) || this.#autoLockMs <= 0 || this.#autoLockMs > 2_147_483_647) {
+      throw new RangeError('invalid-vault-session-duration');
+    }
+    this.#foreground = options.foreground ?? true;
+    this.#status = this.#closedStatus('locked');
   }
+
+  getSnapshot = (): VaultStatus => this.#status;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => { this.#listeners.delete(listener); };
+  };
 
   get unlocked(): boolean {
-    return this.#state?.connection !== undefined;
+    const state = this.#state;
+    return !!state?.connection && this.#remaining(state) !== null;
   }
 
-  async unlock(): Promise<boolean> {
-    this.lock();
+  setForeground(active: boolean): void {
+    if (this.#foreground === active) return;
+    this.#foreground = active;
+    if (active) this.#publish(this.#closedStatus('locked'));
+    else this.#closeSafely('locked');
+  }
+
+  unlock(): Promise<boolean> {
+    if (!this.#storage || !this.#foreground || this.#revocationFailed || this.#revoking) return Promise.resolve(false);
+    if (this.unlocked) return Promise.resolve(true);
+    if (this.#revocationFailed) return Promise.resolve(false);
+    if (this.#state?.attempt) return this.#state.attempt;
+
+    const storage = this.#storage;
     const state: State = { controller: new AbortController() };
     this.#state = state;
+    const attempt = Promise.resolve().then(() => this.#authenticate(state, storage));
+    state.attempt = attempt;
+    this.#publish('authenticating');
+    return attempt;
+  }
+
+  async #authenticate(state: State, storage: VaultStorage): Promise<boolean> {
+    if (this.#state !== state) return false;
     try {
-      const connection = await this.#storage.authenticate(state.controller.signal);
+      const connection = await storage.authenticate(state.controller.signal);
       if (this.#state !== state) {
-        connection?.close();
+        try {
+          connection?.close();
+        } catch {
+          this.#revocationFailed = true;
+          this.#closeSafely('error');
+        }
         return false;
       }
       if (!connection) {
         this.lock();
         return false;
       }
+
       state.connection = connection;
-      return true;
+      const now = this.#clock.now();
+      const deadline = now + this.#autoLockMs;
+      if (!Number.isFinite(now) || !Number.isFinite(deadline) || deadline <= now) {
+        throw new VaultOperationError('storage-failed');
+      }
+      state.lastTick = now;
+      state.deadline = deadline;
+      this.#schedule(state, this.#autoLockMs);
+      this.#publish('unlocked');
+      return this.#state === state;
     } catch {
       if (this.#state !== state) return false;
-      this.lock();
+      this.#closeSafely('error');
       throw new VaultOperationError('storage-failed');
     }
   }
 
   lock(): void {
+    this.#close('locked');
+  }
+
+  #closedStatus(next: 'locked' | 'error'): VaultStatus {
+    if (!this.#foreground) return 'suspended';
+    if (!this.#storage) return 'unavailable';
+    return this.#revocationFailed ? 'error' : next;
+  }
+
+  #publish(status: VaultStatus): void {
+    if (this.#status === status) return;
+    this.#status = status;
+    for (const listener of this.#listeners) listener();
+  }
+
+  #close(next: 'locked' | 'error'): void {
+    if (this.#revoking) return;
     const state = this.#state;
     this.#state = null;
-    state?.controller.abort();
+    this.#revoking = true;
+
     try {
-      state?.connection?.close();
+      try {
+        state?.controller.abort();
+        state?.cancelTimer?.();
+      } finally {
+        state?.connection?.close();
+      }
     } catch {
+      this.#revocationFailed = true;
       throw new VaultOperationError('storage-failed');
+    } finally {
+      this.#revoking = false;
+      this.#publish(this.#closedStatus(next));
     }
+  }
+
+  #closeSafely(next: 'locked' | 'error'): void {
+    try {
+      this.#close(next);
+    } catch {
+      // A failed revocation is latched by #close. No further authentication is offered.
+    }
+  }
+
+  #remaining(state: State): number | null {
+    if (this.#state !== state || !this.#foreground || state.deadline === undefined || state.lastTick === undefined) {
+      return null;
+    }
+    let now: number;
+    try {
+      now = this.#clock.now();
+    } catch {
+      this.#closeSafely('error');
+      return null;
+    }
+
+    if (!Number.isFinite(now) || now < state.lastTick) {
+      this.#closeSafely('error');
+      return null;
+    }
+    const remaining = state.deadline - now;
+    if (remaining <= 0) {
+      this.#closeSafely('locked');
+      return null;
+    }
+    state.lastTick = now;
+    return remaining;
+  }
+
+  #schedule(state: State, delay: number): void {
+    state.cancelTimer = this.#clock.schedule(() => {
+      if (this.#state !== state) return;
+      state.cancelTimer = undefined;
+      const remaining = this.#remaining(state);
+      if (remaining === null) return;
+      try {
+        this.#schedule(state, remaining);
+      } catch {
+        this.#closeSafely('error');
+      }
+    }, Math.ceil(delay));
   }
 
   async importLegacy(source: LegacyVaultSource): Promise<void> {
@@ -179,10 +335,10 @@ export class VaultOperations {
   #access() {
     const state = this.#state;
     const connection = state?.connection;
-    if (!state || !connection) throw new VaultOperationError('locked');
+    if (!state || !connection || this.#remaining(state) === null) throw new VaultOperationError('locked');
 
     const ensureCurrent = () => {
-      if (this.#state !== state || state.controller.signal.aborted) {
+      if (state.controller.signal.aborted || this.#remaining(state) === null) {
         throw new VaultOperationError('locked');
       }
     };
@@ -199,6 +355,7 @@ export class VaultOperations {
           return result;
         } catch {
           ensureCurrent();
+          this.#closeSafely('error');
           throw new VaultOperationError('storage-failed');
         }
       },

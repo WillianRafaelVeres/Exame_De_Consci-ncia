@@ -22,6 +22,39 @@ function deferred() {
   return { promise, resolve };
 }
 
+function fakeClock() {
+  let time = 0;
+  const tasks = new Set();
+  return {
+    now: () => time,
+    schedule(callback, delay) {
+      const task = { callback, at: time + delay };
+      tasks.add(task);
+      return () => tasks.delete(task);
+    },
+    advance(ms, run = true) {
+      time += ms;
+      if (!run) return;
+      for (const task of [...tasks]) {
+        if (task.at <= time) {
+          tasks.delete(task);
+          task.callback();
+        }
+      }
+    },
+    fireEarly() {
+      const [task] = tasks;
+      tasks.delete(task);
+      task.callback();
+    },
+    pending: () => tasks.size,
+  };
+}
+
+function createVault(adapter, options = {}) {
+  return new VaultOperations(adapter, { clock: fakeClock(), ...options });
+}
+
 // Deliberately only a memory test double. No app code imports this file.
 function mockAdapter({ beforeAuthentication, beforeRead, beforeReplace, afterCommit, deny = false } = {}) {
   let value = null;
@@ -84,7 +117,7 @@ test('Expo preview denies private and unknown keys at the storage boundary', () 
 
 test('locked or denied sessions never capture the legacy source', async () => {
   const fake = mockAdapter({ deny: true });
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   let reads = 0;
   const tracedSource = { capture: async () => { reads++; return fixture; } };
   assert.equal(vault.unlocked, false);
@@ -97,7 +130,7 @@ test('locked or denied sessions never capture the legacy source', async () => {
 
 test('migration verifies exact bytes and repeating it preserves the source and destination', async () => {
   const fake = mockAdapter();
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   assert.equal(await vault.unlock(), true);
   await vault.importLegacy(source);
   assert.deepEqual(await vault.readImportedLegacy(), fixture);
@@ -112,7 +145,7 @@ test('migration verifies exact bytes and repeating it preserves the source and d
 
 test('partial, malformed or unexpected source data cannot become a verified import', async () => {
   const fake = mockAdapter();
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   await vault.unlock();
   const { 'custodia:exams': _omitted, ...partial } = fixture;
   for (const invalid of [
@@ -128,7 +161,7 @@ test('partial, malformed or unexpected source data cannot become a verified impo
 
 test('explicit absence of a legacy collection is preserved', async () => {
   const fake = mockAdapter();
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   const partialHistory = { ...fixture, 'custodia:confessions': null };
   await vault.unlock();
   await vault.importLegacy({ capture: async () => partialHistory });
@@ -139,13 +172,13 @@ test('interruption after staging keeps the copy invisible and allows resumption'
   const fake = mockAdapter({
     afterCommit(writes) { if (writes === 1) throw new Error('interrupt after durable stage'); },
   });
-  const before = new VaultOperations(fake.adapter);
+  const before = createVault(fake.adapter);
   await before.unlock();
   await assert.rejects(before.importLegacy(source), hasCode('storage-failed'));
-  assert.equal(await before.readImportedLegacy(), null);
-  before.lock();
+  assert.equal(before.getSnapshot(), 'error');
+  await assert.rejects(before.readImportedLegacy(), hasCode('locked'));
 
-  const after = new VaultOperations(fake.adapter);
+  const after = createVault(fake.adapter);
   await after.unlock();
   await after.importLegacy(source);
   assert.deepEqual(await after.readImportedLegacy(), fixture);
@@ -156,12 +189,12 @@ test('interruption after promotion is recovered without duplicating writes', asy
   const fake = mockAdapter({
     afterCommit(writes) { if (writes === 2) throw new Error('interrupt after durable promotion'); },
   });
-  const before = new VaultOperations(fake.adapter);
+  const before = createVault(fake.adapter);
   await before.unlock();
   await assert.rejects(before.importLegacy(source), hasCode('storage-failed'));
   before.lock();
 
-  const after = new VaultOperations(fake.adapter);
+  const after = createVault(fake.adapter);
   await after.unlock();
   await after.importLegacy(source);
   assert.deepEqual(await after.readImportedLegacy(), fixture);
@@ -170,7 +203,7 @@ test('interruption after promotion is recovered without duplicating writes', asy
 
 test('simultaneous imports of the same snapshot are idempotent', async () => {
   const fake = mockAdapter();
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   await vault.unlock();
   await Promise.all([vault.importLegacy(source), vault.importLegacy(source)]);
   assert.deepEqual(await vault.readImportedLegacy(), fixture);
@@ -179,7 +212,7 @@ test('simultaneous imports of the same snapshot are idempotent', async () => {
 
 test('a changed source never replaces an existing import', async () => {
   const fake = mockAdapter();
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   await vault.unlock();
   await vault.importLegacy(source);
   const different = { capture: async () => ({ ...fixture, 'custodia:sins': '[]' }) };
@@ -190,9 +223,11 @@ test('a changed source never replaces an existing import', async () => {
 
 test('locking while authentication is pending discards and closes a late handle', async () => {
   const gate = deferred();
-  const fake = mockAdapter({ beforeAuthentication: () => gate.promise });
-  const vault = new VaultOperations(fake.adapter);
+  const started = deferred();
+  const fake = mockAdapter({ beforeAuthentication() { started.resolve(); return gate.promise; } });
+  const vault = createVault(fake.adapter);
   const result = vault.unlock();
+  await started.promise;
   vault.lock();
   gate.resolve();
   assert.equal(await result, false);
@@ -207,7 +242,7 @@ test('locking during a read invalidates its result, even after unlocking again',
   const fake = mockAdapter({
     async beforeRead() { if (blocked) { started.resolve(); await gate.promise; } },
   });
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   await vault.unlock();
   await vault.importLegacy(source);
   blocked = true;
@@ -227,7 +262,7 @@ test('locking before an atomic write leaves no partial data', async () => {
   const fake = mockAdapter({
     async beforeReplace() { started.resolve(); await gate.promise; },
   });
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   await vault.unlock();
   const run = assert.rejects(vault.importLegacy(source), hasCode('locked'));
   await started.promise;
@@ -240,7 +275,7 @@ test('locking before an atomic write leaves no partial data', async () => {
 
 test('errors from the source do not expose private strings or causes', async () => {
   const fake = mockAdapter();
-  const vault = new VaultOperations(fake.adapter);
+  const vault = createVault(fake.adapter);
   await vault.unlock();
   await assert.rejects(
     vault.importLegacy({ capture: async () => { throw new Error('TEXTO FICTÍCIO QUE NÃO SAI DO ADAPTADOR'); } }),
@@ -252,7 +287,7 @@ test('errors from the source do not expose private strings or causes', async () 
 test('lock scheduled immediately after a read resolves prevents publication', async () => {
   const gate = deferred();
   const verified = JSON.stringify({ version: 1, phase: 'verified', snapshot: fixture });
-  const vault = new VaultOperations({
+  const vault = createVault({
     async authenticate() {
       return { close() {}, readImport: () => gate.promise };
     },
@@ -265,7 +300,7 @@ test('lock scheduled immediately after a read resolves prevents publication', as
 });
 
 test('an adapter close failure leaves the session locked and sanitizes the error', async () => {
-  const vault = new VaultOperations({
+  const vault = createVault({
     async authenticate() {
       return { close() { throw new Error('DETALHE FICTÍCIO DO ADAPTADOR'); } };
     },
@@ -274,4 +309,278 @@ test('an adapter close failure leaves the session locked and sanitizes the error
   assert.throws(() => vault.lock(), hasCode('storage-failed'));
   assert.equal(vault.unlocked, false);
   await assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
+});
+
+test('an unavailable preview suspends and returns to unavailable without an authenticated route', async () => {
+  const clock = fakeClock();
+  const states = [];
+  const vault = createVault(null, { clock, foreground: false });
+  assert.equal(vault.getSnapshot(), 'suspended');
+  const unsubscribe = vault.subscribe(() => states.push(vault.getSnapshot()));
+  vault.setForeground(true);
+  assert.equal(await vault.unlock(), false);
+  vault.setForeground(false);
+  await assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
+  vault.setForeground(true);
+  unsubscribe();
+  assert.deepEqual(states, ['unavailable', 'suspended', 'unavailable']);
+  assert.equal(clock.pending(), 0);
+});
+
+test('simultaneous unlock requests share one prompt and manual lock requires fresh authentication', async () => {
+  const gate = deferred();
+  let calls = 0;
+  const fake = mockAdapter({ async beforeAuthentication() { calls++; await gate.promise; } });
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock });
+  const first = vault.unlock();
+  const second = vault.unlock();
+  assert.equal(first, second);
+  assert.equal(vault.getSnapshot(), 'authenticating');
+  gate.resolve();
+  assert.deepEqual(await Promise.all([first, second]), [true, true]);
+  assert.equal(calls, 1);
+  assert.equal(vault.getSnapshot(), 'unlocked');
+  vault.lock();
+  assert.equal(vault.getSnapshot(), 'locked');
+  assert.equal(clock.pending(), 0);
+  assert.equal(await vault.unlock(), true);
+  assert.equal(calls, 2);
+});
+
+test('leaving the foreground aborts a prompt and a late handle cannot replace fresh authentication', async () => {
+  const started = deferred();
+  const gate = deferred();
+  const states = [];
+  let calls = 0;
+  const fake = mockAdapter({
+    async beforeAuthentication() {
+      if (++calls > 1) return;
+      started.resolve();
+      await gate.promise;
+    },
+  });
+  const vault = createVault(fake.adapter);
+  vault.subscribe(() => states.push(vault.getSnapshot()));
+  const late = vault.unlock();
+  await started.promise;
+  vault.setForeground(false);
+  assert.equal(vault.getSnapshot(), 'suspended');
+  assert.equal(await vault.unlock(), false);
+  vault.setForeground(true);
+  assert.equal(vault.getSnapshot(), 'locked');
+  assert.equal(calls, 1);
+  assert.equal(await vault.unlock(), true);
+  gate.resolve();
+  assert.equal(await late, false);
+  assert.equal(vault.getSnapshot(), 'unlocked');
+  assert.equal(fake.closes(), 1);
+  assert.deepEqual(states, ['authenticating', 'suspended', 'locked', 'authenticating', 'unlocked']);
+});
+
+test('foreground return never reopens a suspended session', async () => {
+  const fake = mockAdapter();
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock });
+  await vault.unlock();
+  vault.setForeground(false);
+  assert.equal(vault.unlocked, false);
+  assert.equal(fake.closes(), 1);
+  assert.equal(clock.pending(), 0);
+  vault.setForeground(true);
+  assert.equal(vault.getSnapshot(), 'locked');
+  await assert.rejects(vault.importLegacy(source), hasCode('locked'));
+  assert.equal(await vault.unlock(), true);
+});
+
+test('automatic lock has a fixed deadline and a timer firing early does not extend it', async () => {
+  const fake = mockAdapter();
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock, autoLockMs: 800 });
+  await vault.unlock();
+  clock.advance(300);
+  clock.fireEarly();
+  assert.equal(clock.pending(), 1);
+  clock.advance(499);
+  assert.equal(vault.unlocked, true);
+  clock.advance(1);
+  assert.equal(vault.getSnapshot(), 'locked');
+  assert.equal(fake.closes(), 1);
+  assert.equal(clock.pending(), 0);
+});
+
+test('a delayed timer still blocks access at the deadline', async () => {
+  const fake = mockAdapter();
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock, autoLockMs: 1000 });
+  await vault.unlock();
+  clock.advance(1000, false);
+  await assert.rejects(vault.importLegacy(source), hasCode('locked'));
+  assert.equal(fake.writes(), 0);
+  assert.equal(vault.getSnapshot(), 'locked');
+  assert.equal(clock.pending(), 0);
+});
+
+test('a clock moving backwards or becoming invalid revokes the handle and exposes only an error state', async () => {
+  for (const delta of [-1, NaN, Infinity]) {
+    const fake = mockAdapter();
+    const clock = fakeClock();
+    const vault = createVault(fake.adapter, { clock });
+    await vault.unlock();
+    clock.advance(delta, false);
+    await assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
+    assert.equal(vault.getSnapshot(), 'error');
+    assert.equal(fake.closes(), 1);
+  }
+});
+
+test('an interrupted staged import is resumed only after explicit reauthentication on return', async () => {
+  const gate = deferred();
+  const staged = deferred();
+  const fake = mockAdapter({
+    async afterCommit(writes) {
+      if (writes !== 1) return;
+      staged.resolve();
+      await gate.promise;
+    },
+  });
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock, autoLockMs: 1000 });
+  await vault.unlock();
+  const pending = assert.rejects(vault.importLegacy(source), hasCode('locked'));
+  await staged.promise;
+  vault.setForeground(false);
+  assert.equal(vault.getSnapshot(), 'suspended');
+  vault.setForeground(true);
+  assert.equal(vault.getSnapshot(), 'locked');
+  await assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
+  gate.resolve();
+  await pending;
+  await vault.unlock();
+  assert.equal(await vault.readImportedLegacy(), null);
+  await vault.importLegacy(source);
+  assert.deepEqual(await vault.readImportedLegacy(), fixture);
+  assert.equal(fake.writes(), 2);
+});
+
+test('automatic lock revokes an import waiting before its commit', async () => {
+  const gate = deferred();
+  const started = deferred();
+  const fake = mockAdapter({ async beforeReplace() { started.resolve(); await gate.promise; } });
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock, autoLockMs: 100 });
+  await vault.unlock();
+  const pending = assert.rejects(vault.importLegacy(source), hasCode('locked'));
+  await started.promise;
+  clock.advance(100);
+  gate.resolve();
+  await pending;
+  assert.equal(fake.value(), null);
+  assert.equal(vault.getSnapshot(), 'locked');
+});
+
+test('authentication errors are sanitized and allow an explicit retry', async () => {
+  let calls = 0;
+  const fake = mockAdapter({ beforeAuthentication() {
+    if (++calls === 1) throw new Error('DETALHE FICTÍCIO SENSÍVEL');
+  } });
+  const vault = createVault(fake.adapter);
+  await assert.rejects(vault.unlock(), (error) => hasCode('storage-failed')(error) && !error.cause);
+  assert.equal(vault.getSnapshot(), 'error');
+  assert.equal(vault.unlocked, false);
+  assert.equal(await vault.unlock(), true);
+  assert.equal(vault.getSnapshot(), 'unlocked');
+});
+
+test('close failure latches the error for the instance, including after foreground return', async () => {
+  let calls = 0;
+  const vault = createVault({
+    async authenticate() {
+      calls++;
+      return { close() { throw new Error('DETALHE FICTÍCIO DO ADAPTADOR'); } };
+    },
+  });
+  await vault.unlock();
+  vault.setForeground(false);
+  assert.equal(vault.getSnapshot(), 'suspended');
+  vault.setForeground(true);
+  assert.equal(vault.getSnapshot(), 'error');
+  assert.equal(await vault.unlock(), false);
+  assert.equal(calls, 1);
+});
+
+test('a lock before the queued authentication stops the adapter from starting', async () => {
+  let calls = 0;
+  const fake = mockAdapter({ beforeAuthentication() { calls++; } });
+  const vault = createVault(fake.adapter);
+  const result = vault.unlock();
+  vault.lock();
+  assert.equal(await result, false);
+  assert.equal(calls, 0);
+  assert.equal(vault.getSnapshot(), 'locked');
+});
+
+test('a late handle that fails to close also revokes the replacement session', async () => {
+  const entered = deferred();
+  const oldHandle = deferred();
+  let calls = 0;
+  let closed = 0;
+  const vault = createVault({
+    async authenticate() {
+      if (++calls === 1) {
+        entered.resolve();
+        return oldHandle.promise;
+      }
+      return { close() { closed++; } };
+    },
+  });
+  const late = vault.unlock();
+  await entered.promise;
+  vault.lock();
+  assert.equal(await vault.unlock(), true);
+  oldHandle.resolve({ close() { throw new Error('FALHA FICTÍCIA DO VÍNCULO ANTIGO'); } });
+  assert.equal(await late, false);
+  assert.equal(closed, 1);
+  assert.equal(vault.getSnapshot(), 'error');
+  await assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
+  assert.equal(await vault.unlock(), false);
+});
+
+test('competing snapshots allow one verified import and preserve its complete content', async () => {
+  const fake = mockAdapter();
+  const vault = createVault(fake.adapter);
+  await vault.unlock();
+  const other = { ...fixture, 'custodia:sins': '[]' };
+  const results = await Promise.allSettled([
+    vault.importLegacy(source),
+    vault.importLegacy({ capture: async () => other }),
+  ]);
+  const winner = results.findIndex((item) => item.status === 'fulfilled');
+  assert.ok(winner >= 0);
+  const loser = results[1 - winner];
+  assert.equal(loser.status, 'rejected');
+  assert.equal(hasCode('import-conflict')(loser.reason), true);
+  assert.deepEqual(await vault.readImportedLegacy(), winner === 0 ? fixture : other);
+  assert.equal(fake.writes(), 2);
+});
+
+test('a read already in flight cannot publish at the deadline even if the timer was delayed', async () => {
+  const gate = deferred();
+  const started = deferred();
+  let paused = false;
+  const fake = mockAdapter({ async beforeRead() {
+    if (paused) { started.resolve(); await gate.promise; }
+  } });
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock, autoLockMs: 150 });
+  await vault.unlock();
+  await vault.importLegacy(source);
+  paused = true;
+  const read = assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
+  await started.promise;
+  clock.advance(150, false);
+  gate.resolve();
+  await read;
+  assert.equal(vault.getSnapshot(), 'locked');
+  assert.equal(fake.closes(), 1);
 });
