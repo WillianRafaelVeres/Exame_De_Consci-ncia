@@ -278,7 +278,7 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo preserva o piloto junto com a cobertura parcial de 2027', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 82, forms: 82, readings: 326, withText: 13,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 82, forms: 82, readings: 326, withText: 15,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -287,6 +287,21 @@ test('o acervo preserva o piloto junto com a cobertura parcial de 2027', () => {
     assert.equal(query.day.forms[0].readings.filter(({ paragraphs }) => paragraphs).length, 1);
     assert.equal(query.day.forms[0].readings[0].paragraphs, null);
     assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
+  }
+  const source = bundled.sources.find(({ id }) => id === 'figueiredo-scriptura-1950');
+  assert.equal(Object.keys(source.verses).length, 80);
+  const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
+  assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Hb 1,1-6')?.paragraphs);
+  assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
+  for (const [date, reference] of [
+    ['2026-12-20', 'Lc 1,26-38'],
+    ['2026-12-27', 'Sl 104(105),1b-2.3-4.5-6.8-9'],
+    ['2027-01-03', 'Sl 71(72),1-2.7-8.10-11.12-13'],
+    ['2027-01-10', '1Jo 5,1-9'],
+    ['2026-12-08', 'Lc 1,26-38'],
+    ['2027-04-04', '1Jo 5,1-6'],
+  ]) {
+    assert.equal(readingsFor(date).find((reading) => reading.reference === reference)?.paragraphs, null, date);
   }
   assert.equal(queryDay(bundled, '2026-12-12').status, 'sem_referencias');
   assert.equal(queryDay(bundled, '2027-11-28').status, 'fora_da_cobertura');
