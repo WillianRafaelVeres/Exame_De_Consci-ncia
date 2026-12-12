@@ -4,8 +4,11 @@ export interface RosaryDecade {
   title: string;
   reference: string;
   scripture: string;
+  scriptureKind: 'citation' | 'summary';
   meditation: string;
 }
+
+export const rosaryScriptureCredit = 'Pe. Antônio Pereira de Figueiredo · Editôra das Américas, 1950 · Scriptura, EPUB v1.18';
 
 export interface RosaryMysterySet {
   key: RosaryMysteryKey;
@@ -58,41 +61,46 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
     decades: [
       {
         title: 'Anunciação a Maria',
-        reference: 'Lc 1,26-38',
+        reference: 'Lc 1,30-31',
+        scriptureKind: 'citation',
         scripture:
-          'O anjo Gabriel foi enviado por Deus a uma virgem chamada Maria. Ele a saudou: "Alegra-te, cheia de graca, o Senhor esta contigo". Maria perguntou como aquilo aconteceria, e o anjo respondeu que o Espirito Santo viria sobre ela. Entao Maria disse: "Eis aqui a serva do Senhor; faca-se em mim segundo a tua palavra".',
+          'Então o anjo lhe disse: Não temas, Maria, pois achaste graça diante de Deus: Eis conceberás no teu ventre, e darás à luz um filho, e pôr-lhe-as o nome de JESUS:',
         meditation:
           'Contemple a humildade de Maria diante da vontade de Deus. Peca a graca de dizer sim sem reservas quando o Senhor chamar.',
       },
       {
         title: 'Visitação de Nossa Senhora a Santa Isabel',
-        reference: 'Lc 1,39-56',
+        reference: 'Lc 1,41-42',
+        scriptureKind: 'citation',
         scripture:
-          'Maria partiu apressadamente para a regiao montanhosa e entrou na casa de Zacarias, saudando Isabel. Ao ouvir a saudacao, Isabel ficou cheia do Espirito Santo e bendisse Maria entre as mulheres. Maria respondeu engrandecendo o Senhor e reconhecendo que Deus olhou para a humildade de sua serva.',
+          'E aconteceu que tanto que Isabel ouviu a saudação de Maria, deu o menino saltos no seu ventre: E Isabel ficou cheia do Espírito Santo. E bradou em alta voz, e disse: Benta és tu entre as mulheres, e bento é o fruto do teu ventre.',
         meditation:
           'Maria leva Cristo a quem precisa. Peca um coracao pronto para servir, visitar, consolar e levar Deus aos outros.',
       },
       {
         title: 'Nascimento de Jesus',
-        reference: 'Lc 2,1-20',
+        reference: 'Lc 2,6-7',
+        scriptureKind: 'citation',
         scripture:
-          'Jose e Maria foram a Belem, e ali chegou o tempo de ela dar a luz. Maria teve seu filho primogenito, envolveu-o em faixas e o colocou numa manjedoura, porque nao havia lugar para eles. Os pastores receberam o anuncio do anjo e foram encontrar Maria, Jose e o Menino.',
+          'E estando ali aconteceu completarem-se os dias em que havia de dar à luz. E deu à luz a seu filho primogênito, e o enfaixou e o reclinou em uma mangedoura: Porque não havia lugar para eles na estalagem.',
         meditation:
           'O Filho de Deus nasce pobre e escondido. Peca desapego, simplicidade e amor por Jesus presente nas pequenas coisas.',
       },
       {
         title: 'Apresentação do Menino Jesus no Templo',
-        reference: 'Lc 2,22-35',
+        reference: 'Lc 2,22',
+        scriptureKind: 'citation',
         scripture:
-          'Maria e Jose levaram o Menino a Jerusalem para apresenta-lo ao Senhor. Simeao tomou Jesus nos bracos, bendisse a Deus e anunciou que Ele seria luz para as nacoes. Tambem disse a Maria que uma espada atravessaria sua alma.',
+          'E depois que foram concluidos os dias da purificação de Maria, segundo a lei de Moisés, o levaram a Jerusalém, para o apresentarem ao Senhor,',
         meditation:
           'Maria e Jose oferecem Jesus ao Pai. Ofereca tambem sua vida, seus deveres e suas dores como culto agradavel a Deus.',
       },
       {
         title: 'Perda e encontro do Menino Jesus no Templo',
-        reference: 'Lc 2,41-52',
+        reference: 'Lc 2,46-47',
+        scriptureKind: 'citation',
         scripture:
-          'Depois da festa em Jerusalem, Maria e Jose perceberam que Jesus nao estava com a caravana. Voltaram a procura-lo e, depois de tres dias, o encontraram no Templo, entre os doutores. Jesus voltou com eles para Nazare e era-lhes obediente, enquanto Maria guardava tudo no coracao.',
+          'E aconteceu que três dias depois o acharam no templo, assentado no meio dos doutores, ouvindo-os, e fazendo-lhes perguntas. E todos os que o ouviam, estavam pasmados da sua inteligência, e das suas respostas.',
         meditation:
           'Quem perde Jesus precisa procura-lo com todo o coracao. Peca fidelidade para voltar depressa quando se afastar.',
       },
@@ -107,41 +115,46 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
     decades: [
       {
         title: 'Batismo de Jesus no rio Jordão',
-        reference: 'Mt 3,13-17',
+        reference: 'Mt 3,16-17',
+        scriptureKind: 'citation',
         scripture:
-          'Jesus veio da Galileia ao Jordao para ser batizado por Joao. Depois do batismo, saiu da agua, os ceus se abriram e o Espirito de Deus desceu sobre Ele como uma pomba. Entao veio uma voz do ceu: "Este e o meu Filho amado, em quem me comprazo".',
+          'E depois que Jesus foi batizado, saiu logo para fora da água: e eis-que se lhe abriram os céus: e viu ao Espírito de Deus, que descia como pomba, e que vinha sobre ele. E eis uma voz dos céus, que dizia: Este é meu filho amado, no qual tenho posto toda a minha complacência.',
         meditation:
           'Jesus entra nas aguas e revela sua missao. Renove a graca do seu batismo e peca docilidade ao Espirito Santo.',
       },
       {
         title: 'Autorrevelação de Jesus nas Bodas de Caná',
-        reference: 'Jo 2,1-12',
+        reference: 'Jo 2,11',
+        scriptureKind: 'citation',
         scripture:
-          'Nas bodas de Cana, faltou o vinho. Maria disse a Jesus: "Eles nao tem vinho", e depois orientou os serventes: "Fazei tudo o que Ele vos disser". Jesus mandou encher as talhas de agua, e a agua se tornou vinho. Assim manifestou sua gloria, e os discipulos creram nele.',
+          'Por esse milagre deu Jesus principio aos seus em Caná de Galileia: E assim fez que se conhecesse a sua glória, e seus discípulos creram nele.',
         meditation:
           'Maria aponta para Cristo: fazei tudo o que Ele disser. Peca confianca obediente, mesmo quando a hora de Deus parece escondida.',
       },
       {
         title: 'Anúncio do Reino de Deus e convite à conversão',
         reference: 'Mc 1,14-15',
+        scriptureKind: 'citation',
         scripture:
-          'Jesus foi para a Galileia proclamando o Evangelho de Deus. Ele dizia: "Completou-se o tempo, e o Reino de Deus esta proximo. Convertei-vos e crede no Evangelho".',
+          'Mas depois que João foi entregue à prisão, veio Jesus para Galileia, pregando o Evangelho do reino de Deus, e dizendo: Pois que o tempo está cumprido. e se aproximou o reino de Deus: Fazei penitência. e crede no Evangelho.',
         meditation:
           'Cristo chama a conversao agora. Peca coragem para romper com o pecado concreto e crer de verdade no Evangelho.',
       },
       {
         title: 'Transfiguração de Jesus',
-        reference: 'Mt 17,1-8',
+        reference: 'Mt 17,2',
+        scriptureKind: 'citation',
         scripture:
-          'Jesus levou Pedro, Tiago e Joao a um alto monte. Ali foi transfigurado diante deles: seu rosto brilhou como o sol e suas vestes ficaram luminosas. Uma nuvem os cobriu, e uma voz disse: "Este e o meu Filho amado; escutai-o".',
+          'E transfigurou-se diante deles. E o seu rosto ficou refulgente como o sol: E as suas vestiduras se fizeram brancas como a neve.',
         meditation:
           'No monte, Cristo mostra sua gloria antes da cruz. Peca luz para permanecer fiel quando a fe exigir perseveranca.',
       },
       {
         title: 'Instituição da Eucaristia',
-        reference: 'Mt 26,26-29',
+        reference: 'Lc 22,19-20',
+        scriptureKind: 'citation',
         scripture:
-          'Durante a ceia, Jesus tomou o pao, pronunciou a bencao, partiu-o e o deu aos discipulos dizendo: "Tomai e comei, isto e o meu corpo". Depois tomou o calice e disse: "Bebei dele todos, pois isto e o meu sangue da alianca".',
+          'Também depois de tomar o pão deu graças: e partiu-o, e deu-lho, dizendo: Este é o meu corpo, que se dá por vós: Fazei-isto em memória de mim. Tomou também da mesma sorte o cálice, depois de cear, dizendo: Este cálice é o Novo Testamento em meu sangue, que será derramado por vós.',
         meditation:
           'Jesus se da como alimento. Peca amor a Missa, reverencia diante do Santissimo Sacramento e fome verdadeira de comunhao.',
       },
@@ -156,41 +169,46 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
     decades: [
       {
         title: 'Agonia de Jesus no Horto',
-        reference: 'Mt 26,36-46',
+        reference: 'Lc 22,42',
+        scriptureKind: 'citation',
         scripture:
-          'Jesus foi com os discipulos ao Getsemani e comecou a entristecer-se profundamente. Afastou-se para rezar e disse: "Meu Pai, se e possivel, afaste-se de mim este calice; contudo, nao seja como eu quero, mas como tu queres".',
+          'dizendo: Pai, se é do teu agrado, transfere de mim este cálice: Não se faça contudo a minha vontade, senão a tua.',
         meditation:
           'Contemplamos Jesus que, no Horto das Oliveiras, reza em meio à angústia e confia na vontade do Pai.',
       },
       {
         title: 'Flagelação de Jesus',
-        reference: 'Mt 27,24-26',
+        reference: 'Mt 27,26',
+        scriptureKind: 'citation',
         scripture:
-          'Pilatos viu que nada conseguia e que a confusao aumentava. Entao soltou Barrabas ao povo e mandou flagelar Jesus, entregando-o para ser crucificado.',
+          'Então lhes soltou a Barrabás: E depois de fazer açoitar a Jesus, entregou-lho para ser crucificado.',
         meditation:
           'Cristo sofre no corpo por amor aos pecadores. Peca pureza, penitencia e dominio dos sentidos.',
       },
       {
         title: 'Coroação de espinhos',
-        reference: 'Mt 27,27-31',
+        reference: 'Mt 27,29',
+        scriptureKind: 'citation',
         scripture:
-          'Os soldados reuniram-se em torno de Jesus, vestiram-no com um manto, trancaram uma coroa de espinhos e a colocaram em sua cabeca. Zombavam dele, dizendo: "Salve, rei dos judeus". Depois o levaram para ser crucificado.',
+          'E tecendo uma coroa de espinhos, lha puseram sobre a cabeça, e na sua mão direita uma cana. E ajoelhando diante dele, o escarneciam, dizendo: Deus te salve, rei dos judeus.',
         meditation:
           'O Rei e humilhado e permanece manso. Peca humildade para abandonar vaidade, soberba e desejo de aparecer.',
       },
       {
         title: 'Jesus carregando a cruz',
-        reference: 'Mc 15,21-22',
+        reference: 'Jo 19,17',
+        scriptureKind: 'citation',
         scripture:
-          'Levaram Jesus para fora a fim de crucifica-lo. Obrigaram Simao de Cirene, que passava pelo caminho, a carregar a cruz. Conduziram Jesus ao lugar chamado Golgota.',
+          'E levando a sua cruz às costas, saiu para aquele lugar que se chama do Calvário, e em hebreu Gólgota:',
         meditation:
           'O Senhor abraca a cruz sem fugir. Peca paciencia para carregar seus deveres e unir seus sofrimentos aos dEle.',
       },
       {
         title: 'Crucifixão e morte de Jesus',
-        reference: 'Lc 23,33-46',
+        reference: 'Lc 23,46',
+        scriptureKind: 'citation',
         scripture:
-          'No Calvario, Jesus foi crucificado entre dois malfeitores. Ele rezou: "Pai, perdoa-lhes, porque nao sabem o que fazem". Depois, clamou em alta voz: "Pai, em tuas maos entrego o meu espirito", e expirou.',
+          'E Jesus dando um grande brado, disse: Pai, nas tuas mãos encomendo o meu espírito. E dizendo estas palavras, expirou.',
         meditation:
           'Na cruz, Cristo entrega tudo e perdoa. Peca amor maior que o pecado e decisao firme de nao ofende-lo mais.',
       },
@@ -205,31 +223,35 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
     decades: [
       {
         title: 'Ressurreição de Jesus',
-        reference: 'Lc 24,1-12',
+        reference: 'Mc 16,6',
+        scriptureKind: 'citation',
         scripture:
-          'No primeiro dia da semana, as mulheres foram ao tumulo e encontraram a pedra removida. Dois homens com vestes luminosas disseram: "Por que procurais entre os mortos aquele que vive? Ele nao esta aqui; ressuscitou".',
+          'Ele lhes disse: Não tenhais pavor, vós buscais a Jesus Nazareno, que foi crucificado. Ele ressurgiu, já não está aqui; eis o lugar onde o depositaram.',
         meditation:
           'Cristo vence a morte. Peca fe viva, esperanca firme e coragem para recomecar depois das quedas.',
       },
       {
         title: 'Ascensão de Jesus ao Céu',
         reference: 'Mc 16,19-20',
+        scriptureKind: 'citation',
         scripture:
-          'Depois de falar aos discipulos, o Senhor Jesus foi elevado ao ceu e sentou-se a direita de Deus. Os discipulos partiram e anunciaram a Palavra, enquanto o Senhor cooperava com eles.',
+          'E na realidade o Senhor Jesus, depois de assim lhes haver falado, foi assunto ao Céu, onde está assentado à mão direita de Deus. E eles tendo partido, pregaram em toda a parte, cooperando com eles o Senhor, e confirmando a sua pregação com os milagres que a acompanhavam.',
         meditation:
           'Jesus sobe ao Pai e abre o caminho do ceu. Peca desapego da terra e desejo santo da vida eterna.',
       },
       {
         title: 'Vinda do Espírito Santo',
-        reference: 'At 2,1-4',
+        reference: 'At 2,3-4',
+        scriptureKind: 'citation',
         scripture:
-          'No dia de Pentecostes, estavam todos reunidos no mesmo lugar. Veio do ceu um ruido como vento impetuoso, e apareceram linguas como de fogo. Todos ficaram cheios do Espirito Santo e comecaram a anunciar as maravilhas de Deus.',
+          'E lhes apareceram repartidas umas como línguas de fogo, que repousou sobre cada um deles: E foram todos cheios do Espírito Santo. e começaram a falar em várias línguas, conforme o Espírito Santo lhes concedia que falassem.',
         meditation:
           'O Espirito Santo transforma discipulos medrosos em testemunhas. Peca fortaleza, luz e zelo apostolico.',
       },
       {
         title: 'Assunção de Maria',
         reference: 'Lc 1,48-49',
+        scriptureKind: 'summary',
         scripture:
           'Maria proclamou: "Todas as geracoes me chamarao bem-aventurada, porque o Poderoso fez em mim grandes coisas". A Igreja contempla nessa promessa a vitoria de Deus na vida da Mae do Senhor, elevada ao ceu em corpo e alma.',
         meditation:
@@ -238,8 +260,9 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
       {
         title: 'Coroação de Maria no Céu',
         reference: 'Ap 12,1',
+        scriptureKind: 'citation',
         scripture:
-          'Apareceu no ceu um grande sinal: uma mulher vestida de sol, com a lua debaixo dos pes e uma coroa de doze estrelas sobre a cabeca. A Igreja contempla em Maria a Rainha que intercede por seus filhos.',
+          'Apareceu outrossim um grande sinal no Céu: Uma mulher vestida do Sol, que tinha a Lua debaixo de seus pés, e uma coroa de doze estrelas sobre a sua cabeça.',
         meditation:
           'Maria reina junto de seu Filho e intercede por nos. Peca fidelidade filial e a graca de chegar ao ceu.',
       },

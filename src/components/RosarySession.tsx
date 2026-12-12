@@ -112,7 +112,9 @@ export function RosarySession({ groups, completeRosary }: Props) {
         <View style={[styles.fill, { backgroundColor: colors.accent, width: `${Math.max(3, (position / closingPosition) * 100)}%` }]} />
       </View>
       <ScrollView key={position} style={styles.scroll}>
-        <Animated.View style={[styles.content, { opacity }]}>{content}</Animated.View>
+        <Animated.View style={[styles.content, current && styles.decadeContent, { opacity }]}>
+          {content}
+        </Animated.View>
       </ScrollView>
       <View style={styles.actions}>
         <Button title={nextLabel} onPress={advance} arrow />
@@ -195,6 +197,7 @@ const styles = StyleSheet.create({
   track: { height: 5, borderRadius: 3, marginHorizontal: 16, marginTop: 8, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
   content: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: 16, gap: 12 },
+  decadeContent: { paddingVertical: 12, gap: 8 },
   heading: { fontSize: 25, fontFamily: typography.bold, marginBottom: 2 },
   label: { fontSize: 17, fontFamily: typography.semibold },
   offering: { borderRadius: 17, borderWidth: 1, padding: 14, gap: 12 },

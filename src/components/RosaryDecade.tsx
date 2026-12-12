@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { ReadingText } from './ReadingText';
 import { typography } from '../constants/typography';
-import { rosaryMysteries, type RosaryMysteryKey } from '../content/rosary';
+import { rosaryMysteries, rosaryScriptureCredit, type RosaryMysteryKey } from '../content/rosary';
 import { rosaryScenes, type RosaryScene } from '../content/rosaryScenes';
 import { useBrisaColors } from '../services/brisaPreferences';
 
@@ -14,6 +14,7 @@ export function RosaryDecade({ group, index, number, total, motionReady, reduced
   const colors = useBrisaColors();
   const decade = rosaryMysteries[group].decades[index];
   const scene = rosaryScenes[group][index];
+  const isCitation = decade.scriptureKind === 'citation';
 
   return (
     <>
@@ -22,8 +23,11 @@ export function RosaryDecade({ group, index, number, total, motionReady, reduced
       {scene && <DecadeScene scene={scene} title={decade.title} motionReady={motionReady} reduced={reduced} />}
       <ReadingText>{decade.meditation}</ReadingText>
       <View style={[styles.passage, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}>
-        <Text style={[styles.reference, { color: colors.purpleSoft }]}>Resumo da passagem · {decade.reference}</Text>
+        <Text style={[styles.reference, { color: colors.purpleSoft }]}>
+          {isCitation ? decade.reference : 'Resumo da passagem · ' + decade.reference}
+        </Text>
         <ReadingText>{decade.scripture}</ReadingText>
+        {isCitation && <Text style={[styles.credit, { color: colors.textSecondary }]}>{rosaryScriptureCredit}</Text>}
       </View>
     </>
   );
@@ -32,7 +36,7 @@ export function RosaryDecade({ group, index, number, total, motionReady, reduced
 function DecadeScene({ scene, title, motionReady, reduced }: { scene: RosaryScene; title: string } & Motion) {
   const { width, height } = useWindowDimensions();
   const colors = useBrisaColors();
-  const sceneHeight = Math.min((width - 32) / 2.5, height * 0.19, 150);
+  const sceneHeight = Math.min((width - 32) / 2.5, height * 0.14, 150);
   const [animationFailed, setAnimationFailed] = useState(false);
   const animate = !reduced && !animationFailed;
 
@@ -59,4 +63,5 @@ const styles = StyleSheet.create({
   scene: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   passage: { borderRadius: 14, borderWidth: 1, padding: 12, gap: 5 },
   reference: { fontSize: 14, fontFamily: typography.readingHeading },
+  credit: { fontSize: 12, fontFamily: typography.interface },
 });
