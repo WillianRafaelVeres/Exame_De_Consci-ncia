@@ -8,6 +8,7 @@ if (args.some((arg) => arg !== '--release')) {
   process.exit(2);
 }
 
+globalThis.__DEV__ = true; // Inspeciona também o acervo que fica fora da distribuição.
 const { launchBlockers, prayerCategories } = await import('../../src/content/prayerLibrary.ts');
 const prayers = prayerCategories.flatMap((category) => category.prayers);
 const versions = prayers.flatMap((prayer) => prayer.variants);

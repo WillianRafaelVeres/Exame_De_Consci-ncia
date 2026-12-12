@@ -7,13 +7,20 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import './load-ts.mjs';
 
+globalThis.__DEV__ = true;
+
 const { findPrayerCategory, launchBlockers, prayerCategories } = await import('../../src/content/prayerLibrary.ts');
 const { isPublishable, screenApprovedIds, versionRecords } = await import('../../src/content/prayerRecords.ts');
+const { localReadings } = await import('../../src/content/localReadings.ts');
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const prayers = prayerCategories.flatMap((category) => category.prayers);
 const versions = prayers.flatMap((prayer) => prayer.variants);
-const published = versions.filter((version) => version.reading);
+const readable = versions.filter((version) => version.reading);
+const published = readable.filter((version) => screenApprovedIds.includes(version.id));
+const readableIds = readable.map(({ id }) => id).sort();
+// Formas em uso no Missal brasileiro: ficam sem texto.
+const withheld = ['confesso', 'credo_apostolico', 'pai_nosso', 'tantum_ergo_portugues'];
 
 // Impressão digital dos textos aprovados em tela, tirada do commit f608571. Mudar um deles exige
 // nova aprovação e a atualização consciente deste quadro.
@@ -52,15 +59,20 @@ test('as sete versões aprovadas em tela continuam legíveis, sem mudar o texto'
   }
 });
 
+test('os textos que já estavam no projeto são lidos, menos os do Missal', () => {
+  assert.deepEqual(readableIds, versions.map(({ id }) => id).filter((id) => !withheld.includes(id)).sort());
+  assert.deepEqual(Object.keys(localReadings).sort(), readableIds.filter((id) => !screenApprovedIds.includes(id)));
+});
+
 test('aprovação em tela não vale como prova de fonte nem de permissão', () => {
-  for (const { id, record } of published) {
-    assert.equal(record.approval.by, 'Rafael', id);
+  for (const { id, record } of published) assert.equal(record.approval.by, 'Rafael', id);
+  for (const { id, record } of readable) {
     assert.equal(record.permission.status, 'pendente', id);
     assert.notEqual(record.source.status, 'conferida', id);
     assert.ok(record.pendencies.length > 0, id);
   }
   const blockers = launchBlockers();
-  assert.deepEqual(blockers.map(({ id }) => id).sort(), Object.keys(approvedOnScreen).sort());
+  assert.deepEqual(blockers.map(({ id }) => id).sort(), readableIds);
   for (const blocker of blockers) {
     assert.ok(blocker.reasons.includes('permissão não comprovada'), blocker.id);
     assert.ok(blocker.reasons.includes('fonte e edição não conferidas'), blocker.id);
@@ -105,7 +117,7 @@ test('os rótulos de seleção distinguem o idioma sem expor fontes candidatas',
   const paterNoster = versions.find((version) => version.id === 'latin_pater_noster');
   assert.equal(salve.label, 'Português');
   assert.equal(paterNoster.label, 'Latim · Pater noster');
-  assert.equal(paterNoster.reading, undefined);
+  assert.equal(versions.find((version) => version.id === 'pai_nosso').reading, undefined);
 });
 
 test('o Terço e o Exame mostram os textos aprovados: eles contam mesmo fora da Biblioteca', () => {
@@ -185,8 +197,8 @@ test('conferência de lançamento: aponta as pendências e só falha com --relea
   ], { encoding: 'utf8' });
   const normal = run();
   assert.equal(normal.status, 0, normal.stderr);
-  assert.match(normal.stdout, /47 fichas, 61 versões: 7 legíveis, 54 em revisão/);
-  assert.match(normal.stdout, /7 textos exibidos pelo app ainda impedem o lançamento/);
+  assert.match(normal.stdout, /47 fichas, 61 versões: 57 legíveis, 4 em revisão/);
+  assert.match(normal.stdout, /57 textos exibidos pelo app ainda impedem o lançamento/);
   assert.equal(run('--release').status, 1);
   assert.equal(run('--outra').status, 2);
 });
@@ -196,4 +208,14 @@ test('fonte candidata exige pelo menos uma edição com ano certo', () => {
     if (source.status !== 'candidata') continue;
     assert.ok(source.candidates.some((name) => /\b1[89]\d\d\b/.test(name) && !/incerto/.test(name)), id);
   }
+});
+
+test('a Biblioteca distribuída deixa de fora as versões com pendência de fonte ou permissão', () => {
+  const modules = new URL('./load-ts.mjs', import.meta.url).href;
+  const library = new URL('../../src/content/prayerLibrary.ts', import.meta.url).href;
+  const js = 'globalThis.__DEV__=false; const {prayerCategories}=await import(' + JSON.stringify(library) +
+    '); if (prayerCategories.some(({prayers})=>prayers.some(({variants})=>variants.some(({reading})=>reading)))) process.exit(1);';
+  const result = spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', '--import', modules,
+    '--input-type=module', '-e', js], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
 });

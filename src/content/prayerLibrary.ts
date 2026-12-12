@@ -1,4 +1,5 @@
 import { contritionPrayer, openingPrayer } from './examPrayers';
+import { localReadings } from './localReadings';
 import {
   hasProvenPermission, hasProvenSource, isPublishable, screenApprovedIds, versionRecords, type VersionRecord,
 } from './prayerRecords';
@@ -10,7 +11,7 @@ export type Variant = {
   id: string;
   label: string;
   record: VersionRecord;
-  reading?: Reading; // presente só quando a versão pode ser publicada
+  reading?: Reading; // o que a tela mostra; não significa que a versão possa ser publicada
 };
 
 export type LibraryPrayer = {
@@ -25,12 +26,18 @@ type Category = {
   prayers: readonly LibraryPrayer[];
 };
 
-// Toda versão passa por aqui: texto sem direito de publicação não chega à tela.
-function version(id: string, label: string, reading?: Reading): Variant {
+// Toda versão passa por aqui. Texto novo só entra pela regra de publicação (isPublishable); os que já
+// estavam no projeto são lidos em desenvolvimento e continuam barrando o lançamento (launchBlockers).
+function version(id: string, label: string, approvedReading?: Reading): Variant {
   const record = versionRecords[id];
   if (!record) throw new Error('Versão sem registro: ' + id);
-  const publish = reading && isPublishable(id, record, reading.paragraphs);
-  return publish ? { id, label, record, reading } : { id, label, record };
+  const inDevelopment = typeof __DEV__ !== 'undefined' && __DEV__;
+  const local = inDevelopment ? localReadings[id] : undefined;
+  const approvedForDistribution = hasProvenSource(record) && hasProvenPermission(record);
+  const reading = approvedReading && (inDevelopment || approvedForDistribution)
+    ? (isPublishable(id, record, approvedReading.paragraphs) ? approvedReading : undefined)
+    : local && { edition: 'Texto do projeto', paragraphs: local };
+  return reading ? { id, label, record, reading } : { id, label, record };
 }
 const pending = (id: string, label = 'Português'): Variant => version(id, label);
 const approved = (id: string, label: string, edition: string, paragraphs: readonly string[]): Variant =>
