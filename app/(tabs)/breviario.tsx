@@ -1,11 +1,11 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { typography } from '../../src/constants/typography';
-import { useBrisaPreferences } from '../../src/services/brisaPreferences';
+import { useBrisaAppearance, useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
 import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useBreviarioDay } from '../../src/breviario/ui/hooks';
 import {
@@ -24,6 +24,7 @@ import {
   formatNumericDate,
   formatRank,
   localTodayISO,
+  parseOfficeDate,
   titleOf,
 } from '../../src/breviario/ui/format';
 
@@ -55,7 +56,11 @@ function hourForClock(d: Date): HourIndex {
 
 export default function BreviarioScreen() {
   const router = useRouter();
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const colors = useBrisaColors();
+  const appearance = useBrisaAppearance();
+  const styles = useMemo(() => makeStyles(colors, appearance === 'paper'), [colors, appearance]);
+  const { data, retorno } = useLocalSearchParams<{ data?: string; retorno?: string }>();
+  const [selectedDate, setSelectedDate] = useState(() => parseOfficeDate(data));
   const [retry, setRetry] = useState(0);
   const [now, setNow] = useState(() => new Date());
   const today = localTodayISO(now);
@@ -68,6 +73,13 @@ export default function BreviarioScreen() {
   const loading = result.state === 'loading' || (result.state === 'ready' && day === null);
   const [prayedMask] = usePrayedHours(date);
   const { preferences, ready: preferencesReady } = useBrisaPreferences();
+
+  useLayoutEffect(() => {
+    const incoming = parseOfficeDate(data);
+    const refreshed = new Date();
+    setNow(refreshed);
+    setSelectedDate(incoming === localTodayISO(refreshed) ? null : incoming);
+  }, [data, retorno]);
 
   useFocusEffect(useCallback(() => {
     const refresh = () => setNow(new Date());
@@ -103,7 +115,7 @@ export default function BreviarioScreen() {
           style={styles.dateArrow}
           accessibilityLabel="Dia anterior"
         >
-          <Feather name="chevron-left" size={22} color={theme.colors.textPrimary} />
+          <Feather name="chevron-left" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.dateCenter}
@@ -123,28 +135,28 @@ export default function BreviarioScreen() {
           style={styles.dateArrow}
           accessibilityLabel="Próximo dia"
         >
-          <Feather name="chevron-right" size={22} color={theme.colors.textPrimary} />
+          <Feather name="chevron-right" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {preferencesReady && (preferences.calendar === 'current'
-          ? <CurrentCalendarCard result={queryCurrentCalendar(date)} />
-          : day && <LegacyCalendarCard day={day} />)}
+          ? <CurrentCalendarCard result={queryCurrentCalendar(date)} styles={styles} />
+          : day && <LegacyCalendarCard day={day} styles={styles} />)}
 
         {loading && (
           <View style={styles.center}>
-            <ActivityIndicator color={theme.colors.accent} />
+            <ActivityIndicator color={colors.accent} />
             <Text style={styles.muted}>Abrindo o Breviário…</Text>
           </View>
         )}
 
         {result.state === 'unavailable' && (
-          <Notice icon="smartphone" title="Disponível no celular" text={result.message} />
+          <Notice styles={styles} iconColor={colors.accent} icon="smartphone" title="Disponível no celular" text={result.message} />
         )}
 
         {result.state === 'error' && (
-          <Notice icon="alert-circle" title="Algo deu errado" text={result.message}>
+          <Notice styles={styles} iconColor={colors.accent} icon="alert-circle" title="Algo deu errado" text={result.message}>
             <TouchableOpacity style={styles.retryButton} onPress={() => setRetry((n) => n + 1)}>
               <Text style={styles.retryText}>Tentar novamente</Text>
             </TouchableOpacity>
@@ -153,6 +165,8 @@ export default function BreviarioScreen() {
 
         {result.state === 'out-of-range' && (
           <Notice
+            styles={styles}
+            iconColor={colors.accent}
             icon="calendar"
             title="Data fora do período"
             text={`O Breviário deste app cobre de ${formatNumericDate(result.info.rangeStart)} a ${formatNumericDate(result.info.rangeEnd)}.`}
@@ -166,7 +180,7 @@ export default function BreviarioScreen() {
         {day && (
           <>
             <Text style={styles.officeLabel}>Ofício: edição de 1962</Text>
-            <HoursProgress count={countPrayed(prayedMask)} />
+            <HoursProgress count={countPrayed(prayedMask)} styles={styles} />
             <View style={styles.readingTools}>
               <View style={styles.languageBar}><LanguagePicker showLabel /></View>
               <TouchableOpacity
@@ -175,7 +189,7 @@ export default function BreviarioScreen() {
                 style={styles.iconButton}
                 onPress={() => router.push('/breviario/guia')}
               >
-                <Feather name="compass" size={21} color={theme.colors.accent} />
+                <Feather name="compass" size={21} color={colors.accent} />
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -183,7 +197,7 @@ export default function BreviarioScreen() {
                 style={styles.iconButton}
                 onPress={() => router.push('/breviario/creditos')}
               >
-                <Feather name="info" size={21} color={theme.colors.accent} />
+                <Feather name="info" size={21} color={colors.accent} />
               </TouchableOpacity>
             </View>
             {HOUR_NAMES_PT.map((name, i) => {
@@ -204,7 +218,7 @@ export default function BreviarioScreen() {
                   accessibilityLabel={name + '. ' + sub + (active ? '. Agora' : '') + (done ? '. Rezada' : '')}
                 >
                   <View style={[styles.hourIcon, active && styles.hourIconActive]}>
-                    <MaterialCommunityIcons name={HOUR_INFO[i].icon} size={22} color={theme.colors.accent} />
+                    <MaterialCommunityIcons name={HOUR_INFO[i].icon} size={22} color={colors.accent} />
                   </View>
                   <View style={styles.hourText}>
                     <View style={styles.hourTitleRow}>
@@ -216,16 +230,16 @@ export default function BreviarioScreen() {
                     </Text>
                   </View>
                   {done ? (
-                    <Feather name="check-circle" size={20} color={theme.colors.success} />
+                    <Feather name="check-circle" size={20} color={colors.success} />
                   ) : (
-                    <Feather name="chevron-right" size={20} color={theme.colors.textMuted} />
+                    <Feather name="chevron-right" size={20} color={colors.textMuted} />
                   )}
                 </TouchableOpacity>
               );
             })}
 
             <TouchableOpacity style={styles.footerLink} onPress={() => router.push('/breviario/creditos')}>
-              <Feather name="book-open" size={15} color={theme.colors.textMuted} />
+              <Feather name="book-open" size={15} color={colors.textMuted} />
               <Text style={styles.footerText}>
                 Textos e créditos
               </Text>
@@ -241,7 +255,9 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function LegacyCalendarCard({ day }: { day: Day }) {
+type HoursStyles = ReturnType<typeof makeStyles>;
+
+function LegacyCalendarCard({ day, styles }: { day: Day; styles: HoursStyles }) {
   const comms = day.commemorations;
   return (
     <View style={styles.dayCard}>
@@ -292,7 +308,9 @@ function labelField<T>(field: CalendarField<T>, format: (value: T) => string, un
   return field.value === null ? unknown : format(field.value);
 }
 
-function CurrentCelebrationDetails({ celebration, principal = false }: { celebration: CurrentCelebration; principal?: boolean }) {
+function CurrentCelebrationDetails({ celebration, styles, principal = false }: {
+  celebration: CurrentCelebration; styles: HoursStyles; principal?: boolean;
+}) {
   const title = labelField(celebration.title, (name) => name, 'Celebração não confirmada');
   const rank = labelField(celebration.rank, (value) => rankNames[value], 'Grau não confirmado');
   const colors = labelField(celebration.colors, (values) => values.map((color) => currentColorStyles[color].label).join(' ou '), 'Cor não confirmada');
@@ -311,7 +329,7 @@ function CurrentCelebrationDetails({ celebration, principal = false }: { celebra
   );
 }
 
-function CurrentCalendarCard({ result }: { result: CurrentCalendarResult }) {
+function CurrentCalendarCard({ result, styles }: { result: CurrentCalendarResult; styles: HoursStyles }) {
   const day = result.kind === 'ok' ? result.day : null;
   const message = result.kind === 'fora_da_cobertura' || result.kind === 'data_invalida'
     ? 'Calendário atual do Brasil indisponível para esta data.'
@@ -321,31 +339,36 @@ function CurrentCalendarCard({ result }: { result: CurrentCalendarResult }) {
       <Text style={styles.calendarLabel}>Romano atual (Brasil)</Text>
       {day ? (
         <>
-          <CurrentCelebrationDetails celebration={day.principal} principal />
-          <CurrentSeasonDetails day={day} />
+          <CurrentCelebrationDetails celebration={day.principal} principal styles={styles} />
+          <CurrentSeasonDetails day={day} styles={styles} />
           {day.optional === null && <Text style={styles.commText}>Celebrações facultativas não confirmadas.</Text>}
           {day.optional?.map((celebration) => (
             <View key={celebration.id} style={styles.comms}>
               <Text style={styles.dayMetaText}>Celebração facultativa</Text>
-              <CurrentCelebrationDetails celebration={celebration} />
+              <CurrentCelebrationDetails celebration={celebration} styles={styles} />
             </View>
           ))}
         </>
       ) : (
-        <Text accessibilityLiveRegion="polite" style={styles.dayMetaText}>{message}</Text>
+        <>
+          <Text accessibilityLiveRegion="polite" style={styles.dayMetaText}>{message}</Text>
+          {result.kind === 'fora_da_cobertura' && result.coverage.map(({ from, to }) => (
+            <Text key={from} style={styles.dayMetaText}>Período disponível de {formatNumericDate(from)} a {formatNumericDate(to)}.</Text>
+          ))}
+        </>
       )}
     </View>
   );
 }
 
-function CurrentSeasonDetails({ day }: { day: CurrentCalendarDay }) {
+function CurrentSeasonDetails({ day, styles }: { day: CurrentCalendarDay; styles: HoursStyles }) {
   const season = labelField(day.season, (value) => currentSeasonNames[value], 'Tempo litúrgico não confirmado');
   const week = labelField(day.seasonWeek, (value) => value + 'ª semana', 'Semana não confirmada');
   const label = [season, week].filter(Boolean).join(' · ');
   return label ? <Text style={styles.dayMetaText}>{label}</Text> : null;
 }
 
-function HoursProgress({ count }: { count: number }) {
+function HoursProgress({ count, styles }: { count: number; styles: HoursStyles }) {
   if (!count) return null;
   return (
     <View style={styles.progressRow}>
@@ -360,11 +383,15 @@ function HoursProgress({ count }: { count: number }) {
 }
 
 function Notice({
+  styles,
+  iconColor,
   icon,
   title,
   text,
   children,
 }: {
+  styles: HoursStyles;
+  iconColor: string;
   icon: React.ComponentProps<typeof Feather>['name'];
   title: string;
   text: string;
@@ -372,7 +399,7 @@ function Notice({
 }) {
   return (
     <View style={styles.notice}>
-      <Feather name={icon} size={26} color={theme.colors.accent} />
+      <Feather name={icon} size={26} color={iconColor} />
       <Text style={styles.noticeTitle}>{title}</Text>
       <Text style={styles.noticeText}>{text}</Text>
       {children}
@@ -380,8 +407,8 @@ function Notice({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>, paper: boolean) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   readingTools: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, marginTop: 12, marginBottom: 14 },
   dateBar: {
@@ -395,57 +422,57 @@ const styles = StyleSheet.create({
   },
   dateArrow: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   dateCenter: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4 },
-  dateText: { color: theme.colors.textPrimary, fontSize: 18, fontFamily: typography.semibold, textAlign: 'center' },
+  dateText: { color: colors.textPrimary, fontSize: 18, fontFamily: typography.semibold, textAlign: 'center' },
   languageBar: { flex: 1, minWidth: 0 },
-  dateHint: { color: theme.colors.textMuted, fontSize: theme.fontSize.xs, marginTop: 2 },
-  dateHintAction: { color: theme.colors.accent, fontWeight: '700' },
+  dateHint: { color: colors.textMuted, fontSize: theme.fontSize.xs, marginTop: 2 },
+  dateHintAction: { color: colors.accent, fontWeight: '700' },
   scroll: { flex: 1 },
   scrollContent: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
   center: { alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.xxl },
-  muted: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm },
+  muted: { color: colors.textMuted, fontSize: theme.fontSize.sm },
   dayCard: {
-    backgroundColor: '#282136',
+    backgroundColor: colors.cardSoft,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.purpleSoft,
+    borderColor: colors.purpleSoft,
     padding: theme.spacing.md,
     gap: 7,
   },
-  calendarLabel: { color: theme.colors.purpleSoft, fontFamily: typography.reading, fontSize: 15 },
-  officeLabel: { color: theme.colors.textSecondary, fontFamily: typography.semibold, fontSize: 14, marginTop: 12 },
+  calendarLabel: { color: colors.purpleSoft, fontFamily: typography.reading, fontSize: 15 },
+  officeLabel: { color: colors.textSecondary, fontFamily: typography.semibold, fontSize: 14, marginTop: 12 },
   dayMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   colorDot: {
     width: 12,
     height: 12,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
+    borderColor: colors.purpleSoft,
   },
-  dayMetaText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, flexShrink: 1 },
+  dayMetaText: { color: colors.textSecondary, fontSize: theme.fontSize.sm, flexShrink: 1 },
   dayTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.lg,
     fontFamily: typography.bold,
   },
-  dayLatin: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm, fontStyle: 'italic', marginTop: 4 },
+  dayLatin: { color: colors.textMuted, fontSize: theme.fontSize.sm, fontStyle: 'italic', marginTop: 4 },
   comms: { marginTop: theme.spacing.sm, gap: 2 },
-  commText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 19 },
+  commText: { color: colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 19 },
   progressRow: { marginTop: theme.spacing.md, gap: 6 },
-  progressTrack: { height: 6, borderRadius: 3, backgroundColor: theme.colors.cardSoft, overflow: 'hidden' },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: theme.colors.success },
-  progressText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.xs, fontWeight: '700' },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.cardSoft, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.success },
+  progressText: { color: colors.textSecondary, fontSize: theme.fontSize.xs, fontWeight: '700' },
   hourCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: 12,
     marginBottom: theme.spacing.sm,
   },
-  hourCardActive: { borderColor: theme.colors.purpleSoft, backgroundColor: '#40324D' },
+  hourCardActive: { borderColor: colors.purpleSoft, backgroundColor: paper ? colors.cardSoft : '#40324D' },
   hourIcon: {
     width: 44,
     height: 44,
@@ -459,10 +486,10 @@ const styles = StyleSheet.create({
   hourIconActive: { backgroundColor: 'rgba(231,200,145,0.2)' },
   hourText: { flex: 1 },
   hourTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  hourTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800' },
+  hourTitle: { color: colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800' },
   nowPill: {
-    color: theme.colors.background,
-    backgroundColor: theme.colors.accent,
+    color: colors.background,
+    backgroundColor: colors.accent,
     fontSize: theme.fontSize.xs,
     fontWeight: '800',
     paddingHorizontal: 7,
@@ -470,7 +497,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
   },
-  hourSub: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, marginTop: 2, lineHeight: 18 },
+  hourSub: { color: colors.textSecondary, fontSize: theme.fontSize.sm, marginTop: 2, lineHeight: 18 },
   footerLink: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -479,25 +506,25 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.md,
     marginTop: theme.spacing.sm,
   },
-  footerText: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm },
+  footerText: { color: colors.textMuted, fontSize: theme.fontSize.sm },
   notice: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: theme.spacing.lg,
     alignItems: 'center',
     gap: theme.spacing.sm,
     marginTop: theme.spacing.md,
   },
-  noticeTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800' },
-  noticeText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 20, textAlign: 'center' },
+  noticeTitle: { color: colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800' },
+  noticeText: { color: colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 20, textAlign: 'center' },
   retryButton: {
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: 10,
     marginTop: theme.spacing.sm,
   },
-  retryText: { color: theme.colors.background, fontWeight: '800', fontSize: theme.fontSize.sm },
+  retryText: { color: colors.background, fontWeight: '800', fontSize: theme.fontSize.sm },
 });

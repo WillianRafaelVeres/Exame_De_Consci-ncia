@@ -1,11 +1,14 @@
 /** Breviário — escolha do idioma do Ofício (só português, os dois ou só latim). */
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { theme } from '../../constants/theme';
+import { useBrisaColors } from '../../services/brisaPreferences';
 import { READING_MODES, useBreviarioPrefs } from './prefs';
 
 export function LanguagePicker({ showLabel = false }: { showLabel?: boolean }) {
   const [prefs, setPrefs] = useBreviarioPrefs();
+  const colors = useBrisaColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View>
       {showLabel && <Text style={styles.label}>Idioma do Ofício</Text>}
@@ -19,7 +22,8 @@ export function LanguagePicker({ showLabel = false }: { showLabel?: boolean }) {
               onPress={() => setPrefs({ mode: m.key })}
               accessibilityRole="radio"
               accessibilityLabel={m.a11y}
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ checked: active }}
+              aria-checked={active}
             >
               <Text
                 style={[styles.text, active && styles.textActive]}
@@ -37,9 +41,9 @@ export function LanguagePicker({ showLabel = false }: { showLabel?: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   label: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     fontWeight: '700',
     marginBottom: 6,
@@ -47,14 +51,14 @@ const styles = StyleSheet.create({
   },
   segment: {
     flexDirection: 'row',
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     padding: 3,
   },
   item: { flex: 1, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, borderRadius: 9 },
-  itemActive: { backgroundColor: theme.colors.accent },
-  text: { color: theme.colors.textSecondary, fontWeight: '700', fontSize: theme.fontSize.sm },
-  textActive: { color: theme.colors.background },
+  itemActive: { backgroundColor: colors.accent },
+  text: { color: colors.textSecondary, fontWeight: '700', fontSize: theme.fontSize.sm },
+  textActive: { color: colors.onAccent },
 });

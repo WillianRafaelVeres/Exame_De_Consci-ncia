@@ -4,6 +4,15 @@ import type { Day, LiturgicalColor, Season } from '../repository';
 
 export { addDays };
 
+export function parseOfficeDate(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    return addDays(value, 0) === value ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 const WEEKDAYS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro',
   'outubro', 'novembro', 'dezembro'];

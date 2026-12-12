@@ -17,7 +17,7 @@ import {
   type ReadingMode,
 } from '../../src/breviario/ui/prefs';
 import { LanguagePicker } from '../../src/breviario/ui/LanguagePicker';
-import { addDays, formatLongDate, localTodayISO, titleOf } from '../../src/breviario/ui/format';
+import { addDays, formatLongDate, localTodayISO, parseOfficeDate, titleOf } from '../../src/breviario/ui/format';
 import { learningNotes, SECTIONS } from '../../src/breviario/learn';
 import { SectionNote } from '../../src/breviario/ui/Learn';
 import { isPrayed, usePrayedHours } from '../../src/breviario/ui/progress';
@@ -29,14 +29,10 @@ function parseHour(v: string | undefined): HourIndex {
   return (Number.isInteger(n) && n >= 0 && n <= 7 ? n : 1) as HourIndex;
 }
 
-function parseDate(v: string | undefined): string {
-  return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : localTodayISO();
-}
-
 export default function HoraScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ data?: string; hora?: string; retomar?: string }>();
-  const date = parseDate(params.data);
+  const date = parseOfficeDate(params.data) ?? localTodayISO();
   const hour = parseHour(params.hora);
   const [retry, setRetry] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
@@ -50,6 +46,9 @@ export default function HoraScreen() {
     (d: string, h: HourIndex) => router.replace({ pathname: '/breviario/hora', params: { data: d, hora: String(h) } }),
     [router],
   );
+  const openHours = () => router.dismissTo({
+    pathname: '/(tabs)/breviario', params: { data: date, retorno: String(Date.now()) },
+  });
   const prev = () => (hour === 0 ? go(addDays(date, -1), 7) : go(date, (hour - 1) as HourIndex));
   const next = () => (hour === 7 ? go(addDays(date, 1), 0) : go(date, (hour + 1) as HourIndex));
 
@@ -81,7 +80,7 @@ export default function HoraScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => router.canGoBack() ? router.back() : openHours()}
           style={styles.headerButton}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityRole="button"
@@ -95,6 +94,9 @@ export default function HoraScreen() {
             {formatLongDate(date)}
           </Text>
           <Text style={styles.headerSub}>Ofício: edição de 1962</Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Horas do dia" onPress={openHours} style={styles.hoursLink}>
+            <Text style={styles.hoursLinkText}>Horas do dia</Text>
+          </TouchableOpacity>
         </View>
         <TouchableOpacity
           onPress={() => setPrefs({ learn: !prefs.learn })}
@@ -350,6 +352,8 @@ const styles = StyleSheet.create({
   headerText: { flex: 1 },
   headerTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.lg, fontWeight: '800' },
   headerSub: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginTop: 1 },
+  hoursLink: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+  hoursLinkText: { color: theme.colors.accent, fontFamily: typography.semibold, fontSize: 14 },
   settings: {
     backgroundColor: theme.colors.backgroundAlt,
     borderBottomWidth: 1,
