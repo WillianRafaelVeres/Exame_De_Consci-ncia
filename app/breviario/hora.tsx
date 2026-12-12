@@ -1,12 +1,14 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
 import { HOUR_NAMES_PT, statusSummary, type Day, type HourIndex, type OfficeHour } from '../../src/breviario';
 import { useOffice } from '../../src/breviario/ui/hooks';
 import { OfficeBlock } from '../../src/breviario/ui/OfficeBlock';
+import { splitCompletasExam } from '../../src/breviario/completasExam';
+import { typography } from '../../src/constants/typography';
 import { breviarioColors } from '../../src/breviario/ui/colors';
 import {
   FONT_SCALE_MAX,
@@ -33,13 +35,16 @@ function parseDate(v: string | undefined): string {
 
 export default function HoraScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ data?: string; hora?: string }>();
+  const params = useLocalSearchParams<{ data?: string; hora?: string; retomar?: string }>();
   const date = parseDate(params.data);
   const hour = parseHour(params.hora);
   const [retry, setRetry] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const [prefs, setPrefs] = useBreviarioPrefs();
   const result = useOffice(date, hour, retry);
+  const scroll = useRef<ScrollView>(null);
+  const [scrollRevision, setScrollRevision] = useState(0);
+  const resumePending = useRef(false);
 
   const go = useCallback(
     (d: string, h: HourIndex) => router.replace({ pathname: '/breviario/hora', params: { data: d, hora: String(h) } }),
@@ -55,6 +60,23 @@ export default function HoraScreen() {
     () => (result.state === 'ready' ? learningNotes(result.data.office.blocks) : []),
     [result],
   );
+  const examSection = useMemo(() => {
+    if (hour !== 7 || result.state !== 'ready' || result.data.office.date !== date) return null;
+    for (const block of result.data.office.blocks) {
+      const parts = splitCompletasExam(block);
+      if (parts) return { block, ...parts };
+    }
+    return null;
+  }, [date, hour, result]);
+
+  useFocusEffect(useCallback(() => {
+    if (params.retomar !== 'confiteor' || !examSection) return;
+    // A volta pode reutilizar a tela anterior. Meça o Confiteor no leitor visível.
+    resumePending.current = true;
+    setScrollRevision((revision) => revision + 1);
+    return () => { resumePending.current = false; };
+  }, [params.retomar, examSection]));
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
@@ -158,7 +180,7 @@ export default function HoraScreen() {
       )}
       {result.state === 'ready' && (
         // Uma hora tem no máximo ~20 blocos (Matinas): desenha tudo de uma vez, sem virtualização.
-        <ScrollView key={`${date}-${hour}`} contentContainerStyle={styles.list}>
+        <ScrollView ref={scroll} key={`${date}-${hour}-${scrollRevision}`} contentContainerStyle={styles.list}>
           <OfficeHeader
             day={result.data.day}
             office={result.data.office}
@@ -171,7 +193,32 @@ export default function HoraScreen() {
           {result.data.office.blocks.map((b, i) => (
             <React.Fragment key={`${b.id}-${i}`}>
               {prefs.learn && notes[i] && <SectionNote section={notes[i]!} />}
-              <OfficeBlock block={b} prefs={prefs} onHourLink={onHourLink} />
+              {b === examSection?.block ? (
+                <>
+                  <OfficeBlock block={examSection.opening} prefs={prefs} onHourLink={onHourLink} />
+                  <Text accessibilityRole="header" style={styles.sectionTitle}>Exame de consciência</Text>
+                  <OfficeBlock block={examSection.exam} prefs={prefs} onHourLink={onHourLink} />
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Iniciar exame"
+                    onPress={() => router.push({ pathname: '/exam', params: { completas: date } })}
+                    style={styles.examButton}
+                  >
+                    <Text style={styles.examButtonText}>Iniciar exame</Text>
+                    <Feather name="arrow-right" size={20} color={theme.colors.accent} />
+                  </TouchableOpacity>
+                  <View onLayout={(event) => {
+                    const { y } = event.nativeEvent.layout;
+                    if (resumePending.current && y > 0 && scroll.current) {
+                      resumePending.current = false;
+                      scroll.current.scrollTo({ y, animated: false });
+                    }
+                  }}>
+                    <Text accessibilityRole="header" style={styles.sectionTitle}>Confiteor</Text>
+                    <OfficeBlock block={examSection.confiteor} prefs={prefs} onHourLink={onHourLink} />
+                  </View>
+                </>
+              ) : <OfficeBlock block={b} prefs={prefs} onHourLink={onHourLink} />}
             </React.Fragment>
           ))}
           <TouchableOpacity
@@ -317,6 +364,20 @@ const styles = StyleSheet.create({
   },
   retryText: { color: theme.colors.background, fontWeight: '800' },
   list: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl },
+  sectionTitle: { color: theme.colors.textPrimary, fontFamily: typography.bold, fontSize: 20, paddingTop: 12 },
+  examButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.purple,
+  },
+  examButtonText: { color: theme.colors.textPrimary, fontFamily: typography.semibold, fontSize: 16, flexShrink: 1 },
   celebration: { paddingTop: theme.spacing.md, paddingBottom: theme.spacing.sm },
   celebrationKicker: {
     color: breviarioColors.rubric,

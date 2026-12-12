@@ -73,12 +73,15 @@ function nextButtonTitle(steps: ExamStep[], position: number): string {
 }
 
 export default function ExamScreen() {
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const { mode, completas } = useLocalSearchParams<{ mode?: string; completas?: string }>();
   const examMode = mode === 'confession' ? 'confession' : 'daily';
-  return <ExamReading key={examMode} mode={examMode} />;
+  const officeDate = examMode === 'daily' && typeof completas === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(completas)
+    ? completas
+    : undefined;
+  return <ExamReading key={officeDate ?? examMode} mode={examMode} officeDate={officeDate} />;
 }
 
-function ExamReading({ mode }: { mode: ExamMode }) {
+function ExamReading({ mode, officeDate }: { mode: ExamMode; officeDate?: string }) {
   const colors = useBrisaColors();
   const paper = useBrisaAppearance() === 'paper';
   const graveColor = paper ? colors.error : '#E08179';
@@ -88,7 +91,8 @@ function ExamReading({ mode }: { mode: ExamMode }) {
   const { ready: motionReady, reduced } = useReducedMotion();
   const scroll = useRef<ScrollView>(null);
   const opacity = useRef(new Animated.Value(1)).current;
-  const [position, setPosition] = useState(0);
+  const first = officeDate ? 2 : 0;
+  const [position, setPosition] = useState(first);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [completed, setCompleted] = useState(false);
 
@@ -111,8 +115,9 @@ function ExamReading({ mode }: { mode: ExamMode }) {
   }, [position, motionReady, reduced, opacity]);
 
   const goBack = () => {
-    if (position > 0) setPosition(position - 1);
+    if (position > first) setPosition(position - 1);
     else if (router.canGoBack()) router.back();
+    else if (officeDate) router.replace({ pathname: '/breviario/hora', params: { data: officeDate, hora: '7' } });
     else router.replace(daily ? '/' : '/confession');
   };
 
@@ -261,7 +266,10 @@ function ExamReading({ mode }: { mode: ExamMode }) {
         visible={completed}
         title="Exame concluído"
         message="Você chegou ao fim da leitura. A conclusão fica apenas nesta prévia."
-        primary={{ label: 'Voltar ao início', onPress: () => router.dismissTo('/') }}
+        primary={officeDate ? {
+          label: 'Voltar às Completas',
+          onPress: () => router.dismissTo({ pathname: '/breviario/hora', params: { data: officeDate, hora: '7', retomar: 'confiteor' } }),
+        } : { label: 'Voltar ao início', onPress: () => router.dismissTo('/') }}
       />
     </SafeAreaView>
   );
