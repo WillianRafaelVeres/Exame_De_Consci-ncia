@@ -20,3 +20,24 @@ export function readFigueiredoChapters(epubPath, chapterKeys) {
   assert.equal(verified.status, 0, verified.error?.message || verified.stderr || 'Falha ao conferir o EPUB.');
   return JSON.parse(verified.stdout);
 }
+
+const knownIssues = new Map([
+  ['Is.61.10', 'ruído de transcrição'],
+  ['Lc.1.48', 'ruído de transcrição'],
+  ['Jo.1.22', 'ruído de transcrição'],
+  ['Jo.1.27', 'ruído de transcrição'],
+  ['Lc.1.26', 'pontuação na fonte ainda em revisão'],
+  ['Lc.1.36', 'pontuação na fonte ainda em revisão'],
+  ['Sl.104.1', 'referência editorial entremeada'],
+  ['Sl.104.9', 'fim do versículo possivelmente truncado'],
+  ['Sl.71.10', 'sobra editorial no fim do versículo'],
+  ['1Jo.5.7', 'texto da Vulgata não corresponde ao recorte litúrgico'],
+  ['1Jo.5.8', 'texto da Vulgata não corresponde ao recorte litúrgico'],
+]);
+
+export const knownIssue = (id) => knownIssues.get(id);
+
+export function suspiciousVerse(text) {
+  return !text || /[<>�\[\]{}|_*\\/=+]|&#?[a-z0-9]+;|\([^)]*\d|^Salmo\b/i.test(text) ||
+    (text.match(/\(/g)?.length ?? 0) !== (text.match(/\)/g)?.length ?? 0);
+}

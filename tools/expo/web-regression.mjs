@@ -281,13 +281,13 @@ try {
 
   const noText = 'Só as referências nesta data. O texto das leituras ainda não está disponível.';
   const partialText = 'Leituras incompletas nesta data. Algumas mostram só a referência.';
-  async function verifyLiturgy(today, tomorrow, currentHour) {
+  async function verifyLiturgy(today, tomorrow, currentHour, tomorrowNotice = partialText) {
     await openTab('Liturgia', 'Liturgia Diária');
     await visibleText(today).waitFor();
-    await visibleText(noText).waitFor();
+    await visibleText(partialText).waitFor();
     await tap('Próximo dia');
     await visibleText(tomorrow).waitFor();
-    await visibleText(noText).waitFor();
+    await visibleText(tomorrowNotice).waitFor();
     await tap(/^Voltar para hoje/);
     await visibleText(today).waitFor();
     await back();
@@ -431,7 +431,7 @@ try {
   await visibleText(/Pater noster, qui es in cælis/).first().waitFor({ timeout: 20000 });
   await back();
   await verifyHome('Laudes');
-  await verifyLiturgy(/18 de dezembro de 2026/, /19 de dezembro de 2026/, 'Laudes');
+  await verifyLiturgy(/18 de dezembro de 2026/, /19 de dezembro de 2026/, 'Laudes', noText);
   await openTab('Orações', 'Orações');
   await tap('Nossa Senhora');
   await heading('Nossa Senhora').waitFor();

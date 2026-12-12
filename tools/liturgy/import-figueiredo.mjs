@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseReference, passagesMatchReference, resolveDay } from '../../src/liturgy/catalog.ts';
-import { readFigueiredoChapters, sourceBookCodes } from './figueiredo-epub.mjs';
+import { knownIssue, suspiciousVerse, readFigueiredoChapters, sourceBookCodes } from './figueiredo-epub.mjs';
 import { validateForBundle } from './validate.mjs';
 
 const sourceId = 'figueiredo-scriptura-1950';
@@ -23,20 +23,6 @@ const roles = {
   psalm: ['salmo', 'vigilia_salmo', 'salmo_aleluia'],
   gospel: ['evangelho'],
 };
-const knownIssues = new Map([
-  ['Is.61.10', 'ruído de transcrição'],
-  ['Lc.1.48', 'ruído de transcrição'],
-  ['Jo.1.22', 'ruído de transcrição'],
-  ['Jo.1.27', 'ruído de transcrição'],
-  ['Lc.1.26', 'pontuação na fonte ainda em revisão'],
-  ['Lc.1.36', 'pontuação na fonte ainda em revisão'],
-  ['Sl.104.1', 'referência editorial entremeada'],
-  ['Sl.104.9', 'fim do versículo possivelmente truncado'],
-  ['Sl.71.10', 'sobra editorial no fim do versículo'],
-  ['1Jo.5.7', 'texto da Vulgata não corresponde ao recorte litúrgico'],
-  ['1Jo.5.8', 'texto da Vulgata não corresponde ao recorte litúrgico'],
-]);
-
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const [first, second, ...options] = process.argv.slice(2);
 const write = options.at(-1) === '--write';
@@ -144,12 +130,9 @@ function promote(data, form, item, fromExpansion) {
     verses[index][1] !== verifiedChapters[code + '.' + capitulo]?.[versiculo])) {
     return omit('texto diferente do versículo no EPUB sem notas');
   }
-  const issue = verses.find(([id]) => knownIssues.has(id));
-  if (issue) return omit(issue[0] + ' · ' + knownIssues.get(issue[0]));
-  const suspicious = verses.some(([, text]) => !text ||
-    /[<>�\[\]{}|_*\\/=+]|&#?[a-z0-9]+;|\([^)]*\d|^Salmo\b/i.test(text) ||
-    (text.match(/\(/g)?.length ?? 0) !== (text.match(/\)/g)?.length ?? 0));
-  if (suspicious) return omit('ruído material ou sobra editorial no EPUB');
+  const issue = verses.find(([id]) => knownIssue(id));
+  if (issue) return omit(issue[0] + ' · ' + knownIssue(issue[0]));
+  if (verses.some(([, text]) => suspiciousVerse(text))) return omit('ruído material ou sobra editorial no EPUB');
 
   const chapterEnds = {};
   for (const { start, end } of parsed.ranges) {

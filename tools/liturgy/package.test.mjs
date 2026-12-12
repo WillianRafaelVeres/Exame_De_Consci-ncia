@@ -279,7 +279,7 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 367, readings: 1184, withText: 167,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 375,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -290,17 +290,16 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
   }
   const source = bundled.sources.find(({ id }) => id === 'figueiredo-scriptura-1950');
-  assert.equal(Object.keys(source.verses).length, 1021);
+  assert.equal(Object.keys(source.verses).length, 1742);
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 7, parcial: 73, referencias: 284 });
+  assert.deepEqual(coverage, { completa: 12, parcial: 223, referencias: 129 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
   assert.ok(readingsFor('2027-04-04').find(({ reference }) => reference === '1Jo 5,1-6')?.paragraphs);
   for (const [date, reference] of [
-    ['2026-12-05', 'Mt 9,35-10,1.6-8'],
     ['2026-12-20', 'Lc 1,26-38'],
     ['2026-12-25', 'Is 52,7-10'],
     ['2026-12-25', 'Hb 1,1-6'],
@@ -349,14 +348,17 @@ test('o complemento do santoral corrige referências e inclui alternativas prese
   const day = (date) => queryDay(bundled, date).day;
   const andrew = day('2026-11-30');
   assert.equal(andrew.title, 'Santo André, Apóstolo');
-  assert.equal(andrew.forms[0].completeness, 'referencias');
+  assert.equal(andrew.forms[0].completeness, 'parcial');
+  assert.equal(andrew.forms[0].readings[0].paragraphs, null);
+  assert.ok(andrew.forms[0].readings[1].paragraphs);
+  assert.equal(andrew.forms[0].readings[2].paragraphs, null);
   assert.deepEqual(andrew.forms[0].readings.map(({ reference }) => reference),
     ['Rm 10,9-18', 'Sl 18(19A),2-3.4-5', 'Mt 4,18-22']);
   assert.equal(day('2026-12-03').forms[0].readings[0].reference, 'Is 26,1-6');
   for (const [date, reference] of [['2027-02-07', 'Jó 7,1-4.6-7'], ['2027-06-20', 'Jó 38,1.8-11']]) {
     const reading = day(date).forms[0].readings[0];
     assert.equal(reading.reference, reference);
-    assert.equal(reading.paragraphs, null);
+    assert.ok(reading.paragraphs);
   }
   const palmSunday = day('2027-03-21').forms[0].readings.at(-1);
   assert.equal(palmSunday.reference, 'Mc 14,1-15,47');
@@ -371,4 +373,20 @@ test('o complemento do santoral corrige referências e inclui alternativas prese
   assert.ok(pentecost[0].paragraphs);
   assert.ok(pentecost.some((r) => r.relatedReferences?.some(({ reference }) => reference === 'Gl 5,16-25')));
   assert.ok(pentecost.at(-1).relatedReferences.some(({ reference }) => reference === 'Jo 15,26-27;16,12-15'));
+});
+
+test('as cinco missas de Natal preservam o dia e aplicam o bloqueio de texto a cada formulário', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
+  const eve = queryDay(catalog, '2026-12-24').day.forms;
+  assert.deepEqual(eve.map(({ name }) => name), ['Missa da manhã']);
+  const forms = queryDay(catalog, '2026-12-25').day.forms;
+  assert.deepEqual(forms.map(({ id }) => id), ['dia', 'natal-vigilia', 'natal-noite', 'natal-aurora']);
+  assert.deepEqual(forms.map(({ readings }) => readings.filter(({ paragraphs }) => paragraphs).map(({ reference }) => reference)),
+    [[], ['Sl 88(89),4-5.16-17.27.29'], ['Tt 2,11-14'], ['Sl 96(97),1.6.11-12']]);
+  const brief = forms[1].readings.at(-1).relatedReferences[0];
+  assert.equal(brief.reference, 'Mt 1,18-25');
+  assert.match(brief.referenceSource, /api\.aelf\.org/);
+  const gospel = queryDay(catalog, '2026-12-05').day.forms[0].readings.at(-1);
+  assert.equal(gospel.reference, 'Mt 9,35-10,1.6-8');
+  assert.ok(gospel.paragraphs);
 });
