@@ -90,7 +90,7 @@ export default function HoraScreen() {
         </TouchableOpacity>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>{HOUR_NAMES_PT[hour]}</Text>
-          <Text style={styles.headerSub} numberOfLines={2}>
+          <Text style={styles.headerSub}>
             {formatLongDate(date)}
           </Text>
         </View>

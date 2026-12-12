@@ -6,7 +6,7 @@ export const breviarioColors = {
   rubric: '#D9776B',
   text: theme.colors.textPrimary,
   /** coluna latina no modo bilíngue */
-  latin: '#B9A88F',
+  latin: '#C8B5E1',
   muted: theme.colors.textMuted,
   /** marca lateral das linhas que são rascunho de tradução por IA */
   draftMark: 'rgba(201,146,76,0.55)',
