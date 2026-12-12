@@ -230,8 +230,11 @@ try {
   await tap('Voltar às Completas');
   const anchor = await heading('Confiteor').elementHandle({ timeout: 22000 });
   await page.waitForFunction((el) => {
-    const top = el.getBoundingClientRect().top;
-    return top >= 0 && top < 135;
+    let reader = el.parentElement;
+    while (reader && !/auto|scroll/.test(getComputedStyle(reader).overflowY)) reader = reader.parentElement;
+    if (!reader) return false;
+    const top = el.getBoundingClientRect().top - reader.getBoundingClientRect().top;
+    return top >= 0 && top < 24;
   }, anchor);
   assert.equal(new URL(page.url()).searchParams.get('data'), '2026-12-18');
   await back();
