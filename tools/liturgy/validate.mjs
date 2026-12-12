@@ -91,7 +91,7 @@ function validateSource(value, ids) {
   }
   for (const [key, body] of Object.entries(object(source.verses, label + ' · versículos'))) {
     if (!verseKey.test(key)) throw new Error(label + ' · identificador de versículo inválido: ' + key);
-    text(body, label + ' · versículo ' + key);
+    text(body, label + ' · versículo ' + key, 1000);
     if (body.includes('�') || /<\/?[a-z][^>]*>|&#?[a-z0-9]+;/i.test(body)) {
       throw new Error(label + ' · versículo ' + key + ' tem caractere corrompido ou sobra de marcação.');
     }

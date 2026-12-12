@@ -278,12 +278,15 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo preserva o piloto junto com a cobertura parcial de 2027', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 82, forms: 82, readings: 326, withText: 0,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 82, forms: 82, readings: 326, withText: 13,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
     assert.equal(query.status, 'dia');
-    assert.equal(query.day.forms[0].completeness, 'referencias');
+    assert.equal(query.day.forms[0].completeness, 'parcial');
+    assert.equal(query.day.forms[0].readings.filter(({ paragraphs }) => paragraphs).length, 1);
+    assert.equal(query.day.forms[0].readings[0].paragraphs, null);
+    assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
   }
   assert.equal(queryDay(bundled, '2026-12-12').status, 'sem_referencias');
   assert.equal(queryDay(bundled, '2027-11-28').status, 'fora_da_cobertura');
