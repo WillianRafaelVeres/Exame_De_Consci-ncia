@@ -1,4 +1,5 @@
 import { Prayer } from '../types';
+import { salveRainhaParagraphs } from './rosaryPrayers';
 
 export const prayers: Prayer[] = [
   {
@@ -113,7 +114,7 @@ export const prayers: Prayer[] = [
     id: 'salve_rainha',
     title: 'Salve Rainha',
     category: 'Nossa Senhora',
-    body: 'Salve, Rainha, Mãe de misericórdia, vida, doçura e esperança nossa, salve! A vós bradamos, os degredados filhos de Eva. A vós suspiramos, gemendo e chorando neste vale de lágrimas. Eia, pois, advogada nossa, esses vossos olhos misericordiosos a nós volvei; e depois deste desterro mostrai-nos Jesus, bendito fruto do vosso ventre. Ó clemente, ó piedosa, ó doce sempre Virgem Maria. Rogai por nós, Santa Mãe de Deus, para que sejamos dignos das promessas de Cristo. Amém.',
+    body: salveRainhaParagraphs.join(' '),
   },
   {
     id: 'a_vossa_protecao',
