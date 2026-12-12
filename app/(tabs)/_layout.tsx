@@ -27,7 +27,7 @@ export default function HomeStack() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="exam" options={{ title: 'Exame' }} />
-      <Stack.Screen name="rosary-groups" options={{ title: 'Terço' }} />
+      <Stack.Screen name="rosary-groups" options={{ title: 'Terço', headerShown: false }} />
       <Stack.Screen name="rosary" options={{ title: 'Terço' }} />
       <Stack.Screen name="prayers" options={{ title: 'Orações' }} />
       <Stack.Screen name="breviario" options={{ title: 'Horas do dia' }} />

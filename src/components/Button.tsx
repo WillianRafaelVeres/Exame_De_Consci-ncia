@@ -1,10 +1,12 @@
 import React from 'react';
+import { Feather } from '@expo/vector-icons';
 import {
   TouchableOpacity,
   Text,
   StyleSheet,
   ViewStyle,
   ActivityIndicator,
+  View,
 } from 'react-native';
 import { theme } from '../constants/theme';
 import { typography } from '../constants/typography';
@@ -19,6 +21,7 @@ interface ButtonProps {
   disabled?: boolean;
   loading?: boolean;
   style?: ViewStyle;
+  arrow?: boolean; // texto à esquerda e seta à direita, como nas telas de oração
 }
 
 export function Button({
@@ -28,6 +31,7 @@ export function Button({
   disabled = false,
   loading = false,
   style,
+  arrow = false,
 }: ButtonProps) {
   const colors = useBrisaColors();
   const styles = makeStyles(colors);
@@ -52,6 +56,13 @@ export function Button({
           color={variant === 'primary' ? colors.onAccent : colors.accent}
           size="small"
         />
+      ) : arrow ? (
+        <View style={styles.arrowRow}>
+          <Text style={[styles.text, styles.arrowLabel, styles[`${variant}Text`], isDisabled && styles.disabledText]}>
+            {title}
+          </Text>
+          <Feather name="arrow-right" size={21} color={variant === 'primary' ? colors.onAccent : colors.accent} />
+        </View>
       ) : (
         <Text style={[styles.text, styles[`${variant}Text`], isDisabled && styles.disabledText]}>
           {title}
@@ -70,6 +81,8 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     justifyContent: 'center',
     minHeight: 50,
   },
+  arrowRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  arrowLabel: { flex: 1, textAlign: 'left' },
   primary: {
     backgroundColor: colors.accent,
   },

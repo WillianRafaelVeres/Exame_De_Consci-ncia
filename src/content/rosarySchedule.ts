@@ -11,6 +11,19 @@ export const mysteryLabels: Record<RosaryMysteryKey, string> = {
   glorious: 'Mistérios Gloriosos',
 };
 
+const daysWithFourGroups: Record<RosaryMysteryKey, string> = {
+  joyful: 'Segunda e sábado', luminous: 'Quinta-feira', sorrowful: 'Terça e sexta', glorious: 'Quarta e domingo',
+};
+
+// Na divisão tradicional os luminosos não entram: a quinta passa aos gozosos e o sábado aos gloriosos.
+const daysWithThreeGroups: Record<RosaryMysteryKey, string> = {
+  joyful: 'Segunda e quinta', luminous: '', sorrowful: 'Terça e sexta', glorious: 'Quarta, sábado e domingo',
+};
+
+export function mysteryDays(group: RosaryMysteryKey, groups: 3 | 4): string {
+  return (groups === 3 ? daysWithThreeGroups : daysWithFourGroups)[group];
+}
+
 export function availableMysteryGroups(groups: 3 | 4): RosaryMysteryKey[] {
   return groups === 3 ? ['joyful', 'sorrowful', 'glorious'] : ['joyful', 'luminous', 'sorrowful', 'glorious'];
 }

@@ -8,6 +8,7 @@ import { CompletionModal } from './CompletionModal';
 import { Header } from './Header';
 import { ReadingText } from './ReadingText';
 import { RosaryDecade } from './RosaryDecade';
+import { useBreviarioPrefs } from '../breviario/ui/prefs';
 import { typography } from '../constants/typography';
 import { rosaryMysteries, type RosaryMysteryKey } from '../content/rosary';
 import { mysteryLabels } from '../content/rosarySchedule';
@@ -97,12 +98,24 @@ export function RosarySession({ groups, completeRosary }: Props) {
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <LinearGradient pointerEvents="none" colors={[colors.cardSoft, colors.background]} style={StyleSheet.absoluteFill} />
-      <Header title={current ? mysteryLabels[current.group] : sessionTitle} onBack={previous} />
+      <Header
+        title={completeRosary ? 'Rosário' : 'Terço'}
+        subtitle={current ? mysteryLabels[current.group] : completeRosary ? undefined : sessionTitle}
+        onBack={previous}
+      />
+      <View
+        accessibilityRole="progressbar"
+        accessibilityLabel="Andamento"
+        accessibilityValue={{ min: 0, max: closingPosition, now: position }}
+        style={[styles.track, { backgroundColor: colors.cardBorder }]}
+      >
+        <View style={[styles.fill, { backgroundColor: colors.accent, width: `${Math.max(3, (position / closingPosition) * 100)}%` }]} />
+      </View>
       <ScrollView key={position} style={styles.scroll}>
         <Animated.View style={[styles.content, { opacity }]}>{content}</Animated.View>
       </ScrollView>
       <View style={styles.actions}>
-        <Button title={nextLabel} onPress={advance} />
+        <Button title={nextLabel} onPress={advance} arrow />
       </View>
       <CompletionModal
         visible={completed}
@@ -116,10 +129,13 @@ export function RosarySession({ groups, completeRosary }: Props) {
 
 function PrayerHeading({ children, main = false }: { children: string; main?: boolean }) {
   const colors = useBrisaColors();
+  const [{ fontScale }] = useBreviarioPrefs();
   return (
     <Text
       accessibilityRole={main ? 'header' : undefined}
-      style={main ? [styles.heading, { color: colors.textPrimary }] : [styles.label, { color: colors.accent }]}
+      style={main
+        ? [styles.heading, { color: colors.textPrimary }]
+        : [styles.label, { color: colors.accent, fontSize: 17 * fontScale }]}
     >
       {children}
     </Text>
@@ -142,6 +158,7 @@ function Offering() {
 
 function InitialPrayers() {
   const colors = useBrisaColors();
+  const [{ fontScale }] = useBreviarioPrefs();
   return (
     <>
       <PrayerHeading main>Orações iniciais</PrayerHeading>
@@ -153,7 +170,7 @@ function InitialPrayers() {
           <PrayerHeading>{(index + 1) + 'ª Ave-Maria'}</PrayerHeading>
         </Fragment>
       ))}
-      <Text style={[styles.label, { color: colors.textPrimary }]}>Glória ao Pai</Text>
+      <Text style={[styles.label, { color: colors.textPrimary, fontSize: 17 * fontScale }]}>Glória ao Pai</Text>
     </>
   );
 }
@@ -175,6 +192,8 @@ function ClosingPrayers() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { flex: 1 },
+  track: { height: 5, borderRadius: 3, marginHorizontal: 16, marginTop: 8, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 3 },
   content: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: 16, gap: 12 },
   heading: { fontSize: 25, fontFamily: typography.bold, marginBottom: 2 },
   label: { fontSize: 17, fontFamily: typography.semibold },

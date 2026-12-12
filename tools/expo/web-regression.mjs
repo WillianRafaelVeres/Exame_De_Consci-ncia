@@ -336,7 +336,7 @@ try {
   async function rosary(keys, format, { resume = false } = {}) {
     const full = keys.length > 1;
     const total = keys.length * 5;
-    await openTab('Terço', 'Escolher mistérios');
+    await openTab('Terço', 'Mistérios');
     await tap(full ? new RegExp('Rezar o Rosário.*' + total + ' dezenas') : new RegExp(groups[keys[0]].label));
     await heading('Oferecimento').waitFor();
     await tap('Rezar o Credo');
@@ -348,7 +348,7 @@ try {
       const { label, scenes } = groups[key];
       for (const { file, title } of scenes) {
         step++;
-        await heading(label).waitFor();
+        await visibleText(label).waitFor();
         await heading(title).waitFor();
         await visibleText(step + 'º mistério de ' + total).waitFor();
         const image = named('img', 'Cena: ' + title);
@@ -374,7 +374,7 @@ try {
     await tap(full ? 'Concluir rosário' : 'Concluir terço');
     await heading(full ? 'Rosário concluído' : 'Terço concluído').waitFor();
     await tap('Voltar ao Terço');
-    await heading('Escolher mistérios').waitFor();
+    await heading('Mistérios').waitFor();
     await back();
   }
 
