@@ -160,10 +160,10 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
         scripture:
           'Jesus foi com os discipulos ao Getsemani e comecou a entristecer-se profundamente. Afastou-se para rezar e disse: "Meu Pai, se e possivel, afaste-se de mim este calice; contudo, nao seja como eu quero, mas como tu queres".',
         meditation:
-          'Jesus aceita a vontade do Pai em meio a angustia. Peca contricao sincera e fidelidade quando obedecer custar.',
+          'Contemplamos Jesus que, no Horto das Oliveiras, reza em meio à angústia e confia na vontade do Pai.',
       },
       {
-        title: 'Flagelacao de Jesus',
+        title: 'Flagelação de Jesus',
         reference: 'Mt 27,24-26',
         scripture:
           'Pilatos viu que nada conseguia e que a confusao aumentava. Entao soltou Barrabas ao povo e mandou flagelar Jesus, entregando-o para ser crucificado.',
@@ -171,7 +171,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'Cristo sofre no corpo por amor aos pecadores. Peca pureza, penitencia e dominio dos sentidos.',
       },
       {
-        title: 'Coroacao de espinhos',
+        title: 'Coroação de espinhos',
         reference: 'Mt 27,27-31',
         scripture:
           'Os soldados reuniram-se em torno de Jesus, vestiram-no com um manto, trancaram uma coroa de espinhos e a colocaram em sua cabeca. Zombavam dele, dizendo: "Salve, rei dos judeus". Depois o levaram para ser crucificado.',
@@ -187,7 +187,7 @@ export const rosaryMysteries: Record<RosaryMysteryKey, RosaryMysterySet> = {
           'O Senhor abraca a cruz sem fugir. Peca paciencia para carregar seus deveres e unir seus sofrimentos aos dEle.',
       },
       {
-        title: 'Crucifixao e morte de Jesus',
+        title: 'Crucifixão e morte de Jesus',
         reference: 'Lc 23,33-46',
         scripture:
           'No Calvario, Jesus foi crucificado entre dois malfeitores. Ele rezou: "Pai, perdoa-lhes, porque nao sabem o que fazem". Depois, clamou em alta voz: "Pai, em tuas maos entrego o meu espirito", e expirou.',
