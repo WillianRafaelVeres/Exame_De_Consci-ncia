@@ -19,6 +19,8 @@ const sha = (value) => createHash('sha256').update(value).digest('hex');
 const editionName = 'Figueiredo · edição de Lisboa (1791–1805)';
 const credit = 'Trecho da edição de Lisboa de Figueiredo, transcrição Emendatio / Reverdin Fides, CC0 1.0. Grafia da edição.';
 const chapterUrl = (book, chapter) => base + 'api/v1/bibles/' + id + '/' + book + '/' + chapter + '.json';
+const londonDigest = '007b790050e499c5fa360fb97af1dfd1493229bb88c3d13f9bd838b11ea41b43';
+const londonReference = 'https://archive.org/details/bibliasagradacon00figu/page/n';
 
 export function isHistoricalProof(key, proof) {
   const [book, chapter] = key.split('.');
@@ -27,7 +29,7 @@ export function isHistoricalProof(key, proof) {
     proof.credit === credit && proof.reference === chapterUrl(code, chapter));
 }
 
-export function readHistoricalPassages(editionPath, manifest, epubDigest) {
+export function readHistoricalPassages(editionPath, manifest, epubDigest, londonOcrPath) {
   const bytes = readFileSync(editionPath);
   assert.equal(sha(bytes), digest, 'Arquivo histórico difere da versão conferida.');
   const edition = JSON.parse(bytes);
@@ -55,6 +57,34 @@ export function readHistoricalPassages(editionPath, manifest, epubDigest) {
     passages.set(verse, { text, beforeSha256, fragments, reason, retain, proof: {
       edition: editionName, credit, reference: chapterUrl(code, chapter),
     } });
+  }
+  if (manifest.london1866?.length) {
+    assert.ok(londonOcrPath, 'Arquivo OCR da edição de Londres obrigatório.');
+    const ocr = readFileSync(londonOcrPath);
+    assert.equal(sha(ocr), londonDigest, 'Arquivo OCR difere do fac-símile conferido.');
+    const lines = ocr.toString('utf8').split(/\r?\n/);
+    for (const row of manifest.london1866) {
+      const { verse, firstLine, lastLine, printedPage, leaf, beforeSha256, historicalSha256, reason } = row;
+      const [book, , number] = verse.split('.');
+      const range = lines.slice(firstLine - 1, lastLine);
+      const prefix = number + ' ';
+      assert.ok(books.has(book) && verseKey.test(verse) && /^\d+$/.test(number) &&
+        Number.isInteger(firstLine) && Number.isInteger(lastLine) && firstLine > 0 && lastLine >= firstLine &&
+        Number.isInteger(printedPage) && printedPage > 0 && Number.isInteger(leaf) && leaf > 0 &&
+        range.length && range[0].startsWith(prefix) && !lines[lastLine]?.trim() &&
+        /^[a-f0-9]{64}$/.test(beforeSha256) && reason?.trim() && !passages.has(verse),
+      'Linha ou página da edição de Londres inválida: ' + verse);
+      const text = range.map((line) => line.trim()).join('\n')
+        .replace(/(\p{L})-\n(?=\p{L})/gu, '$1').replace(/\s+/g, ' ')
+        .slice(prefix.length).replace(/ +([:;,.!?])/g, '$1');
+      assert.ok(text && sha(text) === historicalSha256 && !suspiciousVerse(text),
+        'Versículo londrino difere da conferência: ' + verse);
+      passages.set(verse, { text, beforeSha256, fragments: {}, proof: {
+        edition: 'Figueiredo · edição de Londres (Harrison, 1866)',
+        credit: 'Trecho da edição de Londres de Figueiredo (Harrison, 1866), domínio público. Grafia do fac-símile.',
+        reference: londonReference + leaf,
+      } });
+    }
   }
   return passages;
 }

@@ -799,6 +799,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const regionalPath = take('--regional-selections');
   const historicalPath = take('--historical-edition');
   const passagesPath = take('--historical-passages');
+  const londonOcrPath = take('--historical-london-ocr');
+  assert.ok(!londonOcrPath || passagesPath, 'O OCR precisa de uma seleção de passagens conferidas.');
   assert.equal(Boolean(historicalPath), Boolean(passagesPath), 'Informe a edição histórica e sua seleção verificável.');
   const digitalFolder = take('--digitization');
   const editorial = checklist ? read(checklist) : undefined;
@@ -807,7 +809,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     editorial.every(({ id, tipos }) => verseKey.test(id.replace(/^Jó\./, 'Job.')) && Array.isArray(tipos) && tipos.length > 0),
     'Lista editorial de sinais inválida.');
   assert.ok(folder && complement && epub && olderReview && lotReview && printReview && facsimilePath && flags.every((flag) => flag === '--write' || flag === '--natal'),
-    'Uso: node tools/liturgy/merge-liturgy-revision-2.mjs REVISAO COMPLEMENTO EPUB REVISAO_ANTERIOR ACHADOS_LOTE2 CONFERIR_NO_IMPRESSO FACSIMILE [--checklist SINAIS] [--digitization PASTA] [--cnbb-captures CAPTURAS] [--graphics MAPA] [--detailed-graphics MAPAS] [--psalm-openings MAPA] [--base-catalog JSON] [--numbering-map MAPA] [--regional-selections MAPA] [--historical-edition JSON --historical-passages MAPA] [--natal] [--write]');
+    'Uso: node tools/liturgy/merge-liturgy-revision-2.mjs REVISAO COMPLEMENTO EPUB REVISAO_ANTERIOR ACHADOS_LOTE2 CONFERIR_NO_IMPRESSO FACSIMILE [--checklist SINAIS] [--digitization PASTA] [--cnbb-captures CAPTURAS] [--graphics MAPA] [--detailed-graphics MAPAS] [--psalm-openings MAPA] [--base-catalog JSON] [--numbering-map MAPA] [--regional-selections MAPA] [--historical-edition JSON --historical-passages MAPA [--historical-london-ocr TEXTO]] [--natal] [--write]');
   const path = new URL('../../src/liturgy/data.json', import.meta.url);
   const catalog = read(basePath ?? path);
   const reviews = [...read(olderReview).filter(({ bloqueia, classe }) => bloqueia || classe === 'sobra'),
@@ -825,7 +827,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     psalmOpenings: openingsPath ? read(openingsPath) : undefined,
     numberingMap: numberingPath ? read(numberingPath) : undefined,
     regionalSelections: regionalPath ? read(regionalPath) : undefined,
-    historical: historicalPath ? readHistoricalPassages(historicalPath, read(passagesPath), revision.epub_sha256) : undefined,
+    historical: historicalPath ? readHistoricalPassages(historicalPath, read(passagesPath), revision.epub_sha256, londonOcrPath) : undefined,
     digitization: digitalFolder ? readDigitization(digitalFolder, facsimiles) : undefined,
     alreadyIntegrated: read(resolve(folder, 'app/correcoes_textos_ja_integrados.json')),
     facsimiles,

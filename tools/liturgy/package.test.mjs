@@ -282,7 +282,7 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 1147,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 1153,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -292,12 +292,12 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
   }
   const source = bundled.sources.find(({ id }) => id === 'figueiredo-scriptura-1950');
-  assert.equal(Object.keys(source.verses).length, 6656);
-  assert.equal(Object.keys(source.verseEvidence).length, 1108);
+  assert.equal(Object.keys(source.verses).length, 6708);
+  assert.equal(Object.keys(source.verseEvidence).length, 1112);
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 321, parcial: 43, referencias: 0 });
+  assert.deepEqual(coverage, { completa: 326, parcial: 38, referencias: 0 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
@@ -316,6 +316,19 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
   const adventReading = bundled.days.find(({ date }) => date === '2026-11-29').forms[0].readings[1];
   assert.deepEqual(adventReading.paragraphs.flat(),
     ['Sl.79.2a', 'Sl.79.2c', 'Sl.79.3b', 'Sl.79.15', 'Sl.79.16', 'Sl.79.18', 'Sl.79.19']);
+  for (const [date, reference, excerpt, leaf] of [
+    ['2027-02-08', 'Gn 1,1-19', /E assim se fez\./, 8],
+    ['2027-02-28', 'Ex 20,1-17', /e o mar/, 86],
+    ['2027-03-18', 'Gn 17,3-9', /o seu Deos/, 22],
+    ['2027-03-27', 'Gn 1,1-2,2', /E assim se fez\./, 8],
+    ['2027-06-25', 'Gn 17,1.9-10.15-22', /nas suas gerações\./, 22],
+    ['2027-07-23', 'Ex 20,1-17', /e o mar/, 86],
+  ]) {
+    const reading = readingsFor(date).find((item) => item.reference === reference);
+    assert.ok(reading.paragraphs.some((paragraph) => excerpt.test(paragraph)), date);
+    const proof = reading.evidence.find(({ credit }) => credit.includes('Harrison, 1866'));
+    assert.equal(proof?.reference, 'https://archive.org/details/bibliasagradacon00figu/page/n' + leaf);
+  }
   const canticle = [
     ['2027-01-10', 'Is 12,2-3.4bcd.5-6'],
     ['2027-03-27', 'Is 12,2-3.4bcd.5-6'],
