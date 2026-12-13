@@ -10,7 +10,7 @@ import { useBrisaColors } from '../../src/services/brisaPreferences';
 import type { VaultDiscardConfirmation } from '../../src/vault/operations';
 
 export default function RegisterConfessionScreen() {
-  const { vault, status } = useVault();
+  const { vault, status, unavailableMessage } = useVault();
   const colors = useBrisaColors();
   const router = useRouter();
   const permit = useRef<VaultDiscardConfirmation | null>(null);
@@ -72,7 +72,7 @@ export default function RegisterConfessionScreen() {
           Ao registrar a confissão, as marcações, anotações e propósitos deste ciclo serão apagados.
         </Text>
         {notice && <Text aria-live="polite" style={[styles.copy, { color: colors.textSecondary }]}>{notice}</Text>}
-        {!vault.available && <Text style={{ color: colors.textSecondary }}>O armazenamento protegido está indisponível.</Text>}
+        {!vault.available && <Text style={{ color: colors.textSecondary }}>{unavailableMessage}</Text>}
         {vault.available && !askingConfirmation && (
           <Button title={status === 'discard-pending' ? 'Autenticar para retomar' : 'Autenticar no Cofre'}
             disabled={status === 'authenticating' || status === 'discarding' || status === 'suspended' || status === 'confirming-discard'}

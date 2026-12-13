@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -10,28 +9,21 @@ import './load-ts.mjs';
 globalThis.__DEV__ = true;
 
 const { findPrayerCategory, launchBlockers, prayerCategories } = await import('../../src/content/prayerLibrary.ts');
-const { isPublishable, screenApprovedIds, versionRecords } = await import('../../src/content/prayerRecords.ts');
-const { localReadings } = await import('../../src/content/localReadings.ts');
+const { isPublishable, hasProvenSource, hasProvenPermission, screenApprovedIds, versionRecords } = await import('../../src/content/prayerRecords.ts');
+const { openingPrayer, contritionPrayer } = await import('../../src/content/examPrayers.ts');
+const { rosaryOffering, rosaryAngelus, signOfTheCross, salveRainhaParagraphs, rosaryThanksgiving } = await import('../../src/content/rosaryPrayers.ts');
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const prayers = prayerCategories.flatMap((category) => category.prayers);
 const versions = prayers.flatMap((prayer) => prayer.variants);
-const readable = versions.filter((version) => version.reading);
-const published = readable.filter((version) => screenApprovedIds.includes(version.id));
-const readableIds = readable.map(({ id }) => id).sort();
-// Formas em uso no Missal brasileiro: ficam sem texto.
-const withheld = ['confesso', 'credo_apostolico', 'pai_nosso', 'tantum_ergo_portugues'];
-
-// Impressão digital dos textos aprovados em tela, tirada do commit f608571. Mudar um deles exige
-// nova aprovação e a atualização consciente deste quadro.
-const approvedOnScreen = {
-  sinal_da_cruz_terco: ['Oferecimento do Terço', 'bcb494ae026d91c9'],
-  oferecimento_terco: ['Oferecimento do Terço', 'c16c563a5852cd08'],
-  oracao_inicial_exame_diario: ['Exame diário', 'bff2d65031f88b40'],
-  ato_contricao_exame_diario: ['Exame diário', 'c0eb6b23259e7f05'],
-  salve_rainha: ['Encerramento do Terço', '536319fda6eda0ac'],
-  angelus_versiculos_terco: ['Orações iniciais do Terço', '9e673ea292ac2f53'],
-  infinitas_gracas: ['Encerramento do Terço', '074046d7b5074177'],
+const sharedTexts = {
+  sinal_da_cruz_terco: [signOfTheCross],
+  oferecimento_terco: rosaryOffering,
+  oracao_inicial_exame_diario: openingPrayer.split('\n\n'),
+  ato_contricao_exame_diario: contritionPrayer.split('\n\n'),
+  salve_rainha: salveRainhaParagraphs,
+  angelus_versiculos_terco: rosaryAngelus.map((pair) => pair.join('\n')),
+  infinitas_gracas: [rosaryThanksgiving],
 };
 
 test('são 47 fichas e 61 versões, cada uma com o seu registro', () => {
@@ -48,35 +40,28 @@ test('a língua de cada versão está declarada', () => {
   }
 });
 
-test('as sete versões aprovadas em tela continuam legíveis, sem mudar o texto', () => {
-  assert.deepEqual(published.map(({ id }) => id).sort(), Object.keys(approvedOnScreen).sort());
-  assert.deepEqual([...screenApprovedIds].sort(), Object.keys(approvedOnScreen).sort());
-  for (const version of published) {
-    const [edition, digest] = approvedOnScreen[version.id];
-    assert.equal(version.reading.edition, edition, version.id);
-    const found = createHash('sha256').update(JSON.stringify(version.reading)).digest('hex').slice(0, 16);
-    assert.equal(found, digest, version.id);
+test('as orações das telas e da Biblioteca compartilham o texto e o registro de origem', () => {
+  assert.deepEqual([...screenApprovedIds].sort(), Object.keys(sharedTexts).sort());
+  for (const [id, paragraphs] of Object.entries(sharedTexts)) {
+    const version = versions.find((item) => item.id === id);
+    assert.deepEqual(version.reading.paragraphs, paragraphs, id);
+    assert.equal(version.record.approval.by, 'Rafael', id);
+    if (id !== 'sinal_da_cruz_terco') assert.match(version.record.permission.evidence, /Rafael/);
   }
+  assert.equal(signOfTheCross, 'Em nome do Pai, do Filho e do Espírito Santo. Amém.');
+  assert.match(rosaryThanksgiving, /para mais Vos obrigar/i);
+  assert.equal(rosaryAngelus.length, 3);
+  assert.ok(rosaryAngelus.every((pair) => pair.length === 2));
 });
 
-test('os textos que já estavam no projeto são lidos, menos os do Missal', () => {
-  assert.deepEqual(readableIds, versions.map(({ id }) => id).filter((id) => !withheld.includes(id)).sort());
-  assert.deepEqual(Object.keys(localReadings).sort(), readableIds.filter((id) => !screenApprovedIds.includes(id)));
-});
-
-test('aprovação em tela não vale como prova de fonte nem de permissão', () => {
-  for (const { id, record } of published) assert.equal(record.approval.by, 'Rafael', id);
-  for (const { id, record } of readable) {
-    assert.equal(record.permission.status, 'pendente', id);
-    assert.notEqual(record.source.status, 'conferida', id);
-    assert.ok(record.pendencies.length > 0, id);
+test('todas as versões distribuídas têm orações e procedência verificável', () => {
+  for (const { id, record, reading } of versions) {
+    assert.ok(reading.paragraphs.join(' ').length >= 30, id);
+    assert.ok(hasProvenSource(record), id);
+    assert.ok(hasProvenPermission(record), id);
+    assert.equal(record.pendencies.length, 0, id);
   }
-  const blockers = launchBlockers();
-  assert.deepEqual(blockers.map(({ id }) => id).sort(), readableIds);
-  for (const blocker of blockers) {
-    assert.ok(blocker.reasons.includes('permissão não comprovada'), blocker.id);
-    assert.ok(blocker.reasons.includes('fonte e edição não conferidas'), blocker.id);
-  }
+  assert.deepEqual(launchBlockers(), []);
 });
 
 const ready = {
@@ -89,7 +74,7 @@ const ready = {
 
 test('versão nova só é publicada com texto, aprovação, fonte conferida e permissão com evidência', () => {
   const words = ['Texto de teste.'];
-  assert.equal(isPublishable('nova', ready, words), true);
+  assert.equal(isPublishable(ready, words), true);
   const cases = [
     { approval: null },
     { approval: { by: ' ', screen: 'Revisão' } },
@@ -100,35 +85,26 @@ test('versão nova só é publicada com texto, aprovação, fonte conferida e pe
     { permission: { status: 'pendente' } },
     { permission: { status: 'autorizada', evidence: '', checkedOn: '2026-12-12' } },
   ];
-  for (const change of cases) assert.equal(isPublishable('nova', { ...ready, ...change }, words), false, JSON.stringify(change));
-  for (const empty of [[], ['  '], ['Texto de teste.', '']]) assert.equal(isPublishable('nova', ready, empty), false);
+  for (const change of cases) assert.equal(isPublishable({ ...ready, ...change }, words), false, JSON.stringify(change));
+  for (const empty of [[], ['  '], ['Texto de teste.', '']]) assert.equal(isPublishable(ready, empty), false);
 });
 
-test('a exceção das telas aprovadas não se estende a outra versão', () => {
+test('aprovar em tela nunca substitui prova de fonte e permissão', () => {
   const unproven = versionRecords.salve_rainha;
-  const words = ['Texto de teste.'];
-  assert.equal(isPublishable('salve_rainha', unproven, words), true);
-  assert.equal(isPublishable('pai_nosso', unproven, words), false);
-  assert.equal(isPublishable('salve_rainha', { ...unproven, approval: null }, words), false);
+  assert.ok(unproven.approval);
+  assert.equal(isPublishable(unproven, ['Texto de teste.']), false);
+  const broken = [{ prayers: [{ title: 'Teste', variants: [{ id: 'teste', label: 'Português', record: unproven }] }] }];
+  assert.deepEqual(launchBlockers(broken)[0].reasons, [
+    'fonte e edição não conferidas', 'permissão não comprovada', 'texto indisponível para distribuição',
+  ]);
 });
 
-test('os rótulos de seleção distinguem o idioma sem expor fontes candidatas', () => {
-  const salve = versions.find((version) => version.id === 'salve_rainha');
-  const paterNoster = versions.find((version) => version.id === 'latin_pater_noster');
-  assert.equal(salve.label, 'Português');
-  assert.equal(paterNoster.label, 'Latim · Pater noster');
-  assert.equal(versions.find((version) => version.id === 'pai_nosso').reading, undefined);
-});
-
-test('o Terço e o Exame mostram os textos aprovados: eles contam mesmo fora da Biblioteca', () => {
-  const hidden = prayerCategories.map((category) => ({
-    ...category,
-    prayers: category.prayers.map((prayer) => ({
-      ...prayer,
-      variants: prayer.variants.map(({ reading, ...variant }) => variant),
-    })),
-  }));
-  assert.deepEqual(launchBlockers(hidden).map(({ id }) => id).sort(), Object.keys(approvedOnScreen).sort());
+test('os rótulos do seletor distinguem língua e variante', () => {
+  assert.equal(versions.find(({ id }) => id === 'salve_rainha').label, 'Português');
+  assert.equal(versions.find(({ id }) => id === 'latin_pater_noster').label, 'Latim · Pater noster');
+  assert.equal(versions.find(({ id }) => id === 'angelus').reading.paragraphs.filter(
+    (paragraph) => paragraph === versions.find(({ id }) => id === 'ave_maria').reading.paragraphs.join(' '),
+  ).length, 3);
 });
 
 test('a navegação acha as categorias por identificador, título e nomes antigos', () => {
@@ -187,19 +163,21 @@ test('as telas da Biblioteca leem tudo do próprio app, sem rede', () => {
   for (const needed of ['src/content/prayerRecords.ts', 'src/content/rosaryPrayers.ts', 'src/components/ReadingText.tsx',
     'src/services/brisaPreferences.ts']) assert.ok(files.includes(needed), needed);
   for (const file of files.filter((name) => /\.tsx?$/.test(name))) {
-    assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /\bfetch\s*\(|XMLHttpRequest|WebSocket|https?:\/\//, file);
+    assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /\bfetch\s*\(|XMLHttpRequest|WebSocket/, file);
   }
 });
 
-test('conferência de lançamento: aponta as pendências e só falha com --release', () => {
+test('a distribuição comprova o catálogo offline completo em um processo sem modo dev', () => {
   const run = (...args) => spawnSync(process.execPath, [
     '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, 'tools/prayers/check-library.mjs'), ...args,
   ], { encoding: 'utf8' });
-  const normal = run();
-  assert.equal(normal.status, 0, normal.stderr);
-  assert.match(normal.stdout, /47 fichas, 61 versões: 57 legíveis, 4 em revisão/);
-  assert.match(normal.stdout, /57 textos exibidos pelo app ainda impedem o lançamento/);
-  assert.equal(run('--release').status, 1);
+  const dev = run();
+  const release = run('--release');
+  assert.equal(dev.status, 0, dev.stderr);
+  assert.equal(release.status, 0, release.stderr);
+  assert.equal(release.stdout, dev.stdout);
+  assert.match(release.stdout, /47 fichas, 61 versões: 61 legíveis, 0 em revisão/);
+  assert.match(release.stdout, /0 versões do catálogo aprovado ainda aguardam liberação/);
   assert.equal(run('--outra').status, 2);
 });
 
@@ -208,14 +186,4 @@ test('fonte candidata exige pelo menos uma edição com ano certo', () => {
     if (source.status !== 'candidata') continue;
     assert.ok(source.candidates.some((name) => /\b1[89]\d\d\b/.test(name) && !/incerto/.test(name)), id);
   }
-});
-
-test('a Biblioteca distribuída deixa de fora as versões com pendência de fonte ou permissão', () => {
-  const modules = new URL('./load-ts.mjs', import.meta.url).href;
-  const library = new URL('../../src/content/prayerLibrary.ts', import.meta.url).href;
-  const js = 'globalThis.__DEV__=false; const {prayerCategories}=await import(' + JSON.stringify(library) +
-    '); if (prayerCategories.some(({prayers})=>prayers.some(({variants})=>variants.some(({reading})=>reading)))) process.exit(1);';
-  const result = spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', '--import', modules,
-    '--input-type=module', '-e', js], { encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
 });

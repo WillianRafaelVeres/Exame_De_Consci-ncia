@@ -19,7 +19,7 @@ export function ProtectedVaultNotes({ forConfession }: { forConfession: boolean 
 }
 
 function NotesScreen({ forConfession, canRead }: { forConfession: boolean; canRead: boolean }) {
-  const { vault, status, generation } = useVault();
+  const { vault, status, generation, unavailableMessage } = useVault();
   const colors = useBrisaColors();
   const router = useRouter();
   const [groups, setGroups] = useState<ReturnType<typeof groupExamNotes> | null>(null);
@@ -56,7 +56,7 @@ function NotesScreen({ forConfession, canRead }: { forConfession: boolean; canRe
           <Button title="Desbloquear Cofre" onPress={() => void unlock()}
             disabled={status === 'authenticating' || status === 'suspended' || status === 'discard-pending'} />
         )}
-        {!vault.available && <Text style={{ color: colors.textSecondary }}>O armazenamento protegido está indisponível.</Text>}
+        {!vault.available && <Text style={{ color: colors.textSecondary }}>{unavailableMessage}</Text>}
         {canRead && (
           <>
             <Button title="Bloquear Cofre" variant="secondary" onPress={() => {

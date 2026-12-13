@@ -139,7 +139,7 @@ export default function BreviarioScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <View style={styles.scrollContent}>
         {preferencesReady && (preferences.calendar === 'current'
           ? <CurrentCalendarCard result={queryCurrentCalendar(date)} styles={styles} />
           : day && <LegacyCalendarCard day={day} styles={styles} />)}
@@ -200,6 +200,7 @@ export default function BreviarioScreen() {
                 <Feather name="info" size={21} color={colors.accent} />
               </TouchableOpacity>
             </View>
+            <View style={styles.hourGrid}>
             {HOUR_NAMES_PT.map((name, i) => {
               const hour = i as HourIndex;
               const active = hour === currentHour;
@@ -238,15 +239,10 @@ export default function BreviarioScreen() {
               );
             })}
 
-            <TouchableOpacity style={styles.footerLink} onPress={() => router.push('/breviario/creditos')}>
-              <Feather name="book-open" size={15} color={colors.textMuted} />
-              <Text style={styles.footerText}>
-                Textos e créditos
-              </Text>
-            </TouchableOpacity>
+            </View>
           </>
         )}
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -461,7 +457,9 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>, paper: boolean) =
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.cardSoft, overflow: 'hidden' },
   progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.success },
   progressText: { color: colors.textSecondary, fontSize: theme.fontSize.xs, fontWeight: '700' },
+  hourGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 7, rowGap: 5 },
   hourCard: {
+    width: '48.5%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,

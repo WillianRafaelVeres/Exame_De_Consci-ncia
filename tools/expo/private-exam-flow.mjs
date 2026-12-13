@@ -28,7 +28,7 @@ try {
     const headers = response.headers();
     delete headers['content-encoding'];
     delete headers['content-length'];
-    const source = (await response.text()).replace(/(new [\w.$]+VaultOperations\()(?:null|adapter)(,\s*\{\s*foreground:\s*false\s*\})/g,
+    const source = (await response.text()).replace(/(new [\w.$]+VaultOperations\()(?:null|adapter|storage)(,\s*\{\s*foreground:\s*false\s*\})/g,
       (_, before, after) => { injected++; return before + 'globalThis.brisaTestVault' + after; });
     await route.fulfill({ response, headers, body: source });
   });
@@ -65,6 +65,28 @@ try {
   assert.equal(JSON.parse((await fixture()).payload).profile.vocation, 'consecrated');
   console.log('OK: perfil protegido pelo adaptador fictício');
 
+  await page.getByRole('tab', { name: 'Terço', exact: true }).click();
+  await tap('Intenções');
+  await tap(/Mistérios /);
+  await tap('Mistérios Gozosos');
+  const firstIntention = page.getByRole('textbox', { name: /Intenção do 1º mistério/ });
+  await firstIntention.fill('Intenção de teste original');
+  await tap('Próximo mistério');
+  await page.getByRole('textbox', { name: /Intenção do 2º mistério/ }).fill('Intenção de teste secundária');
+  await tap('Salvar intenções');
+  await tap('Intenções');
+  await tap(/Mistérios /);
+  await tap('Mistérios Gozosos');
+  await firstIntention.waitFor();
+  assert.equal(await firstIntention.inputValue(), 'Intenção de teste original');
+  await firstIntention.fill('Intenção de teste editada');
+  await tap('Salvar intenções');
+  const storedIntentions = await page.evaluate(() => globalThis.brisaTestVault.inspectIntentions());
+  assert.match(storedIntentions, /Intenção de teste editada/);
+  assert.match(storedIntentions, /Intenção de teste secundária/);
+  await back();
+  console.log('OK: intenções fictícias criadas, editadas e recuperadas por mistério');
+
   await tap('Iniciar exame de hoje');
   await tap('Começar');
   await shown('Propósito fictício anterior').waitFor();
@@ -72,7 +94,12 @@ try {
   await tap('Continuar');
   await heading('1º Mandamento').waitFor();
   await shown('Fui infiel aos votos, promessas ou compromissos da minha consagração?').waitFor();
-  await page.getByRole('checkbox', { name: 'Deixei de reservar um tempo real para Deus?', exact: true }).click();
+  const sin = page.getByRole('checkbox', { name: 'Deixei de reservar um tempo real para Deus?', exact: true });
+  await sin.click();
+  assert.equal(await sin.getAttribute('aria-checked'), 'true');
+  await sin.click();
+  assert.equal(await sin.getAttribute('aria-checked'), 'false');
+  await sin.click();
   await page.getByRole('textbox', { name: 'Anotação opcional' }).fill('Nota fictícia compartilhada');
   await page.getByRole('checkbox', { name: 'Levar esta seção para a confissão' }).click();
   await tap('Próximo mandamento');
@@ -116,6 +143,7 @@ try {
   await button('Iniciar exame de hoje').waitFor();
   assert.equal((await fixture()).payload, null);
   assert.equal((await fixture()).phase, 'discarded');
+  assert.equal(await page.evaluate(() => globalThis.brisaTestVault.inspectIntentions()), null);
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log('OK: consulta restrita, bloqueio, confirmação e descarte do ciclo exclusivamente fictício');

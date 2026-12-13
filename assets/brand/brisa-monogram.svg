@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <defs><linearGradient id="gold" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#E7C891"/><stop offset=".52" stop-color="#D6AE72"/><stop offset="1" stop-color="#B99155"/></linearGradient></defs>
+  <path fill="url(#gold)" fill-rule="evenodd" d="M9 8h51c18 0 29 8 29 20 0 10-6 17-16 20 12 3 18 10 18 20 0 14-12 21-30 21H9v-4c8-2 10-8 10-16V28C19 19 17 14 9 12V8zm43 10c-3 0-5 2-5 5v14H35c-3 0-5 2-5 5s2 5 5 5h12v29c0 3 2 5 5 5s5-2 5-5V47h12c3 0 5-2 5-5s-2-5-5-5H57V23c0-3-2-5-5-5z"/>
+</svg>

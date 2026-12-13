@@ -1,21 +1,31 @@
-// Textos das telas de Oferecimento, Orações iniciais e Encerramento aprovadas.
+// Redações próprias do Brisa autorizadas em 13/12/2026.
+// Ângelus e Salve-Rainha: traduções próprias a partir das fórmulas latinas tradicionais.
 export const signOfTheCross = 'Em nome do Pai, do Filho e do Espírito Santo. Amém.';
 
 export const rosaryOffering = [
-  'Divino Jesus, nós vos oferecemos este terço que vamos rezar, meditando nos mistérios da vossa Redenção.',
-  'Concedei-nos, pela intercessão de Maria, vossa Mãe Santíssima, as virtudes necessárias para bem rezá-lo e a graça de ganhar as indulgências desta devoção.',
+  "Divino Jesus, eu Vos ofereço esta oração. Com Maria, quero contemplar os mistérios da vossa vida e guardar no coração o que eles me ensinam.",
+  "Recebei as intenções que trago e as necessidades de quem hoje precisa de oração. Que este Terço me ajude a seguir-Vos com mais fé, esperança e caridade."
 ];
 
 export const rosaryAngelus = [
-  ['O Anjo do Senhor anunciou a Maria.', 'E Ela concebeu pelo Espírito Santo.'],
-  ['Eis aqui a serva do Senhor.', 'Faça-se em mim, segundo a Vossa Palavra.'],
-  ['E a Palavra se fez carne.', 'E habitou entre nós!'],
+  [
+    "O anjo do Senhor trouxe a notícia a Maria.",
+    "E ela concebeu por obra do Espírito Santo."
+  ],
+  [
+    "Aqui está a serva do Senhor.",
+    "Que se cumpra em mim a tua palavra."
+  ],
+  [
+    "O Verbo tornou-se carne.",
+    "E veio morar entre nós."
+  ]
 ];
 
-export const rosaryThanksgiving = 'Infinitas graças Vos damos, Soberana Rainha, pelos benefícios que todos os dias recebemos de vossas mãos liberais. Dignai-Vos, agora e para sempre, tomar-nos debaixo do vosso poderoso amparo e, para mais Vos obrigar, Vos saudamos com uma Salve-Rainha.';
+export const rosaryThanksgiving = "Infinitas graças Vos damos, Soberana Rainha, pelo amparo que nos ofereceis a cada dia. Acolhei sob vossa proteção os que rezaram conosco e as pessoas por quem pedimos. Para mais Vos obrigar, Vos saudamos com uma Salve-Rainha.";
 
 export const salveRainhaParagraphs = [
-  'Salve, Rainha, Mãe de misericórdia, vida, doçura e esperança nossa, salve! A vós bradamos, os degredados filhos de Eva. A vós suspiramos, gemendo e chorando neste vale de lágrimas.',
-  'Eia, pois, advogada nossa, esses vossos olhos misericordiosos a nós volvei; e depois deste desterro mostrai-nos Jesus, bendito fruto do vosso ventre.',
-  'Ó clemente, ó piedosa, ó doce sempre Virgem Maria. Rogai por nós, Santa Mãe de Deus, para que sejamos dignos das promessas de Cristo. Amém.',
+  "Salve, Rainha e Mãe de misericórdia, nossa vida, nossa doçura e nossa esperança. A vós chamamos, filhos de Eva, longe de nossa pátria. A vós elevamos nossos suspiros e nossas lágrimas neste vale de sofrimento.",
+  "Voltai para nós, nossa advogada, o vosso olhar de misericórdia. Quando este desterro acabar, mostrai-nos Jesus, fruto bendito do vosso ventre.",
+  "Ó clemente, ó piedosa, ó doce Virgem Maria. Rogai por nós, Santa Mãe de Deus, para que nos tornemos dignos das promessas de Cristo. Amém."
 ];

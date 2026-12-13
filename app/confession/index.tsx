@@ -1,7 +1,7 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../src/components/Header';
 import { useVault } from '../../src/context/VaultAuthContext';
@@ -11,7 +11,7 @@ import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPref
 
 export default function ConfessionScreen() {
   const router = useRouter();
-  const { vault } = useVault();
+  const { vault, unavailableMessage } = useVault();
   const colors = useBrisaColors();
   const privateColor = vault.available ? colors.textPrimary : colors.textMuted;
   const paper = useBrisaAppearance() === 'paper';
@@ -28,7 +28,7 @@ export default function ConfessionScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header title="Preparar confissão" onBack={goBack} />
-      <ScrollView contentContainerStyle={styles.column}>
+      <View style={styles.column}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Iniciar exame para a confissão"
@@ -73,8 +73,6 @@ export default function ConfessionScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Anotações para a confissão"
-            accessibilityState={{ disabled: !vault.available }}
-            disabled={!vault.available}
             onPress={() => router.push('/confession/anotacoes')}
             style={styles.row}
           >
@@ -92,8 +90,6 @@ export default function ConfessionScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Registrar confissão"
-            accessibilityState={{ disabled: !vault.available }}
-            disabled={!vault.available}
             onPress={() => router.push('/confession/registrar')}
             style={[styles.register, { borderColor: colors.cardBorder }]}
           >
@@ -101,10 +97,10 @@ export default function ConfessionScreen() {
             <Text style={[styles.actionText, { color: privateColor }]}>Registrar confissão</Text>
           </Pressable>
           {!vault.available && <Text style={[styles.description, { color: colors.textSecondary }]}>
-            Anotações e registro dependem do armazenamento protegido do Cofre.
+            {unavailableMessage}
           </Text>}
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -116,17 +112,17 @@ const styles = StyleSheet.create({
     maxWidth: 650,
     alignSelf: 'center',
     padding: theme.spacing.md,
-    paddingBottom: theme.spacing.xl,
-    gap: theme.spacing.lg,
+    flex: 1,
+    gap: theme.spacing.sm,
   },
   heroWrap: { borderRadius: theme.radius.xl, overflow: 'hidden' },
-  hero: { padding: theme.spacing.lg, gap: 10, minHeight: 222, justifyContent: 'center' },
-  heroTitle: { fontFamily: typography.bold, fontSize: 28 },
+  hero: { padding: theme.spacing.md, gap: 5, justifyContent: 'center' },
+  heroTitle: { fontFamily: typography.bold, fontSize: 22 },
   description: { fontFamily: typography.interface, fontSize: 14 },
   action: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 12, marginTop: 8 },
   actionText: { fontFamily: typography.semibold, fontSize: 16, flexShrink: 1 },
   group: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, padding: theme.spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 51, padding: theme.spacing.sm },
   rowText: { flex: 1, gap: 3 },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: theme.spacing.md },
   privateAction: { gap: theme.spacing.sm },

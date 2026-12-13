@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   ScrollView,
   StyleSheet,
   Switch,
@@ -17,12 +18,12 @@ import { theme } from '../../src/constants/theme';
 import { BrandMark } from '../../src/components/BrandMark';
 import { Header } from '../../src/components/Header';
 import { BreviarioLanguageOptions, ReadingSizeOptions } from '../../src/components/PreferenceScreens';
+import { SelectionPages } from '../../src/components/SelectionPages';
 import { ReadingText } from '../../src/components/ReadingText';
 import { BRISA_VERSE, BRISA_VERSE_REFERENCE } from '../../src/content/brisaVerse';
 import { typography } from '../../src/constants/typography';
 import { useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
 import { READING_MODES, useBreviarioPrefs } from '../../src/breviario/ui/prefs';
-import { VAULT_UNAVAILABLE_MESSAGE } from '../../src/vault/availability';
 import {
   applyDownloadedUpdate,
   checkAndDownloadUpdate,
@@ -34,11 +35,11 @@ const APPEARANCE = [
   { value: 'paper', label: 'Claro (Papel)' },
   { value: 'system', label: 'Automático' },
 ] as const;
-type Detail = 'language' | 'size' | 'appearance' | 'about';
+type Detail = 'language' | 'size' | 'appearance' | 'privacy' | 'about';
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { vault } = useVault();
+  const { vault, unavailableMessage } = useVault();
   const colors = useBrisaColors();
   const styles = makeStyles(colors);
   const { preferences, update } = useBrisaPreferences();
@@ -89,57 +90,49 @@ export default function SettingsScreen() {
     }
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <Header title="Ajustes" onBack={() => {
-        if (router.canGoBack()) router.back();
-        else router.replace('/');
-      }} />
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Exame de consciência</Text>
-          <SettingsRow icon="user" label="Estilo de vida" value={vault.available ? undefined : 'Indisponível na prévia'} onPress={() => router.push('/preferencias/estilo-de-vida')} />
-        </View>
+  useEffect(() => {
+    if (detail === null) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      setDetail(null);
+      return true;
+    });
+    return () => listener.remove();
+  }, [detail]);
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Preferências litúrgicas</Text>
-          <SettingsRow
-            icon="calendar"
-            label="Calendário e Rosário"
-            value={(preferences.calendar === 'current' ? 'Romano atual (Brasil)' : '1962') + ' · ' + preferences.rosaryGroups + ' grupos'}
-            onPress={() => router.push('/preferencias/calendario-e-rosario')}
-          />
-        </View>
+  const rows = {
+    lifestyle: <SettingsRow key="lifestyle" icon="user" label="Estilo de vida"
+      value={vault.available ? undefined : 'Requer Cofre compatível'}
+      onPress={() => router.push('/preferencias/estilo-de-vida')} />,
+    calendar: <SettingsRow key="calendar" icon="calendar" label="Calendário e Rosário"
+      value={(preferences.calendar === 'current' ? 'Romano atual (Brasil)' : '1962') + ' · ' + preferences.rosaryGroups + ' grupos'}
+      onPress={() => router.push('/preferencias/calendario-e-rosario')} />,
+    language: <SettingsRow key="language" icon="globe" label="Idioma do Breviário"
+      value={READING_MODES.find((item) => item.key === mode)?.label}
+      expanded={detail === 'language'} onPress={() => toggleDetail('language')} />,
+    size: <SettingsRow key="size" icon="type" label="Tamanho do texto"
+      value={String(Math.round(17 * fontScale))}
+      expanded={detail === 'size'} onPress={() => toggleDetail('size')} />,
+    appearance: <SettingsRow key="appearance" icon="sun" label="Aparência"
+      value={APPEARANCE.find((item) => item.value === preferences.appearance)?.label}
+      expanded={detail === 'appearance'} onPress={() => toggleDetail('appearance')} />,
+    privacy: <SettingsRow key="privacy" icon="shield" label="Privacidade dos registros"
+      expanded={detail === 'privacy'} onPress={() => toggleDetail('privacy')} />,
+    about: <SettingsRow key="about" icon="info" label="Sobre o Brisa"
+      expanded={detail === 'about'} onPress={() => toggleDetail('about')} />,
+    updates: <SettingsRow key="updates" icon="download-cloud"
+      label={checkingUpdate ? 'Verificando…' : 'Verificar atualizações'}
+      value={updateInfo.enabled ? undefined : 'Indisponível neste canal'}
+      onPress={handleCheckUpdate} />,
+  };
 
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Leitura e aparência</Text>
-          <SettingsRow
-            icon="globe" label="Idioma do Breviário"
-            value={READING_MODES.find((item) => item.key === mode)?.label}
-            expanded={detail === 'language'} onPress={() => toggleDetail('language')}
-          />
-          {detail === 'language' && <View style={styles.prefsPanel}>
-            <BreviarioLanguageOptions />
-            <Text style={styles.infoCardText}>As traduções do Ofício incluem trechos em revisão.</Text>
-          </View>}
-          <SettingsRow
-            icon="type" label="Tamanho do texto"
-            value={String(Math.round(17 * fontScale))}
-            expanded={detail === 'size'} onPress={() => toggleDetail('size')}
-          />
-          {detail === 'size' && <View style={styles.prefsPanel}><ReadingSizeOptions /></View>}
-          <SettingsRow
-            icon="sun" label="Aparência"
-            value={APPEARANCE.find((item) => item.value === preferences.appearance)?.label}
-            expanded={detail === 'appearance'} onPress={() => toggleDetail('appearance')}
-          />
-          {detail === 'appearance' && <View style={styles.prefsPanel}>
-            {APPEARANCE.map((option) => (
+  const panels = {
+    language: <>
+      <BreviarioLanguageOptions />
+      <Text style={styles.infoCardText}>As traduções do Ofício incluem trechos em revisão.</Text>
+    </>,
+    size: <ReadingSizeOptions />,
+    appearance: <View>            {APPEARANCE.map((option) => (
               <TouchableOpacity
                 key={option.value}
                 accessibilityRole="radio"
@@ -161,38 +154,36 @@ export default function SettingsScreen() {
                 trackColor={{ false: colors.cardBorder, true: colors.accentDark }}
               />
             </View>
-          </View>}
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Privacidade dos registros</Text>
-
-          <View style={styles.infoCard}>
-            <Feather name="shield" size={16} color={colors.accent} />
-            <Text style={styles.infoCardText}>
-              {VAULT_UNAVAILABLE_MESSAGE}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Sobre</Text>
-          <SettingsRow icon="info" label="Sobre o Brisa" expanded={detail === 'about'} onPress={() => toggleDetail('about')} />
-          {detail === 'about' && <View style={styles.aboutCard}>
-            <BrandMark background={colors.card} />
+    </View>,
+    privacy: <View style={styles.infoCard}>
+      <Feather name="shield" size={16} color={colors.accent} />
+      <Text style={styles.infoCardText}>
+        {vault.available ? 'O Cofre usa a autenticação do Android e guarda os registros neste aparelho.' : unavailableMessage}
+      </Text>
+    </View>,
+    about: <View style={styles.aboutCard}>            <BrandMark background={colors.card} />
             <Text style={styles.aboutSub}>Versão {appVersion} · Unum Tecnologia</Text>
             <ReadingText prayer>{BRISA_VERSE}</ReadingText>
             <Text style={styles.aboutSub}>{BRISA_VERSE_REFERENCE}</Text>
             <Text style={styles.aboutText}>No monte Horeb, Elias reconhece a presença de Deus no murmúrio de uma brisa suave.</Text>
-          </View>}
-          <SettingsRow
-            icon="download-cloud"
-            label={checkingUpdate ? 'Verificando…' : 'Verificar atualizações'}
-            value={updateInfo.enabled ? undefined : 'Indisponível neste canal'}
-            onPress={handleCheckUpdate}
-          />
-        </View>
-      </ScrollView>
+    </View>,
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Header title="Ajustes" onBack={() => {
+        if (detail !== null) setDetail(null);
+        else if (router.canGoBack()) router.back();
+        else router.replace('/');
+      }} />
+      <View style={styles.content}>
+        {detail ? <>
+          {rows[detail]}
+          {detail === 'about' || detail === 'size'
+            ? <ScrollView style={styles.longReading}>{panels[detail]}</ScrollView>
+            : panels[detail]}
+        </> : <SelectionPages items={Object.values(rows)} rowHeight={63} />}
+      </View>
     </SafeAreaView>
   );
 }
@@ -234,25 +225,17 @@ function SettingsRow({
 
 const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  scroll: { flex: 1 },
-  scrollContent: {
+  longReading: { flex: 1 },
+  content: {
+    flex: 1,
+    minHeight: 0,
     padding: theme.spacing.md,
-    paddingBottom: theme.spacing.xxl,
+    paddingBottom: theme.spacing.sm,
     width: '100%',
     maxWidth: 650,
     alignSelf: 'center',
   },
-  section: { marginBottom: 20 },
-  prefsPanel: { marginBottom: 8, paddingHorizontal: 7 },
   rowValue: { color: colors.purpleSoft, fontFamily: typography.interface, fontSize: 13, marginTop: 3 },
-  sectionLabel: {
-    fontSize: theme.fontSize.xs,
-    color: colors.accent,
-    fontWeight: '700',
-    letterSpacing: 1,
-    fontFamily: typography.bold,
-    marginBottom: theme.spacing.sm,
-  },
   infoCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -275,10 +258,11 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     alignItems: 'center',
     backgroundColor: colors.card,
     borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    minHeight: 44,
     borderWidth: 1,
     borderColor: colors.cardBorder,
-    marginBottom: theme.spacing.sm,
     gap: theme.spacing.md,
   },
   rowLabel: {

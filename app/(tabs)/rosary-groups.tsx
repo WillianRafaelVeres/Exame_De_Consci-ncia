@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { rosaryMysteries } from '../../src/content/rosary';
 import { Header } from '../../src/components/Header';
@@ -38,7 +38,7 @@ export default function RosaryGroupsScreen() {
           else router.replace('/');
         }}
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.content}>
         <View style={styles.top}>
           <Text style={[styles.date, { color: colors.textSecondary }]}>{dateLine.charAt(0).toUpperCase() + dateLine.slice(1)}</Text>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Mistérios</Text>
@@ -70,20 +70,20 @@ export default function RosaryGroupsScreen() {
           </View>
           <Feather name="arrow-right" size={22} color={colors.accent} />
         </Pressable>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { width: '100%', maxWidth: 650, alignSelf: 'center', padding: 16, gap: 10 },
+  content: { width: '100%', maxWidth: 650, alignSelf: 'center', padding: 12, gap: 7 },
   screen: { flex: 1 },
   top: { alignItems: 'center', gap: 2, marginBottom: 6 },
   date: { fontFamily: typography.interface, fontSize: 15 },
-  title: { fontFamily: typography.bold, fontSize: 28 },
+  title: { fontFamily: typography.bold, fontSize: 23 },
   today: { fontFamily: typography.semibold, fontSize: 14 },
   complete: { marginTop: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, minHeight: 60, borderRadius: 16, borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 8, minHeight: 49, borderRadius: 16, borderWidth: 1 },
   label: { flex: 1, gap: 4 },
   rowTitle: { fontFamily: typography.semibold, fontSize: 17 },
   sub: { fontFamily: typography.interface, fontSize: 13 },

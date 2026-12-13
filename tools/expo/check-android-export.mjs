@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import '../prayers/load-ts.mjs';
 
 const directory = process.argv[2];
 if (!directory) {
@@ -77,6 +78,21 @@ for (const name of animations) {
   const png = checkAsset(rosaryDir + name.replace(/\.webp$/, '-static.png'), 'png');
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
 }
+
+globalThis.__DEV__ = false;
+const { launchBlockers, prayerCategories } = await import('../../src/content/prayerLibrary.ts');
+assert.deepEqual(launchBlockers(), [], 'Há oração pendente na distribuição');
+const versions = prayerCategories.flatMap(({ prayers }) => prayers.flatMap(({ variants }) => variants));
+assert.equal(versions.length, 61);
+for (const { id, reading } of versions) {
+  // O Hermes inclui os versículos do Ângelus como literais separados, unidos em execução.
+  for (const line of reading.paragraphs.flatMap((paragraph) => paragraph.split('\n'))) {
+    assert.ok(bundle.includes(Buffer.from(line)) || bundle.includes(Buffer.from(line, 'utf16le')),
+      'Texto ausente do bundle Android: ' + id);
+  }
+}
+checkAsset('assets/brand/brisa-monogram.png', 'png');
+console.log('OK: todas as 61 versões de orações estão no JavaScript de distribuição Android.');
 
 const startup = checkAsset('assets/brand/elias-horeb.webp', 'webp');
 assert.ok(readAnimation(startup, 'Abertura de Elias').frames > 1);

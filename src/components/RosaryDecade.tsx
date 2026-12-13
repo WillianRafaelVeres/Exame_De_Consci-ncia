@@ -36,7 +36,7 @@ export function RosaryDecade({ group, index, number, total, motionReady, reduced
 function DecadeScene({ scene, title, motionReady, reduced }: { scene: RosaryScene; title: string } & Motion) {
   const { width, height } = useWindowDimensions();
   const colors = useBrisaColors();
-  const sceneHeight = Math.min((width - 32) / 2.5, height * 0.14, 150);
+  const sceneHeight = Math.min((width - 32) * 0.52, height * 0.28, 224);
   const [animationFailed, setAnimationFailed] = useState(false);
   const animate = !reduced && !animationFailed;
 
@@ -46,7 +46,7 @@ function DecadeScene({ scene, title, motionReady, reduced }: { scene: RosaryScen
         <Image
           source={animate ? scene.animation : scene.still}
           style={StyleSheet.absoluteFill}
-          contentFit="cover"
+          contentFit="contain"
           autoplay={animate}
           accessible
           accessibilityLabel={'Cena: ' + title}

@@ -1,10 +1,11 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
+import { Header } from '../../src/components/Header';
 import { useBrisaColors, useBrisaAppearance } from '../../src/services/brisaPreferences';
 
 export default function ExamTabScreen() {
@@ -14,14 +15,8 @@ export default function ExamTabScreen() {
   const router = useRouter();
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>Exame</Text>
-        <Text style={styles.subtitle}>Recolha-se e siga o roteiro com calma.</Text>
-
+      <Header title="Exame" onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
+      <View style={styles.content}>
         <LinearGradient
           colors={paper ? [colors.cardSoft, colors.card] : ['#554362', '#74607F']}
           start={{ x: 0, y: 0 }}
@@ -53,8 +48,7 @@ export default function ExamTabScreen() {
           <View style={styles.profileText}>
             <Text style={styles.infoTitle}>Exame para a confissão</Text>
             <Text style={styles.infoSub}>
-              Completo, desde a última confissão: além do exame diário, inclui os
-              preceitos da Igreja e a última confissão.
+              Preceitos, mandamentos e pecados capitais.
             </Text>
           </View>
           <Feather name="chevron-right" size={18} color={colors.textMuted} />
@@ -86,7 +80,7 @@ export default function ExamTabScreen() {
             onPress={() => router.push('/(tabs)/guide')}
           />
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -133,7 +127,7 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     borderWidth: 1,
     borderColor: colors.accent + '44',
     padding: theme.spacing.md,
-    marginBottom: theme.spacing.md,
+
   },
   profileText: {
     flex: 1,
@@ -142,47 +136,30 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     flex: 1,
     backgroundColor: colors.background,
   },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: theme.spacing.md,
-    paddingBottom: theme.spacing.xxl,
-  },
-  title: {
-    color: colors.textPrimary,
-    fontSize: theme.fontSize.xxl,
-    fontWeight: '800',
-    marginTop: theme.spacing.sm,
-  },
-  subtitle: {
-    color: colors.textMuted,
-    fontSize: theme.fontSize.md,
-    lineHeight: 22,
-    marginTop: theme.spacing.xs,
-    marginBottom: theme.spacing.lg,
+  content: {
+    width: '100%', maxWidth: 650, alignSelf: 'center', flex: 1,
+    padding: theme.spacing.md, gap: theme.spacing.sm,
   },
   primaryCard: {
     borderRadius: theme.radius.xl,
-    padding: theme.spacing.lg,
-    minHeight: 210,
+    padding: theme.spacing.md,
     justifyContent: 'flex-end',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.18)',
-    marginBottom: theme.spacing.md,
+
   },
   primaryTitle: {
     color: colors.textPrimary,
-    fontSize: 30,
-    lineHeight: 32,
+    fontSize: 24,
+    lineHeight: 29,
     fontWeight: '800',
   },
   primaryText: {
     color: 'rgba(237,225,206,0.86)',
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
+    marginTop: theme.spacing.xs,
+    marginBottom: theme.spacing.xs,
   },
   primaryPill: {
     alignSelf: 'flex-start',
@@ -206,7 +183,7 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   },
   infoCard: {
     width: '48.5%',
-    minHeight: 124,
+    minHeight: 70,
     backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,

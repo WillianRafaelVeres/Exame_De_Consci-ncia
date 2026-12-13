@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Button } from './Button';
@@ -28,6 +28,8 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
   const [changes, setChanges] = useState<RosaryIntentionChanges>({});
   const [choosing, setChoosing] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
+  const [field, setField] = useState(0);
+  const [suggestionIndex, setSuggestionIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -63,7 +65,8 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
     }));
   };
   const currentGroup = changes[group] ?? values[group];
-  const firstEmpty = currentGroup.findIndex((value) => !value.trim());
+  const decade = rosaryMysteries[group].decades[field];
+  const suggestions = getRosarySuggestionGroupForDay(getWeekdayForDate().id).suggestions;
 
   const save = async () => {
     setSaving(true);
@@ -80,7 +83,7 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={[styles.content, styles.screen]}>
         <Pressable
           accessibilityRole="button"
           aria-expanded={choosing}
@@ -94,20 +97,20 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
           <Pressable
             key={option}
             accessibilityRole="button"
-            onPress={() => { setGroup(option); setChoosing(false); }}
+            onPress={() => { setGroup(option); setField(0); setSuggesting(false); setChoosing(false); }}
             style={[styles.option, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}
           >
             <Text style={[styles.optionLabel, { color: colors.textPrimary }]}>{mysteryLabels[option]}</Text>
           </Pressable>
         ))}
 
-        {rosaryMysteries[group].decades.map((decade, index) => (
-          <View key={decade.title} style={styles.field}>
-            <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>{index + 1}ª · {decade.title}</Text>
+        {!choosing && <>
+          <View style={styles.field}>
+            <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>{field + 1}ª · {decade.title}</Text>
             <TextInput
-              accessibilityLabel={'Intenção do ' + (index + 1) + 'º mistério, ' + decade.title}
-              value={currentGroup[index]}
-              onChangeText={(text) => change(index, text)}
+              accessibilityLabel={'Intenção do ' + (field + 1) + 'º mistério, ' + decade.title}
+              value={currentGroup[field]}
+              onChangeText={(text) => change(field, text)}
               placeholder="Intenção opcional"
               placeholderTextColor={colors.textMuted}
               multiline
@@ -120,32 +123,32 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
               style={[styles.input, { color: colors.textPrimary, borderColor: colors.purpleSoft, backgroundColor: colors.card }]}
             />
           </View>
-        ))}
-
-        <Pressable
-          accessibilityRole="button"
-          aria-expanded={suggesting}
-          onPress={() => setSuggesting((open) => !open)}
-          style={styles.link}
-        >
-          <Text style={[styles.optionLabel, { color: colors.accent }]}>{suggesting ? 'Ocultar sugestões' : 'Ver sugestões'}</Text>
-        </Pressable>
-        {suggesting && getRosarySuggestionGroupForDay(getWeekdayForDate().id).suggestions.map((suggestion) => (
-          <Pressable
-            key={suggestion}
-            accessibilityRole="button"
-            accessibilityHint="Preenche o primeiro campo vazio"
-            disabled={saving || firstEmpty < 0}
-            onPress={() => change(firstEmpty, suggestion)}
-            style={[styles.option, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}
-          >
-            <Text style={[styles.message, { color: colors.textSecondary }]}>{suggestion}</Text>
+          <View style={styles.pager}>
+            <Button title="Anterior" variant="secondary" disabled={field === 0 || saving}
+              onPress={() => { setField((i) => i - 1); setSuggesting(false); }} />
+            <Button title="Próximo mistério" variant="secondary" disabled={field === 4 || saving}
+              onPress={() => { setField((i) => i + 1); setSuggesting(false); }} />
+          </View>
+          <Pressable accessibilityRole="button" aria-expanded={suggesting}
+            disabled={saving || !!currentGroup[field].trim()}
+            onPress={() => { setSuggestionIndex(0); setSuggesting((open) => !open); }} style={styles.link}>
+            <Text style={[styles.optionLabel, { color: colors.accent }]}>{suggesting ? 'Ocultar sugestões' : 'Ver sugestões'}</Text>
           </Pressable>
-        ))}
+          {suggesting && suggestions.length > 0 && !currentGroup[field].trim() && (
+            <View style={styles.field}>
+              <Button title={suggestions[suggestionIndex]} variant="secondary"
+                onPress={() => { change(field, suggestions[suggestionIndex]); setSuggesting(false); }} />
+              <Button title="Outra sugestão" variant="secondary"
+                onPress={() => setSuggestionIndex((i) => (i + 1) % suggestions.length)} />
+            </View>
+          )}
+        </>}
 
         {error && <Text accessibilityRole="alert" style={[styles.message, { color: colors.error }]}>{error}</Text>}
-        <Button title="Salvar intenções" onPress={() => { void save(); }} loading={saving} arrow />
-      </ScrollView>
+      </View>
+      <View style={styles.footer}>
+        <Button title="Salvar intenções" disabled={choosing} onPress={() => { void save(); }} loading={saving} arrow />
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -158,6 +161,8 @@ const styles = StyleSheet.create({
   option: { minHeight: 44, justifyContent: 'center', padding: 12, borderWidth: 1, borderRadius: 12 },
   optionLabel: { textAlign: 'center', fontFamily: typography.semibold, fontSize: 15 },
   field: { gap: 6 },
+  pager: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  footer: { paddingHorizontal: 16, paddingVertical: 8 },
   fieldLabel: { fontFamily: typography.semibold, fontSize: 16 },
   input: { minHeight: 50, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontFamily: typography.interface, fontSize: 15 },
   link: { minHeight: 44, justifyContent: 'center' },

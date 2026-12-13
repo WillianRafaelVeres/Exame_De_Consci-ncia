@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { VAULT_PERSISTENCE_AVAILABLE, isPublicStorageKey } from '../../src/vault/availability.ts';
+import { vaultAvailabilityMessage, isPublicStorageKey } from '../../src/vault/availability.ts';
 import '../prayers/load-ts.mjs';
 
 const { VaultOperationError, VaultOperations } = await import('../../src/vault/operations.ts');
@@ -165,7 +165,8 @@ function mockAdapter({
 }
 
 test('Expo preview denies private and unknown keys at the storage boundary', () => {
-  assert.equal(VAULT_PERSISTENCE_AVAILABLE, false);
+  assert.match(vaultAvailabilityMessage('screen-lock'), /PIN/);
+  assert.match(vaultAvailabilityMessage('android-version'), /Android 11/);
   for (const key of [
     ...Object.keys(fixture),
     'custodia:vaultPinHash',

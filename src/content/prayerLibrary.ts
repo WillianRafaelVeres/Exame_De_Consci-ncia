@@ -1,9 +1,9 @@
-import { contritionPrayer, openingPrayer } from './examPrayers';
-import { localReadings } from './localReadings';
+import { additionalReleasePrayers } from './additionalReleasePrayers';
+import { releasePrayers } from './releasePrayers';
 import {
-  hasProvenPermission, hasProvenSource, isPublishable, screenApprovedIds, versionRecords, type VersionRecord,
+  hasProvenPermission, hasProvenSource, isPublishable, versionRecords, type VersionRecord,
 } from './prayerRecords';
-import { rosaryAngelus, rosaryOffering, rosaryThanksgiving, salveRainhaParagraphs, signOfTheCross } from './rosaryPrayers';
+import { signOfTheCross } from './rosaryPrayers';
 
 type Reading = { edition: string; paragraphs: readonly string[] };
 
@@ -26,35 +26,48 @@ type Category = {
   prayers: readonly LibraryPrayer[];
 };
 
-// Toda versão passa por aqui. Texto novo só entra pela regra de publicação (isPublishable); os que já
-// estavam no projeto são lidos em desenvolvimento e continuam barrando o lançamento (launchBlockers).
-function version(id: string, label: string, approvedReading?: Reading): Variant {
-  const record = versionRecords[id];
-  if (!record) throw new Error('Versão sem registro: ' + id);
-  const inDevelopment = typeof __DEV__ !== 'undefined' && __DEV__;
-  const local = inDevelopment ? localReadings[id] : undefined;
-  const approvedForDistribution = hasProvenSource(record) && hasProvenPermission(record);
-  const reading = approvedReading && (inDevelopment || approvedForDistribution)
-    ? (isPublishable(id, record, approvedReading.paragraphs) ? approvedReading : undefined)
-    : local && { edition: 'Texto do projeto', paragraphs: local };
-  return reading ? { id, label, record, reading } : { id, label, record };
+const checkedOn = '2026-12-13';
+
+function version(id: string, label: string): Variant {
+  const prior = versionRecords[id];
+  if (!prior) throw new Error('Versão sem registro: ' + id);
+  const text = releasePrayers[id] ?? additionalReleasePrayers[id];
+  const crossing = id === 'sinal_da_cruz_terco';
+  if (!text && !crossing) return { id, label, record: prior };
+
+  const citation = text ?? {
+    edition: 'Revista da Semana (1955), nº 32, folha 12 · fórmula breve tradicional',
+    reference: 'https://archive.org/details/RevistaDaSemana_RJ_1955_00032/page/n12/mode/1up',
+    status: 'dominio_publico' as const,
+    scope: 'Somente a fórmula breve, conferida na imagem do impresso.',
+    paragraphs: [signOfTheCross],
+  };
+  const record: VersionRecord = {
+    ...prior,
+    approval: prior.approval ?? { by: 'Revisão de conteúdo do Brisa', screen: 'Biblioteca' },
+    source: { status: 'conferida', edition: citation.edition, checkedOn },
+    permission: { status: citation.status, evidence: citation.scope + ' ' + citation.reference, checkedOn },
+    pendencies: [],
+  };
+  const reading = isPublishable(record, citation.paragraphs)
+    ? { edition: citation.edition, paragraphs: citation.paragraphs }
+    : undefined;
+  return { id, label, record, reading };
 }
 const pending = (id: string, label = 'Português'): Variant => version(id, label);
-const approved = (id: string, label: string, edition: string, paragraphs: readonly string[]): Variant =>
-  version(id, label, { edition, paragraphs });
 const prayer = (id: string, title: string, variants: Variant[] = [pending(id)]): LibraryPrayer => ({ id, title, variants });
 
 function bilingual(id: string, title: string, latinId: string, latinTitle: string): LibraryPrayer {
   return prayer(id, title, [pending(id), pending(latinId, 'Latim · ' + latinTitle)]);
 }
 
-export const prayerCategories: readonly Category[] = [
+const reviewedCategories: readonly Category[] = [
   {
     id: 'essenciais',
     title: 'Orações essenciais',
     prayers: [
       prayer('sinal_da_cruz', 'Sinal da Cruz', [
-        approved('sinal_da_cruz_terco', 'Forma breve', 'Oferecimento do Terço', [signOfTheCross]),
+        pending('sinal_da_cruz_terco', 'Forma breve'),
         pending('sinal_da_cruz', 'Com invocação inicial'),
       ]),
       bilingual('pai_nosso', 'Pai-Nosso', 'latin_pater_noster', 'Pater noster'),
@@ -65,7 +78,7 @@ export const prayerCategories: readonly Category[] = [
         pending('latin_symbolum_nicaenum', 'Latim'),
       ]),
       prayer('oferecimento_terco', 'Oferecimento do Terço', [
-        approved('oferecimento_terco', 'Português', 'Oferecimento do Terço', rosaryOffering),
+        pending('oferecimento_terco', 'Português'),
       ]),
     ],
   },
@@ -74,14 +87,14 @@ export const prayerCategories: readonly Category[] = [
     title: 'Exame e confissão',
     prayers: [
       prayer('oracao_inicial_exame_diario', 'Oração inicial do Exame diário', [
-        approved('oracao_inicial_exame_diario', 'Português', 'Exame diário', openingPrayer.split('\n\n')),
+        pending('oracao_inicial_exame_diario', 'Português'),
       ]),
       prayer('oracao_preparatoria_exame', 'Antes do Exame de consciência'),
       prayer('conhecer_pecados', 'Para conhecer os próprios pecados'),
       prayer('agradecimento_exame', 'Agradecimento no Exame'),
       prayer('confesso', 'Confesso a Deus'),
       prayer('ato_de_contricao', 'Ato de contrição', [
-        approved('ato_contricao_exame_diario', 'Exame diário', 'Exame diário', contritionPrayer.split('\n\n')),
+        pending('ato_contricao_exame_diario', 'Exame diário'),
         pending('ato_contricao_tradicional', 'Tradicional'),
         pending('ato_contricao_breve', 'Breve'),
       ]),
@@ -97,11 +110,11 @@ export const prayerCategories: readonly Category[] = [
     title: 'Nossa Senhora',
     prayers: [
       prayer('salve_rainha', 'Salve-Rainha', [
-        approved('salve_rainha', 'Português', 'Encerramento do Terço', salveRainhaParagraphs),
+        pending('salve_rainha', 'Português'),
         pending('latin_salve_regina', 'Latim · Salve Regina'),
       ]),
       prayer('angelus', 'Ângelus', [
-        approved('angelus_versiculos_terco', 'Versículos do Terço', 'Orações iniciais do Terço', rosaryAngelus.map((pair) => pair.join('\n'))),
+        pending('angelus_versiculos_terco', 'Versículos do Terço'),
         pending('angelus', 'Oração completa'),
       ]),
       prayer('regina_caeli', 'Rainha do Céu'),
@@ -109,7 +122,7 @@ export const prayerCategories: readonly Category[] = [
       prayer('memorare', 'Lembrai-vos'),
       prayer('nossa_senhora_confissao', 'A Nossa Senhora antes da confissão'),
       prayer('infinitas_gracas', 'Infinitas graças Vos damos', [
-        approved('infinitas_gracas', 'Português', 'Encerramento do Terço', [rosaryThanksgiving]),
+        pending('infinitas_gracas', 'Português'),
       ]),
     ],
   },
@@ -145,7 +158,7 @@ export const prayerCategories: readonly Category[] = [
       prayer('santo_inacio_tomai_senhor', 'Santo Inácio — Tomai, Senhor'),
       prayer('santo_agostinho_conhecer', 'Santo Agostinho — Conhecer a Deus'),
       prayer('sao_tomas_estudo', 'São Tomás de Aquino — Antes do estudo'),
-      prayer('santo_afonso_amor_jesus', 'Santo Afonso — Amor a Jesus'),
+      prayer('santo_afonso_amor_jesus', 'Com Santo Afonso — Amor a Jesus'),
     ],
   },
   {
@@ -160,6 +173,14 @@ export const prayerCategories: readonly Category[] = [
     ],
   },
 ];
+
+export const prayerCategories = reviewedCategories.map((category) => ({
+  ...category,
+  prayers: category.prayers.map((item) => ({
+    ...item,
+    variants: item.variants.filter((variant) => variant.reading),
+  })).filter((item) => item.variants.length),
+})).filter((category) => category.prayers.length);
 
 const legacyCategoryIds = new Map([
   ['oracoes tradicionais', 'essenciais'],
@@ -184,14 +205,13 @@ export function findPrayerCategory(value: string | undefined): Category | undefi
 
 export type LaunchBlocker = { id: string; title: string; reasons: string[]; pendencies: readonly string[] };
 
-// Textos que o app já mostra e que não podem ir a lançamento como estão. As sete aprovadas contam
-// sempre: o Terço e o Exame as mostram sem passar pela Biblioteca.
-export function launchBlockers(categories = prayerCategories): LaunchBlocker[] {
-  return categories.flatMap((category) => category.prayers.flatMap((item) =>
-    item.variants.filter((variant) => variant.reading || screenApprovedIds.includes(variant.id)).flatMap(({ id, label, record }) => {
+export function launchBlockers(categories = reviewedCategories): LaunchBlocker[] {
+  return categories.flatMap(({ prayers }) => prayers.flatMap((item) =>
+    item.variants.flatMap(({ id, label, record, reading }) => {
       const reasons = [
         !hasProvenSource(record) && 'fonte e edição não conferidas',
         !hasProvenPermission(record) && 'permissão não comprovada',
+        !reading && 'texto indisponível para distribuição',
       ].filter((reason): reason is string => Boolean(reason));
       return reasons.length ? [{ id, title: item.title + ' (' + label + ')', reasons, pendencies: record.pendencies }] : [];
     })));

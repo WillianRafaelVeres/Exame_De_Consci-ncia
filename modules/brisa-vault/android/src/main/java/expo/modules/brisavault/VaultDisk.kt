@@ -2,6 +2,7 @@ package expo.modules.brisavault
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import android.util.Base64
@@ -10,10 +11,12 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
+import java.security.SecureRandom
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 internal const val VAULT_AUTH_SECONDS = 300
@@ -66,11 +69,11 @@ internal class VaultDisk(context: Context) {
         generator.init(config)
         commit { generator.generateKey() }
       }
-      cycle = cycle.copy(phase = "open")
-      writeMarker(cycle, commit)
+      verifyAuthenticatedKey(cycle)
+      return cycle.copy(phase = "open").also { writeMarker(it, commit) }
     }
 
-    if (cycle.phase == "open" && purpose == "access") key(cycle)
+    if (cycle.phase == "open" && purpose == "access") verifyAuthenticatedKey(cycle)
     return cycle
   }
 
@@ -153,6 +156,34 @@ internal class VaultDisk(context: Context) {
 
   private fun key(cycle: VaultCycle): SecretKey =
     checkNotNull(keyStore.getKey(alias(cycle), null) as? SecretKey)
+
+  @Suppress("DEPRECATION")
+  private fun verifyAuthenticatedKey(cycle: VaultCycle) {
+    val key = key(cycle)
+    val factory = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
+    val info = factory.getKeySpec(key, KeyInfo::class.java) as KeyInfo
+    check(info.isInsideSecureHardware && info.isUserAuthenticationRequired &&
+      info.userAuthenticationValidityDurationSeconds == VAULT_AUTH_SECONDS)
+
+    // A fresh authenticated request must actually be able to use the key.
+    // The challenge never leaves memory and is unrelated to private records.
+    val challenge = ByteArray(32).also { SecureRandom().nextBytes(it) }
+    try {
+      val aad = aad(cycle, "probe")
+      val encoder = Cipher.getInstance("AES/GCM/NoPadding").apply {
+        init(Cipher.ENCRYPT_MODE, key)
+        updateAAD(aad)
+      }
+      check(encoder.iv.size == 12)
+      val sealed = encoder.doFinal(challenge)
+      val decoder = Cipher.getInstance("AES/GCM/NoPadding").apply {
+        init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, encoder.iv))
+        updateAAD(aad)
+      }
+      val verified = decoder.doFinal(sealed)
+      try { check(verified.contentEquals(challenge)) } finally { verified.fill(0) }
+    } finally { challenge.fill(0) }
+  }
 
   private fun keyAbsent(cycle: VaultCycle): Boolean =
     !keyStore.containsAlias(alias(cycle)) && keyStore.getKey(alias(cycle), null) == null

@@ -5,19 +5,22 @@ import { Feather } from '@expo/vector-icons';
 import { Button } from './Button';
 import { theme } from '../constants/theme';
 import { typography } from '../constants/typography';
-import { useVaultStatus } from '../context/VaultAuthContext';
+import { useVault } from '../context/VaultAuthContext';
+import { BrandMark } from './BrandMark';
 import { useBrisaColors } from '../services/brisaPreferences';
 import { getVaultPreviewNotice } from '../vault/availability';
 
 export function VaultLockScreen() {
   const router = useRouter();
   const colors = useBrisaColors();
-  const notice = getVaultPreviewNotice(useVaultStatus());
+  const { status, reason } = useVault();
+  const notice = getVaultPreviewNotice(status, reason);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={styles.content}>
+        <BrandMark />
         <View style={[styles.icon, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <Feather name="lock" size={28} color={colors.accent} />
         </View>

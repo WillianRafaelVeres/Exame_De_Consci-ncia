@@ -47,10 +47,10 @@ export function hasProvenPermission({ permission }: VersionRecord): boolean {
   return permission.status !== 'pendente' && filled(permission.evidence) && filled(permission.checkedOn);
 }
 
-export function isPublishable(id: string, record: VersionRecord, paragraphs: readonly string[]): boolean {
+export function isPublishable(record: VersionRecord, paragraphs: readonly string[]): boolean {
   if (!paragraphs.length || !paragraphs.every(filled)) return false;
   if (!record.approval || !filled(record.approval.by) || !filled(record.approval.screen)) return false;
-  return screenApprovedIds.includes(id) || (hasProvenSource(record) && hasProvenPermission(record));
+  return hasProvenSource(record) && hasProvenPermission(record);
 }
 
 const candidate = (...candidates: string[]): Source => ({ status: 'candidata', candidates });

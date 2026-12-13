@@ -10,7 +10,6 @@ import { RosarySession } from '../../src/components/RosarySession';
 import type { RosaryMysteryKey } from '../../src/content/rosary';
 import { availableMysteryGroups, mysteryForDay } from '../../src/content/rosarySchedule';
 import { useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
-import { VAULT_UNAVAILABLE_MESSAGE } from '../../src/vault/availability';
 import { useRosaryIntentionsStore } from '../../src/vault/rosaryIntentionsPort';
 
 export default function RosaryScreen() {
@@ -31,7 +30,7 @@ export default function RosaryScreen() {
 function Intentions({ groups, initialGroup }: { groups: readonly RosaryMysteryKey[]; initialGroup: RosaryMysteryKey }) {
   const colors = useBrisaColors();
   const focused = useIsFocused();
-  const { vault, generation, status } = useVault();
+  const { vault, generation, status, unavailableMessage } = useVault();
   const [error, setError] = useState(false);
   const store = useRosaryIntentionsStore(focused);
   const canUnlock = vault.available && focused && (status === 'locked' || status === 'error');
@@ -53,7 +52,7 @@ function Intentions({ groups, initialGroup }: { groups: readonly RosaryMysteryKe
       <View style={[styles.notice, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Intenções pessoais</Text>
         <Text style={[styles.message, { color: colors.textSecondary }]}>
-          {vault.available ? (error ? 'Não foi possível abrir o Cofre.' : 'Abra o Cofre para consultar ou editar suas intenções.') : VAULT_UNAVAILABLE_MESSAGE}
+          {vault.available ? (error ? 'Não foi possível abrir o Cofre.' : 'Abra o Cofre para consultar ou editar suas intenções.') : unavailableMessage}
         </Text>
         {canUnlock && <Button title="Desbloquear Cofre" onPress={() => void unlock()} />}
       </View>

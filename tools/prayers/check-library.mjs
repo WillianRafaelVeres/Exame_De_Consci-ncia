@@ -8,7 +8,7 @@ if (args.some((arg) => arg !== '--release')) {
   process.exit(2);
 }
 
-globalThis.__DEV__ = true; // Inspeciona também o acervo que fica fora da distribuição.
+globalThis.__DEV__ = !args.includes('--release');
 const { launchBlockers, prayerCategories } = await import('../../src/content/prayerLibrary.ts');
 const prayers = prayerCategories.flatMap((category) => category.prayers);
 const versions = prayers.flatMap((prayer) => prayer.variants);
@@ -17,7 +17,7 @@ const blockers = launchBlockers();
 
 console.log(prayers.length + ' fichas, ' + versions.length + ' versões: '
   + readable + ' legíveis, ' + (versions.length - readable) + ' em revisão.');
-console.log(blockers.length + ' textos exibidos pelo app ainda impedem o lançamento.');
+console.log(blockers.length + ' versões do catálogo aprovado ainda aguardam liberação.');
 for (const blocker of blockers) {
   console.log('- ' + blocker.title + ': ' + blocker.reasons.join('; ') + '. Pendências: ' + blocker.pendencies.join('; ') + '.');
 }

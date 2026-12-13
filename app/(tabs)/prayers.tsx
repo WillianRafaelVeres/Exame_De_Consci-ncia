@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -12,7 +12,7 @@ export default function PrayersScreen() {
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.content}>
         {prayerCategories.map((category) => (
           <Pressable
             key={category.id}
@@ -31,15 +31,15 @@ export default function PrayersScreen() {
             <Feather name="chevron-right" color={colors.accent} size={20} />
           </Pressable>
         ))}
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 16, gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 62, padding: 12, gap: 12, borderWidth: 1, borderRadius: 16 },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 12, gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 49, padding: 7, gap: 9, borderWidth: 1, borderRadius: 16 },
   icon: { width: 38, height: 38, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   title: { flex: 1, fontFamily: typography.semibold, fontSize: 17 },
 });

@@ -126,6 +126,15 @@ try {
   const back = () => tap('Voltar');
   const info = (message) => console.log('OK:', message);
 
+  async function insideViewport(locator) {
+    await locator.waitFor();
+    assert.ok(await locator.evaluate((node) => {
+      const { top, bottom, left, right, height } = node.getBoundingClientRect();
+      return height > 0 && top >= 0 && bottom <= window.innerHeight + 1 &&
+        left >= 0 && right <= window.innerWidth + 1;
+    }), 'Controle fora da tela compacta: ' + locator);
+  }
+
   const boot = await page.goto(entry.href, { timeout: 90000 });
   assert.ok(boot?.ok() && await page.evaluate(() => crossOriginIsolated),
     'O documento da prévia precisa dos cabeçalhos de isolamento para o SQLite Web.');
@@ -136,7 +145,11 @@ try {
     await tab('Início').waitFor();
     const names = await page.getByRole('tab').evaluateAll((items) => items.map((element) => element.getAttribute('aria-label')));
     assert.deepEqual(names, homeTabs);
-    await button(new RegExp('Breviário.*' + hour)).waitFor();
+    await insideViewport(button(new RegExp('Breviário.*' + hour)));
+    for (const name of ['Ajustes', /exame de hoje/i, 'Preparar confissão', 'Cofre privado']) {
+      await insideViewport(button(name));
+    }
+    for (const name of homeTabs) await insideViewport(tab(name));
   }
 
   async function openTab(name, title) {
@@ -161,6 +174,8 @@ try {
   assert.equal(await sizeControl.getAttribute('aria-expanded'), 'true');
   const sample = visibleText('Em silêncio e oração, entrego este momento a Deus.');
   assert.ok(await sample.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 21));
+  await back();
+  await heading('Ajustes').waitFor();
   await back();
   await verifyHome('Completas');
   info('Primeira abertura, seis destinos no Início, Ajustes e tamanho Extra');
@@ -246,8 +261,15 @@ try {
 
   await tap('Preparar confissão');
   await heading('Preparar confissão').waitFor();
-  assert.ok(await button('Anotações para a confissão').isDisabled());
-  assert.ok(await button('Registrar confissão').isDisabled());
+  for (const name of ['Iniciar exame para a confissão', 'Guia da confissão', 'Anotações para a confissão', 'Registrar confissão']) {
+    await insideViewport(button(name));
+  }
+  for (const name of ['Anotações para a confissão', 'Registrar confissão']) {
+    await tap(name);
+    await visibleText(/O Cofre requer Android 11/).waitFor();
+    await back();
+    await heading('Preparar confissão').waitFor();
+  }
   await tap('Iniciar exame para a confissão');
   await heading('Oração inicial').waitFor();
   const prayer = visibleText(/^Em nome do Pai, do Filho e do Espírito Santo/);
@@ -381,6 +403,8 @@ try {
         await visibleText(step + 'º mistério de ' + total).waitFor();
         const image = named('img', 'Cena: ' + title);
         const handle = await image.elementHandle();
+        assert.equal(await image.evaluate((element) => getComputedStyle(element).objectFit), 'contain', title);
+        assert.ok(await button('Próximo').evaluate((element) => element.getBoundingClientRect().bottom <= innerHeight), title);
         await page.waitForFunction((element) => element.complete && element.naturalWidth > 0, handle);
         const url = new URL(await image.evaluate((element) => element.currentSrc));
         assert.equal(url.origin, origin.origin);
@@ -399,7 +423,7 @@ try {
     }
     assert.equal(step, total);
     await heading('Encerramento').waitFor();
-    await visibleText(/^Infinitas graças Vos damos.*para mais Vos obrigar/).waitFor();
+    await visibleText(/^Infinitas graças Vos damos.*para mais Vos obrigar/i).waitFor();
     await tap(full ? 'Concluir rosário' : 'Concluir terço');
     await heading(full ? 'Rosário concluído' : 'Terço concluído').waitFor();
     await tap('Voltar ao Terço');
@@ -417,6 +441,11 @@ try {
   await reduced.click();
   await page.waitForFunction((element) => element.checked || element.getAttribute('aria-checked') === 'true',
     await reduced.elementHandle());
+  await back();
+  await back();
+  await rosary(fullRosary, 'png');
+  info('As vinte cenas estáticas foram verificadas em tela compacta');
+  await tap('Ajustes');
   await setting('Calendário e Rosário', '3 grupos');
   assert.equal(await named('radio', 'Romano atual (Brasil)').getAttribute('aria-checked'), 'true');
   await back();
@@ -447,19 +476,18 @@ try {
   await openTab('Orações', 'Orações');
   await tap('Nossa Senhora');
   await heading('Nossa Senhora').waitFor();
-  await tap('Salve-Rainha');
-  await visibleText(/^Salve, Rainha, Mãe de misericórdia/).waitFor();
+  await tap('À vossa proteção');
+  await visibleText(/^Buscamos refúgio sob a vossa misericórdia/).waitFor();
   assert.equal(await visibleText(/fonte e edição|Versão aprovada|em revisão/i).count(), 0);
-  const salveVersions = named('group', 'Versões de Salve-Rainha');
-  const latinSalve = salveVersions.getByRole('button', { name: 'Latim · Salve Regina', exact: true });
-  await latinSalve.focus();
+  const versions = named('group', 'Versões de À vossa proteção');
+  const latin = versions.getByRole('button', { name: 'Latim · Sub tuum praesidium', exact: true });
+  await latin.focus();
   await page.keyboard.press('Enter');
-  assert.equal(await latinSalve.getAttribute('aria-pressed'), 'true');
-  await visibleText(/^Salve, Regina, Mater misericordiae/).waitFor();
-  assert.equal(await visibleText(/fonte e edição|Versão aprovada|em revisão/i).count(), 0);
-  assert.equal(await visibleText(/^Salve, Rainha, Mãe de misericórdia/).count(), 0);
-  await salveVersions.getByRole('button', { name: 'Português', exact: true }).click();
-  await visibleText(/^Salve, Rainha, Mãe de misericórdia/).waitFor();
+  assert.equal(await latin.getAttribute('aria-pressed'), 'true');
+  await visibleText(/^Sub tuum praesidium confugimus/).waitFor();
+  await versions.getByRole('button', { name: 'Português', exact: true }).click();
+  await visibleText(/^Buscamos refúgio sob a vossa misericórdia/).waitFor();
+  await back();
   await back();
   await back();
   await rosary(traditionalRosary, 'png', { resume: true });

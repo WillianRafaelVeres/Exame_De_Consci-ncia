@@ -55,6 +55,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha na exportação Expo' }
 node tools/expo/check-android-export.mjs $brisaExportacao
 ```
 
-O verificador cruza os hashes dos arquivos locais com o manifesto da exportação. Confere os vinte WebP, os vinte PNG correspondentes, a cena de abertura, o banco do Ofício e a fonte Almendra. O WebP de cada mistério deve conter uma animação de quatro segundos e uma reprodução. O comando também informa o nome, o tamanho e o SHA-256 do bundle.
+O verificador cruza os hashes dos arquivos locais com o manifesto da exportação e procura as 61 versões das orações no bytecode Hermes de distribuição. Confere os vinte WebP, os vinte PNG correspondentes, a cena de abertura, o banco do Ofício e a fonte Almendra. O WebP de cada mistério deve conter uma animação de quatro segundos e uma reprodução. O comando também informa o nome, o tamanho e o SHA-256 do bundle.
 
 A instalação, a primeira abertura em modo avião, a reprodução em aparelho e os controles do Cofre real ficam na homologação Android. A cobertura da Liturgia e a revisão das citações dependem dos acervos aprovados.
+
+## Homologação física do candidato Android
+
+Use aparelho Android de teste autorizado e registros inteiramente fictícios. Faça instalação limpa e, em outro perfil descartável, atualização sobre o APK 2.0.0 (código 3) com o aplicativo e a assinatura existentes.
+
+- [ ] Validar ícone no launcher, splash e transição. Conferir Início, Ajustes, Exame, Confissão, Breviário, Liturgia, Orações e Terço com fonte do sistema ampliada, tela pequena e botão Voltar.
+- [ ] Primeira abertura em modo avião. Ler uma oração longa, consultar a Liturgia coberta e o Ofício, percorrer 20 cenas, confirmar imagem inteira na Ascensão e conferir versão estática com movimento reduzido.
+- [ ] Cofre em Android 11+ com bloqueio seguro. Testar credencial de tela, biometria forte onde houver, cancelamento, credencial incorreta, suspensão e bloqueio a partir do seletor de apps. Aparelho incompatível deve exibir a condição e manter registros inacessíveis.
+- [ ] Criar, editar, selecionar e recuperar intenções fictícias. Marcar e desmarcar pecados, criar anotação, pesquisar no fluxo de Confissão e preservar os dados fictícios ao atualizar o APK. Verificar que os registros não entram em armazenamento comum nem em backup.
+- [ ] Registrar confissão só após reautenticar e confirmar. Conferir que o ciclo e as intenções antigos não reaparecem ao voltar, reiniciar ou repetir a operação. Verificar no dispositivo a revogação da chave e a limpeza de artefatos do ciclo.

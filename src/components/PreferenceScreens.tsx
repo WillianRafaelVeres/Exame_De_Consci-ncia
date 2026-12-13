@@ -99,10 +99,10 @@ function ChoiceGroup<Value extends string | number>({
 
 function LifestylePreview() {
   const colors = useBrisaColors();
-  const { vault, status, generation } = useVault();
+  const { vault, status, generation, unavailableMessage } = useVault();
   if (!vault.available) return (
     <Text style={[styles.intro, { color: colors.textSecondary }]}>
-      As preferências de estilo de vida estarão disponíveis com o Cofre privado.
+      {unavailableMessage}
     </Text>
   );
   return generation
