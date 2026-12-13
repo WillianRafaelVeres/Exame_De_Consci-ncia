@@ -65,21 +65,40 @@ function exactNumbering(reference, parsed, witness, code) {
   const input = parsed.ranges.flatMap(({ start, end }) =>
     Array.from({ length: end.verse - start.verse + 1 }, (_, i) => [psalmChapter ?? start.chapter, start.verse + i]));
   const changes = new Map();
-  const add = (from, to) => {
+  const add = (from, ...to) => {
     const key = from.join(',');
     if (changes.has(key)) return false;
     changes.set(key, to);
     return true;
   };
   for (const note of notes) {
-    const atom = /^(\d+),(\d+) → (\d+),(\d+)$/.exec(note);
+    const atom = /^(\d+),(\d+) → (\d+),(\d+)(?: e (\d+),(\d+))?$/.exec(note);
     if (atom) {
-      const numbers = atom.slice(1).map(Number);
-      if (!add(numbers.slice(0, 2), numbers.slice(2))) return null;
+      const numbers = atom.slice(1, 5).map(Number);
+      const extra = atom[5] ? [[Number(atom[5]), Number(atom[6])]] : [];
+      if (extra.length && (extra[0][0] !== numbers[2] || extra[0][1] !== numbers[3] + 1)) return null;
+      if (!add(numbers.slice(0, 2), numbers.slice(2), ...extra)) return null;
       continue;
     }
     const prefix = reference + ' → ' + code + ' ';
-    const interval = note.startsWith(prefix) && /^(\d+),(\d+)-(\d+) é (\d+),(\d+)-(\d+) na Vulgata$/.exec(note.slice(prefix.length));
+    if (!note.startsWith(prefix)) return null;
+    const document = note.slice(prefix.length);
+    const chapter = /^o capítulo (\d+) é o (\d+) na Vulgata$/.exec(document);
+    if (chapter) {
+      const origin = Number(chapter[1]);
+      if (psalmChapter || input.some(([number]) => number !== origin)) return null;
+      for (const atom of input) if (!add(atom, [Number(chapter[2]), atom[1]])) return null;
+      continue;
+    }
+    const psalmSequence = psalmChapter && /^(\d+(?:\.\d+)+) é (\d+(?:\.\d+)+) na Vulgata$/.exec(document);
+    if (psalmSequence) {
+      const first = psalmSequence[1].split('.').map(Number);
+      const second = psalmSequence[2].split('.').map(Number);
+      if (first.length !== second.length) return null;
+      for (const [i, number] of first.entries()) if (!add([psalmChapter, number], [psalmChapter, second[i]])) return null;
+      continue;
+    }
+    const interval = /^(\d+),(\d+)-(\d+) é (\d+),(\d+)-(\d+) na Vulgata$/.exec(document);
     if (!interval) return null;
     const [fromChapter, first, last, toChapter, firstMapped, lastMapped] = interval.slice(1).map(Number);
     if (last < first || last - first !== lastMapped - firstMapped) return null;
@@ -89,7 +108,7 @@ function exactNumbering(reference, parsed, witness, code) {
   }
   const knownAtoms = new Set(input.map((atom) => atom.join(',')));
   if ([...changes.keys()].some((key) => !knownAtoms.has(key))) return null;
-  const mapped = input.map((atom) => changes.get(atom.join(',')) ?? atom);
+  const mapped = input.flatMap((atom) => changes.get(atom.join(',')) ?? [atom]);
   if (mapped.some(([chapter, number], i) => chapter < 1 || number < 1 ||
       (i && (chapter < mapped[i - 1][0] || chapter === mapped[i - 1][0] && number <= mapped[i - 1][1])))) return null;
   if (psalmChapter && mapped.some(([chapter]) => chapter !== psalmChapter)) return null;
@@ -110,13 +129,13 @@ function exactNumbering(reference, parsed, witness, code) {
 }
 
 function rejoinedVerse(parsed, id, psalmChapter) {
-  const match = /\.(\d+)\.(\d+)(a[b-d]+)$/.exec(id);
-  if (!match || match[3] !== 'abcd') return false;
-  const [, chapter, verse] = match;
+  const match = /\.(\d+)\.(\d+)(ab(?:c(?:d)?)?)$/.exec(id);
+  if (!match) return false;
+  const [, chapter, verse, parts] = match;
   const isVerse = (point) => (psalmChapter ?? point.chapter) === Number(chapter) && point.verse === Number(verse);
   return parsed.ranges.some(({ end }, i) => {
     const next = parsed.ranges[i + 1]?.start;
-    return next && isVerse(end) && isVerse(next) && end.parts === 'ab' && next.parts === 'cd';
+    return next && isVerse(end) && isVerse(next) && end.parts && next.parts && end.parts + next.parts === parts;
   });
 }
 
@@ -138,6 +157,13 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
     catholic: new Map(evidence.catholicEditions.map((row) => [row.id, row])),
   };
   const initial = validateForBundle(base, base.coverage);
+  const editorial = evidence.editorial;
+  const signals = new Set(editorial?.map(({ id }) => id.replace(/^Jó\./, 'Job.')) ?? []);
+  const findSignal = (witness) => witness.versiculos?.find(({ id }) => signals.has(id.replace(/^Jó\./, 'Job.')));
+  const pendingEditorial = new Set(['Gn.50.22', 'Mt.9.15', 'Sl.80.6']);
+  const requiresDecision = (date, witness) => Boolean(editorial && witness.versiculos?.some(({ id }) =>
+    pendingEditorial.has(id) || (date === '2027-08-02' && id === 'Nm.11.4') ||
+    (date === '2027-10-12' && id === 'Est.7.2')));
   const provenNotation = new Map(evidence.notation.map((row) =>
     [row.data + '/' + row.referencia_no_app, row.notacao_que_o_app_aceita]));
   assert.deepEqual(candidate.coverage, base.coverage);
@@ -200,6 +226,15 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
           omit('referência, papel ou formulário diverge do acervo');
           continue;
         }
+        if (requiresDecision(day.date, witness)) {
+          omit('decisão editorial pendente');
+          continue;
+        }
+        const signal = findSignal(witness);
+        if (signal) {
+          held.push({ ...record, verse: signal.id, reason: 'sinal de digitalização pendente de cotejo' });
+          continue;
+        }
         const parsed = combined?.[0] ?? parseReference(notation ?? target.reference);
         const code = witness.codigo_epub;
         const numbering = item.numbering && !combined && !notation ? exactNumbering(target.reference, parsed, witness, code) : null;
@@ -257,6 +292,11 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
     const host = base.days.find((day) => day.date === date)?.forms.find(({ id }) => id === form)?.readings[indice];
     const target = host?.relatedReferences?.find(({ label, reference }) => label === variante && reference === leitura.referencia);
     if (target?.paragraphs) continue;
+    const signal = findSignal(leitura);
+    if (signal || requiresDecision(date, leitura)) {
+      relatedHeld.push({ ...record, verse: signal?.id, reason: signal ? 'sinal de digitalização pendente de cotejo' : 'decisão editorial pendente' });
+      continue;
+    }
     const norm = leitura.confirmacao_normativa;
     const confirmedNorm = norm?.norma_romana?.local.includes('OLM1981') &&
       /^https:\/\/(?:espacoliturgicocnbb\.com\.br|diocese-sjc\.org\.br)\//.test(norm.confirmacao_brasileira?.local ?? '');
@@ -287,7 +327,8 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
       for (let chapter = start.chapter; chapter < end.chapter; chapter++) chaptersToVerify.add(code + '.' + chapter);
     }
   }
-  for (const row of evidence.alreadyIntegrated) {
+  const corrections = editorial ? [] : evidence.alreadyIntegrated;
+  for (const row of corrections) {
     const [book, chapter] = row.id.split('.');
     const code = sourceBookCodes.get(book === 'Job' ? 'Jó' : book);
     if (code && original.verses[row.id]) chaptersToVerify.add(code + '.' + chapter);
@@ -296,7 +337,7 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
   assert.equal(sha256, revision.epub_sha256, 'EPUB diferente do usado na entrega.');
   const corrected = [];
   const correctionsHeld = [];
-  for (const row of evidence.alreadyIntegrated) {
+  for (const row of corrections) {
     const proof = scanEvidence(row);
     const [book, chapter, verse] = row.id.split('.');
     const code = sourceBookCodes.get(book === 'Job' ? 'Jó' : book);
@@ -391,7 +432,7 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
     }
     for (const { id, value, proof } of selected) {
       original.verses[id] = value;
-      if (proof) (original.verseEvidence ??= {})[id] = proof;
+      if (proof) (original.verseEvidence ??= {})[id] ??= proof;
     }
     Object.assign(original.chapterEnds ??= {}, ends);
     if (combined || notation) delete target.referenceStatus;
@@ -417,13 +458,19 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
     }
   }
   return { initial, ...validateForBundle(base, base.coverage), sha256, counts, alternatives, imported, held, corrected, correctionsHeld, relatedHeld,
+    editorialSignals: signals.size,
     complementVariantsPending: [...complementVariantsPending, ...held.filter((entry) => entry.variant && entry.complement)] };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [folder, complement, epub, olderReview, lotReview, printReview, facsimilePath, ...flags] = process.argv.slice(2);
+  const checklist = flags.indexOf('--checklist');
+  const editorial = checklist < 0 ? undefined : read(flags.splice(checklist, 2)[1]);
+  if (editorial !== undefined) assert.ok(Array.isArray(editorial) && editorial.length > 0 &&
+    editorial.every(({ id, tipos }) => verseKey.test(id.replace(/^Jó\./, 'Job.')) && Array.isArray(tipos) && tipos.length > 0),
+    'Lista editorial de sinais inválida.');
   assert.ok(folder && complement && epub && olderReview && lotReview && printReview && facsimilePath && flags.every((flag) => flag === '--write' || flag === '--natal'),
-    'Uso: node tools/liturgy/merge-liturgy-revision-2.mjs REVISAO COMPLEMENTO EPUB REVISAO_ANTERIOR ACHADOS_LOTE2 CONFERIR_NO_IMPRESSO FACSIMILE [--natal] [--write]');
+    'Uso: node tools/liturgy/merge-liturgy-revision-2.mjs REVISAO COMPLEMENTO EPUB REVISAO_ANTERIOR ACHADOS_LOTE2 CONFERIR_NO_IMPRESSO FACSIMILE [--checklist SINAIS] [--natal] [--write]');
   const path = new URL('../../src/liturgy/data.json', import.meta.url);
   const catalog = read(path);
   const reviews = [...read(olderReview).filter(({ bloqueia, classe }) => bloqueia || classe === 'sobra'),
@@ -431,6 +478,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   assert.ok(reviews.length && reviews.every(({ codigo, capitulo, versiculo }) =>
     codigo && Number.isInteger(capitulo) && Number.isInteger(versiculo)), 'Mapa de revisão inválido.');
   const evidence = {
+    editorial,
     alreadyIntegrated: read(resolve(folder, 'app/correcoes_textos_ja_integrados.json')),
     facsimiles: read(facsimilePath),
     notation: read(resolve(folder, 'app/referencias_rejeitadas_pelo_app.json')),
