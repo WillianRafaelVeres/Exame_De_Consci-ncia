@@ -53,14 +53,14 @@ export default function LiturgyScreen() {
           style={styles.date}
         >
           <Text style={[styles.dateLabel, { color: colors.textPrimary }]}>
-            {fullDate.replace(', ', ',\n').replace(/^./, (first) => first.toUpperCase())}
+            {fullDate.replace(/^./, (first) => first.toUpperCase())}
           </Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Próximo dia" onPress={() => shiftDate(1)} style={styles.arrow}>
           <Feather name="chevron-right" color={colors.accent} size={22} />
         </Pressable>
       </View>
-      <ScrollView key={date} style={styles.scroll} contentContainerStyle={styles.content}>
+      <ScrollView testID="brisa-liturgy-body" key={date} style={styles.scroll} contentContainerStyle={styles.content}>
         {query.status === 'dia' ? <DayReadings day={query.day} /> : <Unavailable query={query} />}
       </ScrollView>
     </SafeAreaView>
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   dateRow: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 8 },
   arrow: { width: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  date: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 4 },
+  date: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center', paddingVertical: 5, paddingHorizontal: 4 },
   dateLabel: { textAlign: 'center', fontFamily: typography.semibold, fontSize: 17 },
   scroll: { flex: 1 },
   content: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24, gap: 12 },

@@ -1,7 +1,7 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../src/components/Header';
 import { useVault } from '../../src/context/VaultAuthContext';
@@ -28,7 +28,7 @@ export default function ConfessionScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header title="Preparar confissão" onBack={goBack} />
-      <View style={styles.column}>
+      <ScrollView style={styles.body} showsVerticalScrollIndicator={false} contentContainerStyle={styles.column}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Iniciar exame para a confissão"
@@ -100,12 +100,13 @@ export default function ConfessionScreen() {
             {unavailableMessage}
           </Text>}
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  body: { flex: 1 },
   screen: { flex: 1 },
   column: {
     width: '100%',

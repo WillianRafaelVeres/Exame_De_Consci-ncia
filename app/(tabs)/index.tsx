@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Href, useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,13 +14,13 @@ import { localTodayISO } from '../../src/breviario/ui/format';
 
 type Icon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-const destinations: { title: string; icon: Icon; path?: Href }[] = [
+const destinations: { title: string; short?: string; icon: Icon; path?: Href }[] = [
   { title: 'Início', icon: 'home-variant-outline' },
   { title: 'Exame', icon: 'cross', path: '/(tabs)/exam' },
   { title: 'Terço', icon: 'circle-multiple-outline', path: '/(tabs)/rosary-groups' },
-  { title: 'Orações', icon: 'hands-pray', path: '/(tabs)/prayers' },
-  { title: 'Breviário', icon: 'book-cross', path: '/(tabs)/breviario' },
-  { title: 'Liturgia', icon: 'book-open-variant-outline', path: '/(tabs)/liturgy' },
+  { title: 'Orações', short: 'Preces', icon: 'hands-pray', path: '/(tabs)/prayers' },
+  { title: 'Breviário', short: 'Ofício', icon: 'book-cross', path: '/(tabs)/breviario' },
+  { title: 'Liturgia', short: 'Missa', icon: 'book-open-variant-outline', path: '/(tabs)/liturgy' },
 ];
 
 function hourForClock(date: Date): HourIndex {
@@ -41,6 +41,8 @@ export default function HomeScreen() {
   const paper = useBrisaAppearance() === 'paper';
   const { width, height, fontScale } = useWindowDimensions();
   const { vault, generation } = useVault();
+  const [barWidth, setBarWidth] = useState(width);
+  const compactTabs = barWidth / fontScale < 300;
   const [now, setNow] = useState(() => new Date());
   const today = localTodayISO(now);
   const [completion, setCompletion] = useState<{ generation: number; date: string } | null>(null);
@@ -69,7 +71,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.content, compact && styles.compactContent]}>
+      <ScrollView style={styles.body} contentContainerStyle={[styles.content, compact && styles.compactContent]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <BrandMark />
           <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/(tabs)/settings')} style={[styles.round, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -112,10 +114,10 @@ export default function HomeScreen() {
           <View style={[styles.separator, { backgroundColor: colors.cardBorder }]} />
           <Access title="Cofre privado" icon="lock-outline" onPress={() => router.push('/(tabs)/sins')} />
         </View>
-      </View>
+      </ScrollView>
 
-      <View style={[styles.bar, { backgroundColor: colors.cardElevated, borderColor: colors.cardBorder }]}>
-        {destinations.map(({ title, icon, path }) => (
+      <View onLayout={({ nativeEvent }) => setBarWidth(nativeEvent.layout.width)} style={[styles.bar, { backgroundColor: colors.cardElevated, borderColor: colors.cardBorder }]}>
+        {destinations.map(({ title, short, icon, path }) => (
           <Pressable
             key={title}
             accessibilityRole="tab"
@@ -127,7 +129,7 @@ export default function HomeScreen() {
             {title === 'Terço'
               ? <RosaryIcon size={21} color={colors.textSecondary} />
               : <MaterialCommunityIcons name={icon} size={21} color={path ? colors.textSecondary : colors.accent} />}
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.15} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabLabel, { color: path ? colors.textSecondary : colors.accent }]}>{title}</Text>
+            <Text testID="brisa-tab-label" numberOfLines={1} maxFontSizeMultiplier={1.1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.tabLabel, { color: path ? colors.textSecondary : colors.accent }]}>{compactTabs ? short ?? title : title}</Text>
           </Pressable>
         ))}
       </View>
@@ -168,10 +170,11 @@ function Access({ title, subtitle, icon, onPress }: { title: string; subtitle?: 
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { width: '100%', maxWidth: 650, alignSelf: 'center', flex: 1, paddingHorizontal: 16, paddingVertical: 10, gap: 14, justifyContent: 'space-between' },
+  body: { flex: 1 },
+  content: { width: '100%', maxWidth: 650, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
   compactContent: { gap: 7, paddingVertical: 5 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  round: { minWidth: 48, minHeight: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  round: { flexShrink: 0, minWidth: 48, minHeight: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   heroWrap: { borderRadius: 24, overflow: 'hidden', flexGrow: 1 },
   hero: { padding: 20, flexGrow: 1, justifyContent: 'center', gap: 7 },
   heroCompact: { padding: 12, gap: 4 },

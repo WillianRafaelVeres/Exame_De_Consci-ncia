@@ -97,7 +97,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
   const [position, setPosition] = useState(first);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [completed, setCompleted] = useState(false);
-  const { vault, status, generation } = useVault();
+  const { vault, status, generation, unavailableMessage } = useVault();
   const [recorded, setRecorded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -278,6 +278,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
         </View>
 
         <Animated.ScrollView
+          testID="brisa-exam-body"
           ref={scroll}
           style={[styles.scroll, { opacity }]}
           contentContainerStyle={styles.content}
@@ -292,7 +293,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
               <Text accessibilityRole="header" style={styles.title}>Oração inicial</Text>
               <Text style={styles.secondary}>{daily ? 'Um olhar sincero sobre o dia.' : 'Reveja sua vida desde a última confissão.'}</Text>
               {!protectedMode && <Text style={styles.preview}>
-                {vault.available ? 'Modo leitura. Abra o Cofre para fazer anotações.' : 'Modo leitura. O Cofre está indisponível nesta versão.'}
+                {vault.available ? 'Modo leitura. Abra o Cofre para fazer anotações.' : unavailableMessage}
               </Text>}
               <View style={styles.readingCard}><ReadingText prayer>{openingPrayer}</ReadingText></View>
             </>
@@ -469,8 +470,8 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   frame: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
   track: { height: 5, borderRadius: 4, backgroundColor: colors.cardBorder, marginVertical: 12, marginHorizontal: 20, overflow: 'hidden' },
   progress: { height: '100%', borderRadius: 4, backgroundColor: colors.accent },
-  scroll: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 11, paddingBottom: 22, gap: 12 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  content: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 9, gap: 12 },
   title: { fontSize: 28, fontFamily: typography.bold, color: colors.textPrimary },
   subtitle: { fontSize: 18, fontFamily: typography.semibold, color: colors.textPrimary },
   secondary: { fontSize: 15, fontFamily: typography.interface, color: colors.textSecondary },
@@ -499,6 +500,6 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   footer: { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.background },
   action: { borderRadius: 16, overflow: 'hidden' },
   pressed: { opacity: 0.75 },
-  actionFill: { minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, paddingHorizontal: 17 },
+  actionFill: { minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 9, paddingHorizontal: 15 },
   actionLabel: { flex: 1, color: colors.textPrimary, fontFamily: typography.bold, fontSize: 16 },
 });

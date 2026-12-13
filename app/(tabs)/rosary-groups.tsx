@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { rosaryMysteries } from '../../src/content/rosary';
 import { Header } from '../../src/components/Header';
@@ -38,7 +38,7 @@ export default function RosaryGroupsScreen() {
           else router.replace('/');
         }}
       />
-      <View style={styles.content}>
+      <ScrollView style={styles.body} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.top}>
           <Text style={[styles.date, { color: colors.textSecondary }]}>{dateLine.charAt(0).toUpperCase() + dateLine.slice(1)}</Text>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Mistérios</Text>
@@ -47,6 +47,7 @@ export default function RosaryGroupsScreen() {
           <Pressable
             key={group}
             accessibilityRole="button"
+            accessibilityLabel={mysteryLabels[group] + ' · ' + mysteryDays(group, rosaryGroups) + (group === today ? ' · Hoje' : '')}
             style={[styles.row, { backgroundColor: group === today ? colors.cardSoft : colors.card, borderColor: group === today ? colors.accent : colors.cardBorder }]}
             onPress={() => router.push({ pathname: '/(tabs)/rosary', params: { group } })}
           >
@@ -70,12 +71,13 @@ export default function RosaryGroupsScreen() {
           </View>
           <Feather name="arrow-right" size={22} color={colors.accent} />
         </Pressable>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  body: { flex: 1 },
   content: { width: '100%', maxWidth: 650, alignSelf: 'center', padding: 12, gap: 7 },
   screen: { flex: 1 },
   top: { alignItems: 'center', gap: 2, marginBottom: 6 },

@@ -3,18 +3,19 @@ import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpaci
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { Header } from '../../src/components/Header';
+import { useBrisaColors } from '../../src/services/brisaPreferences';
 import { theme } from '../../src/constants/theme';
-import { HOUR_NAMES_PT, statusSummary, type Day, type HourIndex, type OfficeHour } from '../../src/breviario';
+import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useOffice } from '../../src/breviario/ui/hooks';
 import { OfficeBlock } from '../../src/breviario/ui/OfficeBlock';
 import { splitCompletasExam } from '../../src/breviario/completasExam';
 import { typography } from '../../src/constants/typography';
-import { breviarioColors } from '../../src/breviario/ui/colors';
+import { useOfficeColors } from '../../src/breviario/ui/colors';
 import {
   FONT_SCALE_MAX,
   FONT_SCALE_MIN,
   useBreviarioPrefs,
-  type ReadingMode,
 } from '../../src/breviario/ui/prefs';
 import { LanguagePicker } from '../../src/breviario/ui/LanguagePicker';
 import { addDays, formatLongDate, localTodayISO, parseOfficeDate, titleOf } from '../../src/breviario/ui/format';
@@ -22,14 +23,15 @@ import { learningNotes, SECTIONS } from '../../src/breviario/learn';
 import { SectionNote } from '../../src/breviario/ui/Learn';
 import { isPrayed, usePrayedHours } from '../../src/breviario/ui/progress';
 
-const HELP_COLOR = '#C8B5E1';
-
 function parseHour(v: string | undefined): HourIndex {
   const n = Number(v);
   return (Number.isInteger(n) && n >= 0 && n <= 7 ? n : 1) as HourIndex;
 }
 
 export default function HoraScreen() {
+  const colors = useBrisaColors();
+  const officeColors = useOfficeColors();
+  const styles = makeStyles(colors, officeColors);
   const router = useRouter();
   const params = useLocalSearchParams<{ data?: string; hora?: string; retomar?: string }>();
   const date = parseOfficeDate(params.data) ?? localTodayISO();
@@ -77,26 +79,18 @@ export default function HoraScreen() {
   }, [params.retomar, examSection]));
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+      <Header
+        title={HOUR_NAMES_PT[hour]}
+        onBack={() => router.canGoBack() ? router.back() : openHours()}
+        rightLabel="Horas do dia"
+        rightIcon={<Feather name="clock" size={20} color={colors.accent} />}
+        onRightPress={openHours}
+      />
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.canGoBack() ? router.back() : openHours()}
-          style={styles.headerButton}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel="Voltar"
-        >
-          <Feather name="arrow-left" size={22} color={theme.colors.textPrimary} />
-        </TouchableOpacity>
         <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>{HOUR_NAMES_PT[hour]}</Text>
-          <Text style={styles.headerSub}>
-            {formatLongDate(date)}
-          </Text>
+          <Text style={styles.headerDate}>{formatLongDate(date)}</Text>
           <Text style={styles.headerSub}>Ofício: edição de 1962</Text>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Horas do dia" onPress={openHours} style={styles.hoursLink}>
-            <Text style={styles.hoursLinkText}>Horas do dia</Text>
-          </TouchableOpacity>
         </View>
         <TouchableOpacity
           onPress={() => setPrefs({ learn: !prefs.learn })}
@@ -106,15 +100,15 @@ export default function HoraScreen() {
           accessibilityState={{ expanded: prefs.learn }}
           aria-expanded={prefs.learn}
         >
-          <Feather name="help-circle" size={23} color={prefs.learn ? HELP_COLOR : theme.colors.textPrimary} />
+          <Feather name="help-circle" size={23} color={prefs.learn ? officeColors.latin : colors.textPrimary} />
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setShowSettings((s) => !s)}
           style={styles.headerButton}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
           accessibilityLabel="Opções de leitura"
         >
-          <Feather name="type" size={21} color={showSettings ? theme.colors.accent : theme.colors.textPrimary} />
+          <Feather name="type" size={21} color={showSettings ? colors.accent : colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -147,8 +141,8 @@ export default function HoraScreen() {
             <Switch
               value={prefs.markDrafts}
               onValueChange={(v) => setPrefs({ markDrafts: v })}
-              trackColor={{ true: theme.colors.accentDark, false: theme.colors.cardSoft }}
-              thumbColor={prefs.markDrafts ? theme.colors.accent : theme.colors.textMuted}
+              trackColor={{ true: colors.accentDark, false: colors.cardSoft }}
+              thumbColor={prefs.markDrafts ? colors.accent : colors.textMuted}
             />
           </View>
         </View>
@@ -156,7 +150,7 @@ export default function HoraScreen() {
 
       {result.state === 'loading' && (
         <View style={styles.center}>
-          <ActivityIndicator color={theme.colors.accent} />
+          <ActivityIndicator color={colors.accent} />
         </View>
       )}
       {(result.state === 'error' || result.state === 'unavailable') && (
@@ -176,13 +170,10 @@ export default function HoraScreen() {
       )}
       {result.state === 'ready' && (
         // Uma hora tem no máximo ~20 blocos (Matinas): desenha tudo de uma vez, sem virtualização.
-        <ScrollView ref={scroll} key={`${date}-${hour}-${scrollRevision}`} contentContainerStyle={styles.list}>
+        <ScrollView testID="brisa-office-body" ref={scroll} key={`${date}-${hour}-${scrollRevision}`} contentContainerStyle={styles.list}>
           <OfficeHeader
             day={result.data.day}
-            office={result.data.office}
             hour={hour}
-            mode={prefs.mode}
-            markDrafts={prefs.markDrafts}
             onInfo={() => router.push('/breviario/creditos')}
           />
           {result.data.office.blocks.map((b, i) => {
@@ -205,7 +196,7 @@ export default function HoraScreen() {
                       style={styles.examButton}
                     >
                       <Text style={styles.examButtonText}>Iniciar exame</Text>
-                      <Feather name="arrow-right" size={20} color={theme.colors.accent} />
+                      <Feather name="arrow-right" size={20} color={colors.accent} />
                     </TouchableOpacity>
                     <View onLayout={(event) => {
                       const { y } = event.nativeEvent.layout;
@@ -236,7 +227,7 @@ export default function HoraScreen() {
             <Feather
               name={prayed ? 'check-circle' : 'circle'}
               size={20}
-              color={prayed ? theme.colors.background : theme.colors.accent}
+              color={prayed ? colors.background : colors.accent}
             />
             <Text style={[styles.prayedText, prayed && styles.prayedTextOn]}>
               {prayed ? `${HOUR_NAMES_PT[hour]} rezada` : `Marcar ${HOUR_NAMES_PT[hour]} como rezada`}
@@ -244,12 +235,12 @@ export default function HoraScreen() {
           </TouchableOpacity>
           <View style={styles.navRow}>
             <TouchableOpacity style={styles.navButton} onPress={prev}>
-              <Feather name="chevron-left" size={18} color={theme.colors.accent} />
+              <Feather name="chevron-left" size={18} color={colors.accent} />
               <Text style={styles.navText}>{HOUR_NAMES_PT[hour === 0 ? 7 : hour - 1]}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.navButton} onPress={next}>
               <Text style={styles.navText}>{HOUR_NAMES_PT[hour === 7 ? 0 : hour + 1]}</Text>
-              <Feather name="chevron-right" size={18} color={theme.colors.accent} />
+              <Feather name="chevron-right" size={18} color={colors.accent} />
             </TouchableOpacity>
           </View>
           {prefs.learn && (
@@ -259,7 +250,7 @@ export default function HoraScreen() {
               style={styles.guideLink}
             >
               <Text style={styles.guideText}>Guia completo do Breviário</Text>
-              <Feather name="chevron-right" size={16} color={HELP_COLOR} />
+              <Feather name="chevron-right" size={16} color={officeColors.latin} />
             </TouchableOpacity>
           )}
         </ScrollView>
@@ -268,29 +259,13 @@ export default function HoraScreen() {
   );
 }
 
-function OfficeHeader({
-  day,
-  office,
-  hour,
-  mode,
-  markDrafts,
-  onInfo,
-}: {
-  day: Day;
-  office: OfficeHour;
-  hour: HourIndex;
-  mode: ReadingMode;
-  markDrafts: boolean;
-  onInfo: () => void;
-}) {
+function OfficeHeader({ day, hour, onInfo }: { day: Day; hour: HourIndex; onInfo: () => void }) {
+  const colors = useBrisaColors();
+  const officeColors = useOfficeColors();
+  const styles = makeStyles(colors, officeColors);
   const vespersOfNext = hour === 6 && day.vespers.kind === 'first';
   const celebration = vespersOfNext ? day.vespers : day;
   const comms = hour === 6 ? day.vespers.commemorations : hour === 1 ? day.commemorations : [];
-  const summary = useMemo(() => statusSummary(office), [office]);
-  const total = summary.t + summary.r + summary.a + summary.l + summary.m + summary.e;
-  const draftPct = total ? Math.round((100 * summary.r) / total) : 0;
-  const unreviewed = summary.t + summary.r;
-
   return (
     <View>
       <View style={styles.celebration}>
@@ -302,39 +277,30 @@ function OfficeHeader({
           </Text>
         ))}
       </View>
-      {mode !== 'la' && unreviewed > 0 && (
-        <TouchableOpacity style={styles.review} onPress={onInfo} activeOpacity={0.8}>
-          <Feather name="edit-3" size={15} color={theme.colors.warning} />
-          <Text style={styles.reviewText}>
-            Tradução em revisão.
-            {draftPct > 0
-              ? ` ${draftPct < 1 ? 'Menos de 1' : draftPct}% desta hora é rascunho de tradução feito por IA${markDrafts ? ', marcado na margem' : ''}.`
-              : ''}{' '}
-            O texto oficial é o latim.
-          </Text>
-        </TouchableOpacity>
-      )}
+      <TouchableOpacity accessibilityRole="link" onPress={onInfo} style={styles.creditsLink}>
+        <Feather name="info" size={16} color={colors.accent} />
+        <Text style={styles.hoursLinkText}>Sobre os textos e créditos</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>, officeColors: ReturnType<typeof useOfficeColors>) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.sm,
+    gap: 4,
     paddingHorizontal: theme.spacing.md,
-    paddingTop: theme.spacing.sm,
-    paddingBottom: theme.spacing.sm,
+    paddingVertical: 3,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.cardBorder,
+    borderBottomColor: colors.cardBorder,
   },
-  headerButton: { padding: theme.spacing.xs, borderRadius: 10 },
+  headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   helpButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   learnOn: { backgroundColor: 'rgba(200,181,225,0.14)' },
   guideLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: 8 },
-  guideText: { color: HELP_COLOR, fontFamily: typography.semibold, fontSize: 14, flexShrink: 1 },
+  guideText: { color: officeColors.latin, fontFamily: typography.semibold, fontSize: 14, flexShrink: 1 },
   prayedButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -344,48 +310,47 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.accentDark,
+    borderColor: colors.accentDark,
   },
-  prayedButtonOn: { backgroundColor: theme.colors.accent, borderColor: theme.colors.accent },
-  prayedText: { color: theme.colors.accent, fontWeight: '800', fontSize: theme.fontSize.md },
-  prayedTextOn: { color: theme.colors.background },
-  headerText: { flex: 1 },
-  headerTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.lg, fontWeight: '800' },
-  headerSub: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginTop: 1 },
-  hoursLink: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
-  hoursLinkText: { color: theme.colors.accent, fontFamily: typography.semibold, fontSize: 14 },
+  prayedButtonOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  prayedText: { color: colors.accent, fontWeight: '800', fontSize: theme.fontSize.md },
+  prayedTextOn: { color: colors.background },
+  headerText: { flex: 1, minWidth: 0 },
+  headerDate: { color: colors.textPrimary, fontSize: 15, fontFamily: typography.semibold },
+  headerSub: { color: colors.textMuted, fontSize: theme.fontSize.sm, marginTop: 1 },
+  hoursLinkText: { color: colors.accent, fontFamily: typography.semibold, fontSize: 14 },
   settings: {
-    backgroundColor: theme.colors.backgroundAlt,
+    backgroundColor: colors.backgroundAlt,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.cardBorder,
+    borderBottomColor: colors.cardBorder,
     padding: theme.spacing.md,
     gap: theme.spacing.md,
   },
   settingsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  settingsLabel: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, flex: 1 },
+  settingsLabel: { color: colors.textSecondary, fontSize: theme.fontSize.sm, flex: 1 },
   fontButtons: { flexDirection: 'row', gap: theme.spacing.sm },
   fontButton: {
     minWidth: 46,
     height: 38,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    backgroundColor: theme.colors.card,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fontButtonText: { color: theme.colors.textPrimary, fontWeight: '800', fontSize: 14 },
+  fontButtonText: { color: colors.textPrimary, fontWeight: '800', fontSize: 14 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg, gap: theme.spacing.md },
-  message: { color: theme.colors.textSecondary, fontSize: theme.fontSize.md, textAlign: 'center', lineHeight: 22 },
+  message: { color: colors.textSecondary, fontSize: theme.fontSize.md, textAlign: 'center', lineHeight: 22 },
   retryButton: {
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: 10,
   },
-  retryText: { color: theme.colors.background, fontWeight: '800' },
+  retryText: { color: colors.background, fontWeight: '800' },
   list: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl },
-  sectionTitle: { color: theme.colors.textPrimary, fontFamily: typography.bold, fontSize: 20, paddingTop: 12 },
+  sectionTitle: { color: colors.textPrimary, fontFamily: typography.bold, fontSize: 20, paddingTop: 12 },
   examButton: {
     minHeight: 48,
     flexDirection: 'row',
@@ -396,39 +361,29 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 10,
     borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.purple,
+    backgroundColor: colors.purple,
   },
-  examButtonText: { color: theme.colors.textPrimary, fontFamily: typography.semibold, fontSize: 16, flexShrink: 1 },
+  examButtonText: { color: colors.textPrimary, fontFamily: typography.semibold, fontSize: 16, flexShrink: 1 },
   celebration: { paddingTop: theme.spacing.md, paddingBottom: theme.spacing.sm },
   celebrationKicker: {
-    color: breviarioColors.rubric,
+    color: officeColors.rubric,
     fontSize: theme.fontSize.xs,
     fontWeight: '800',
     letterSpacing: 1,
     textTransform: 'uppercase',
     marginBottom: 2,
   },
-  celebrationTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800', lineHeight: 22 },
-  celebrationComm: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, marginTop: 2 },
-  review: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'flex-start',
-    backgroundColor: 'rgba(201,146,76,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(201,146,76,0.3)',
-    borderRadius: theme.radius.md,
-    padding: 10,
-    marginBottom: theme.spacing.xs,
-  },
-  reviewText: { flex: 1, color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 18 },
+  celebrationTitle: { color: colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800', lineHeight: 22 },
+  celebrationComm: { color: colors.textSecondary, fontSize: theme.fontSize.sm, marginTop: 2 },
+  creditsLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 7 },
   navRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
     marginTop: theme.spacing.lg,
     gap: theme.spacing.sm,
   },
   navButton: {
+    minHeight: 48, maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -436,8 +391,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    backgroundColor: theme.colors.card,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
   },
-  navText: { color: theme.colors.accent, fontWeight: '800', fontSize: theme.fontSize.sm },
+  navText: { flexShrink: 1, color: colors.accent, fontWeight: '800', fontSize: theme.fontSize.sm },
 });

@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, AppState, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -56,6 +56,8 @@ function hourForClock(d: Date): HourIndex {
 
 export default function BreviarioScreen() {
   const router = useRouter();
+  const { width, fontScale } = useWindowDimensions();
+  const singleColumn = width < 365 || width / fontScale < 360;
   const colors = useBrisaColors();
   const appearance = useBrisaAppearance();
   const styles = useMemo(() => makeStyles(colors, appearance === 'paper'), [colors, appearance]);
@@ -139,7 +141,7 @@ export default function BreviarioScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.scrollContent}>
+      <ScrollView testID="brisa-hours-body" style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         {preferencesReady && (preferences.calendar === 'current'
           ? <CurrentCalendarCard result={queryCurrentCalendar(date)} styles={styles} />
           : day && <LegacyCalendarCard day={day} styles={styles} />)}
@@ -182,7 +184,7 @@ export default function BreviarioScreen() {
             <Text style={styles.officeLabel}>Ofício: edição de 1962</Text>
             <HoursProgress count={countPrayed(prayedMask)} styles={styles} />
             <View style={styles.readingTools}>
-              <View style={styles.languageBar}><LanguagePicker showLabel /></View>
+              <View style={[styles.languageBar, singleColumn && styles.fullLanguageBar]}><LanguagePicker showLabel /></View>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel="Como rezar o Breviário"
@@ -212,7 +214,7 @@ export default function BreviarioScreen() {
               return (
                 <TouchableOpacity
                   key={name}
-                  style={[styles.hourCard, active && styles.hourCardActive]}
+                  style={[styles.hourCard, singleColumn && styles.fullHourCard, active && styles.hourCardActive]}
                   onPress={() => openHour(hour)}
                   activeOpacity={0.78}
                   accessibilityRole="button"
@@ -226,7 +228,7 @@ export default function BreviarioScreen() {
                       <Text style={styles.hourTitle}>{name}</Text>
                       {active && <Text style={styles.nowPill}>Agora</Text>}
                     </View>
-                    <Text style={styles.hourSub} numberOfLines={2}>
+                    <Text style={styles.hourSub}>
                       {sub}
                     </Text>
                   </View>
@@ -242,7 +244,7 @@ export default function BreviarioScreen() {
             </View>
           </>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -406,7 +408,7 @@ function Notice({
 const makeStyles = (colors: ReturnType<typeof useBrisaColors>, paper: boolean) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  readingTools: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, marginTop: 12, marginBottom: 14 },
+  readingTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 2, marginTop: 8, marginBottom: 8 },
   dateBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -414,12 +416,13 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>, paper: boolean) =
     maxWidth: 680,
     alignSelf: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 3,
   },
   dateArrow: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  dateCenter: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4 },
+  dateCenter: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 5, paddingHorizontal: 4 },
   dateText: { color: colors.textPrimary, fontSize: 18, fontFamily: typography.semibold, textAlign: 'center' },
   languageBar: { flex: 1, minWidth: 0 },
+  fullLanguageBar: { flexBasis: '100%' },
   dateHint: { color: colors.textMuted, fontSize: theme.fontSize.xs, marginTop: 2 },
   dateHintAction: { color: colors.accent, fontWeight: '700' },
   scroll: { flex: 1 },
@@ -470,6 +473,7 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>, paper: boolean) =
     padding: 12,
     marginBottom: theme.spacing.sm,
   },
+  fullHourCard: { width: '100%', marginBottom: 2 },
   hourCardActive: { borderColor: colors.purpleSoft, backgroundColor: paper ? colors.cardSoft : '#40324D' },
   hourIcon: {
     width: 44,

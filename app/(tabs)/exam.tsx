@@ -1,11 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../../src/constants/theme';
-import { Header } from '../../src/components/Header';
 import { useBrisaColors, useBrisaAppearance } from '../../src/services/brisaPreferences';
 
 export default function ExamTabScreen() {
@@ -13,10 +12,11 @@ export default function ExamTabScreen() {
   const styles = makeStyles(colors);
   const paper = useBrisaAppearance() === 'paper';
   const router = useRouter();
+  const { width, fontScale } = useWindowDimensions();
+  const stackedCards = width / fontScale < 420;
   return (
-    <SafeAreaView style={styles.container}>
-      <Header title="Exame" onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
-      <View style={styles.content}>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
+      <ScrollView style={styles.body} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <LinearGradient
           colors={paper ? [colors.cardSoft, colors.card] : ['#554362', '#74607F']}
           start={{ x: 0, y: 0 }}
@@ -56,42 +56,48 @@ export default function ExamTabScreen() {
 
         <View style={styles.grid}>
           <ExamInfoCard
+            stacked={stackedCards}
             icon="list"
             title="Mandamentos"
             subtitle="Estudar os 10 mandamentos"
             onPress={() => router.push('/(tabs)/guide?section=commandments')}
           />
           <ExamInfoCard
+            stacked={stackedCards}
             icon="heart"
             title="Capitais"
             subtitle="Pecados e virtudes"
             onPress={() => router.push('/(tabs)/guide?section=capital-sins')}
           />
           <ExamInfoCard
+            stacked={stackedCards}
             icon="briefcase"
             title="Estado de Vida"
             subtitle="Deveres concretos"
             onPress={() => router.push('/(tabs)/guide?section=state-life')}
           />
           <ExamInfoCard
+            stacked={stackedCards}
             icon="book-open"
             title="Guia Espiritual"
             subtitle="Conteúdo completo"
             onPress={() => router.push('/(tabs)/guide')}
           />
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 function ExamInfoCard({
   icon,
+  stacked,
   title,
   subtitle,
   onPress,
 }: {
   icon: React.ComponentProps<typeof Feather>['name'];
+  stacked: boolean;
   title: string;
   subtitle: string;
   onPress: () => void;
@@ -99,7 +105,7 @@ function ExamInfoCard({
   const colors = useBrisaColors();
   const styles = makeStyles(colors);
   return (
-    <TouchableOpacity style={styles.infoCard} onPress={onPress} activeOpacity={0.76}>
+    <TouchableOpacity style={[styles.infoCard, stacked && styles.stackedCard]} onPress={onPress} activeOpacity={0.76}>
       {icon === 'heart' ? (
         <MaterialCommunityIcons
           name="heart-outline"
@@ -109,7 +115,7 @@ function ExamInfoCard({
       ) : (
         <Feather name={icon} size={22} color={colors.accent} />
       )}
-      <View>
+      <View style={styles.cardCopy}>
         <Text style={styles.infoTitle}>{title}</Text>
         <Text style={styles.infoSub}>{subtitle}</Text>
       </View>
@@ -118,6 +124,7 @@ function ExamInfoCard({
 }
 
 const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
+  body: { flex: 1 },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -137,14 +144,13 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     backgroundColor: colors.background,
   },
   content: {
-    width: '100%', maxWidth: 650, alignSelf: 'center', flex: 1,
-    padding: theme.spacing.md, gap: theme.spacing.sm,
+    width: '100%', maxWidth: 650, alignSelf: 'center',
+    paddingHorizontal: 16, paddingVertical: 8, gap: 7,
   },
   primaryCard: {
     borderRadius: theme.radius.xl,
     padding: theme.spacing.md,
-    justifyContent: 'flex-end',
-    borderWidth: 1,
+        borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.18)',
 
   },
@@ -155,7 +161,7 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     fontWeight: '800',
   },
   primaryText: {
-    color: 'rgba(237,225,206,0.86)',
+    color: colors.textPrimary,
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
     marginTop: theme.spacing.xs,
@@ -191,6 +197,8 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     padding: theme.spacing.md,
     justifyContent: 'space-between',
   },
+  stackedCard: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 10, minHeight: 47, paddingVertical: 5 },
+  cardCopy: { flexShrink: 1, minWidth: 0 },
   infoTitle: {
     color: colors.textPrimary,
     fontSize: theme.fontSize.md,
@@ -200,6 +208,6 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     lineHeight: 16,
-    marginTop: 4,
+    marginTop: 1,
   },
 });

@@ -75,9 +75,9 @@ export function Button({
 
 const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   base: {
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.lg,
-    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: theme.radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 50,
@@ -105,7 +105,7 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     fontSize: theme.fontSize.md,
     fontFamily: typography.semibold,
     textAlign: 'center',
-    letterSpacing: 0.3,
+    flexShrink: 1,
   },
   primaryText: {
     color: colors.onAccent,

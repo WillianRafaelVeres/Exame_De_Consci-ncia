@@ -97,8 +97,16 @@ console.log('OK: todas as 61 versões de orações estão no JavaScript de distr
 const startup = checkAsset('assets/brand/elias-horeb.webp', 'webp');
 assert.ok(readAnimation(startup, 'Abertura de Elias').frames > 1);
 checkAsset('assets/breviario/breviario.db', 'db');
-checkAsset('node_modules/@expo-google-fonts/almendra/400Regular/Almendra_400Regular.ttf', 'ttf');
+const config = JSON.parse(readFileSync(resolve(root, 'app.json'), 'utf8'));
+const [, fontPlugin] = config.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-font');
+const fontAliases = fontPlugin.android.fonts.map(({ fontFamily, fontDefinitions }) => {
+  assert.equal(fontDefinitions.length, 1);
+  checkAsset(fontDefinitions[0].path, 'ttf');
+  return fontFamily;
+});
+assert.deepEqual(fontAliases.sort(), ['Almendra', 'Lora', 'LoraSemiBold', 'PlusJakartaSans', 'PlusJakartaSansBold', 'PlusJakartaSansSemiBold']);
+console.log('OK: seis fontes offline e os seis aliases nativos configurados para Android.');
 
 console.log('OK: 20 WebP animados de 4 s com reprodução única e 20 PNG estáticos com hashes idênticos.');
-console.log('OK: abertura de Elias, banco do Ofício e fonte Almendra presentes.');
+console.log('OK: abertura de Elias, banco do Ofício e fontes presentes.');
 console.log(JSON.stringify({ bundle: android.bundle, bytes: bundle.length, sha256: digest(bundle) }));

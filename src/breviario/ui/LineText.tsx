@@ -2,7 +2,7 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, type TextStyle } from 'react-native';
 import { HOUR_IDS, type HourIndex, type Line, type Run } from '../repository';
-import { breviarioColors } from './colors';
+import { useOfficeColors } from './colors';
 import { typography } from '../../constants/typography';
 
 export const BASE_FONT = 17;
@@ -18,27 +18,27 @@ interface Props {
   onHourLink?: (hour: HourIndex) => void;
 }
 
-function runStyle(style: string, base: number): { style: TextStyle; link: HourIndex | null } {
+function runStyle(style: string, base: number, colors: ReturnType<typeof useOfficeColors>): { style: TextStyle; link: HourIndex | null } {
   const s: TextStyle = {};
   let link: HourIndex | null = null;
   for (const mark of style.split('.')) {
     switch (mark) {
       case 'red':
       case 'cross':
-        s.color = breviarioColors.rubric;
+        s.color = colors.rubric;
         break;
       case 'black':
-        s.color = breviarioColors.text;
+        s.color = colors.text;
         break;
       case 'b':
-        s.fontWeight = '700';
+        s.fontFamily = typography.readingHeading;
         break;
       case 'i':
         s.fontStyle = 'italic';
         break;
       case 'z+2':
         s.fontSize = base * 1.4;
-        s.fontWeight = '700';
+        s.fontFamily = typography.readingHeading;
         break;
       case 'z+1':
         s.fontSize = base * 1.1;
@@ -60,29 +60,31 @@ function runStyle(style: string, base: number): { style: TextStyle; link: HourIn
 }
 
 function LineTextImpl({ line, fontScale, color, sizeFactor = 1, onHourLink }: Props) {
+  const colors = useOfficeColors();
   const base = BASE_FONT * fontScale * sizeFactor;
   const heading = line.kind === 'heading';
   return (
     <Text
       style={[
         styles.line,
-        { fontSize: base, lineHeight: base * 1.5, color: color ?? breviarioColors.text },
+        { fontSize: base, lineHeight: base * 1.5, color: color ?? colors.text },
         heading && styles.heading,
         line.kind === 'title' && styles.title,
       ]}
     >
       {line.runs.map((run: Run, i: number) => {
-        const { style, link } = runStyle(run[0], base);
+        const { style, link } = runStyle(run[0], base, colors);
+        const text = run[1].normalize('NFC');
         if (link !== null && onHourLink) {
           return (
             <Text key={i} style={[style, styles.link]} onPress={() => onHourLink(link)} accessibilityRole="link">
-              {run[1]}
+              {text}
             </Text>
           );
         }
         return (
           <Text key={i} style={style}>
-            {run[1]}
+            {text}
           </Text>
         );
       })}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Button } from './Button';
@@ -83,7 +83,7 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.content, styles.screen]}>
+      <ScrollView style={styles.body} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"
           aria-expanded={choosing}
@@ -145,7 +145,7 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
         </>}
 
         {error && <Text accessibilityRole="alert" style={[styles.message, { color: colors.error }]}>{error}</Text>}
-      </View>
+      </ScrollView>
       <View style={styles.footer}>
         <Button title="Salvar intenções" disabled={choosing} onPress={() => { void save(); }} loading={saving} arrow />
       </View>
@@ -155,6 +155,7 @@ export function RosaryIntentionsForm({ store, groups, initialGroup }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  body: { flexGrow: 0, flexShrink: 1 },
   content: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: 16, gap: 12 },
   selector: { flexDirection: 'row', alignItems: 'center', minHeight: 54, gap: 10, paddingHorizontal: 16, borderWidth: 1, borderRadius: 14 },
   selectorLabel: { flex: 1, textAlign: 'center', fontFamily: typography.semibold, fontSize: 18 },

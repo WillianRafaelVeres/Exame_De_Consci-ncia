@@ -2,7 +2,7 @@
   "expo": {
     "name": "Brisa",
     "slug": "custodia-local",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -25,12 +25,74 @@
         "backgroundColor": "#11151A"
       },
       "package": "com.unum.brisa",
-      "versionCode": 4
+      "versionCode": 5
     },
     "plugins": [
       "expo-router",
       "expo-asset",
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "PlusJakartaSans",
+                "fontDefinitions": [
+                  {
+                    "path": "node_modules/@expo-google-fonts/plus-jakarta-sans/400Regular/PlusJakartaSans_400Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "PlusJakartaSansSemiBold",
+                "fontDefinitions": [
+                  {
+                    "path": "node_modules/@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "PlusJakartaSansBold",
+                "fontDefinitions": [
+                  {
+                    "path": "node_modules/@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "Lora",
+                "fontDefinitions": [
+                  {
+                    "path": "node_modules/@expo-google-fonts/lora/400Regular/Lora_400Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "LoraSemiBold",
+                "fontDefinitions": [
+                  {
+                    "path": "node_modules/@expo-google-fonts/lora/600SemiBold/Lora_600SemiBold.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "Almendra",
+                "fontDefinitions": [
+                  {
+                    "path": "node_modules/@expo-google-fonts/almendra/400Regular/Almendra_400Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
       [
         "expo-splash-screen",
         {

@@ -12,7 +12,7 @@ export function SelectionPages({ items, rowHeight = 54 }: { items: readonly Reac
   const row = Math.ceil(rowHeight * Math.max(1, fontScale));
   const perPage = available >= items.length * (row + 5)
     ? Math.max(items.length, 1)
-    : Math.max(1, Math.floor((available - 56) / (row + 5)));
+    : Math.max(1, Math.floor((available - Math.max(58, 38 + 22 * fontScale)) / (row + 5)));
   const pageCount = Math.max(1, Math.ceil(items.length / perPage));
   const current = Math.min(page, pageCount - 1);
 
@@ -27,7 +27,7 @@ export function SelectionPages({ items, rowHeight = 54 }: { items: readonly Reac
           <Text style={{ color: colors.textSecondary }} accessibilityLabel={'Página ' + (current + 1) + ' de ' + pageCount}>
             {current + 1}/{pageCount}
           </Text>
-          <View style={styles.action}><Button title="Próxima página" variant="secondary" disabled={current + 1 === pageCount} onPress={() => setPage(current + 1)} /></View>
+          <View style={styles.action}><Button title="Próxima" variant="secondary" disabled={current + 1 === pageCount} onPress={() => setPage(current + 1)} /></View>
         </View>
       )}
     </View>
@@ -35,7 +35,7 @@ export function SelectionPages({ items, rowHeight = 54 }: { items: readonly Reac
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, minHeight: 0, justifyContent: 'space-between' },
+  list: { flex: 1, minHeight: 0, gap: 8 },
   rows: { gap: 5 },
   navigation: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   action: { flex: 1 },

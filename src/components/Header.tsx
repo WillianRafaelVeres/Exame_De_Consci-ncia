@@ -12,14 +12,15 @@ interface HeaderProps {
   onLeftPress?: () => void;
   onRightPress?: () => void;
   subtitle?: string;
+  rightLabel?: string;
   rightText?: string; // ação escrita no canto direito
 }
 
-export function Header({ title, onBack, leftIcon, rightIcon, onLeftPress, onRightPress, subtitle, rightText }: HeaderProps) {
+export function Header({ title, onBack, leftIcon, rightIcon, onLeftPress, onRightPress, subtitle, rightText, rightLabel }: HeaderProps) {
   const colors = useBrisaColors();
 
   return (
-    <View style={[styles.container, { borderColor: colors.cardBorder, backgroundColor: colors.background }]}>
+    <View testID="brisa-screen-header" style={[styles.container, { borderColor: colors.cardBorder, backgroundColor: colors.background }]}>
       <View style={[styles.side, rightText ? styles.wideSide : null]}>
         {(onBack || leftIcon) && (
           <Pressable accessibilityRole="button" accessibilityLabel={onBack ? 'Voltar' : undefined} onPress={onBack ?? onLeftPress} style={styles.iconButton}>
@@ -33,7 +34,7 @@ export function Header({ title, onBack, leftIcon, rightIcon, onLeftPress, onRigh
       </View>
       <View style={[styles.side, rightText ? styles.wideSide : null]}>
         {(rightIcon || rightText) && (
-          <Pressable accessibilityRole="button" onPress={onRightPress} style={styles.iconButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel={rightLabel ?? rightText} onPress={onRightPress} style={styles.iconButton}>
             {rightIcon ?? <Text style={[styles.rightText, { color: colors.accent }]}>{rightText}</Text>}
           </Pressable>
         )}
@@ -43,8 +44,8 @@ export function Header({ title, onBack, leftIcon, rightIcon, onLeftPress, onRigh
 }
 
 const styles = StyleSheet.create({
-  container: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth },
-  titleBlock: { flex: 1, paddingVertical: 7 },
+  container: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 0, borderBottomWidth: StyleSheet.hairlineWidth },
+  titleBlock: { flex: 1, minWidth: 0, paddingVertical: 7 },
   title: { fontSize: 20, fontFamily: typography.semibold, textAlign: 'center' },
   subtitle: { fontSize: 13, fontFamily: typography.interface, textAlign: 'center' },
   side: { width: 48, alignItems: 'center' },

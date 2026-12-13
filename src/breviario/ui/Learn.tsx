@@ -1,27 +1,28 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { theme } from '../../constants/theme';
+import { useBrisaColors } from '../../services/brisaPreferences';
+import { useOfficeColors } from './colors';
 import { typography } from '../../constants/typography';
 
 /** Nota breve da ajuda Como rezar, ao lado da parte correspondente. */
 export function SectionNote({ text }: { text: string }) {
+  const colors = useBrisaColors();
+  const officeColors = useOfficeColors();
   return (
-    <View style={styles.note}>
-      <Text style={styles.title}>Como rezar</Text>
-      <Text style={styles.text}>{text}</Text>
+    <View style={[styles.note, { borderLeftColor: officeColors.latin, backgroundColor: colors.cardSoft }]}>
+      <Text style={[styles.title, { color: colors.textPrimary }]}>Como rezar</Text>
+      <Text style={[styles.text, { color: colors.textSecondary }]}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   note: {
-    backgroundColor: 'rgba(200,181,225,0.08)',
     borderLeftWidth: 3,
-    borderLeftColor: '#C8B5E1',
     marginTop: 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
     gap: 3,
   },
-  title: { color: theme.colors.textPrimary, fontFamily: typography.semibold, fontSize: 14 },
-  text: { color: theme.colors.textSecondary, fontFamily: typography.interface, fontSize: 14 },
+  title: { fontFamily: typography.semibold, fontSize: 14 },
+  text: { fontFamily: typography.interface, fontSize: 14 },
 });

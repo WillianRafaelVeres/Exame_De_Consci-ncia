@@ -33,8 +33,8 @@ export default function HomeStack() {
       <Stack.Screen name="breviario" options={{ title: 'Horas do dia' }} />
       <Stack.Screen name="liturgy" options={{ title: 'Liturgia Diária' }} />
       <Stack.Screen name="settings" options={{ headerShown: false }} />
-      <Stack.Screen name="guide" options={{ title: 'Guia do exame' }} />
-      <Stack.Screen name="sins" options={{ title: 'Cofre privado' }} />
+      <Stack.Screen name="guide" options={{ headerShown: false }} />
+      <Stack.Screen name="sins" options={{ headerShown: false }} />
     </Stack>
   );
 }

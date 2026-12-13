@@ -27,9 +27,6 @@ export function LanguagePicker({ showLabel = false }: { showLabel?: boolean }) {
             >
               <Text
                 style={[styles.text, active && styles.textActive]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
               >
                 {m.label}
               </Text>
@@ -51,14 +48,15 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   },
   segment: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     backgroundColor: colors.card,
     borderRadius: theme.radius.md,
     borderWidth: 1,
     borderColor: colors.cardBorder,
     padding: 3,
   },
-  item: { flex: 1, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, borderRadius: 9 },
+  item: { flexGrow: 1, minWidth: 72, minHeight: 42, justifyContent: 'center', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, borderRadius: 9 },
   itemActive: { backgroundColor: colors.accent },
-  text: { color: colors.textSecondary, fontWeight: '700', fontSize: theme.fontSize.sm },
+  text: { color: colors.textSecondary, textAlign: 'center', fontWeight: '700', fontSize: theme.fontSize.sm },
   textActive: { color: colors.onAccent },
 });

@@ -20,11 +20,14 @@ $env:BRISA_CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 $env:BRISA_PLAYWRIGHT = 'C:/caminho/para/node_modules/playwright-core'
 node tools/expo/web-regression.mjs
 node tools/expo/private-exam-flow.mjs
+node tools/expo/layout-regression.mjs
 ```
 
 O roteiro abre `/breviario` no Metro e passa pela configuração inicial para chegar ao Início. Essa entrada recebe os cabeçalhos que habilitam o SQLite Web. A rota raiz do Metro pode entregar o HTML fora do middleware que aplica esses cabeçalhos. `BRISA_WEB_ORIGIN` aceita outra porta local e `BRISA_WEB_ENTRY` aceita outro caminho no mesmo servidor. O teste interrompe a execução se o documento de entrada não estiver isolado.
 
 O percurso inclui Ajustes com tamanho Extra, alternância dos calendários, Completas e retorno ao Confiteor na data escolhida, leitura para a confissão, as referências, o texto parcial e os limites da cobertura da Liturgia, seleção de idioma na Biblioteca e sessões de 5, 15 e 20 mistérios. Depois de carregar os arquivos locais, o teste desliga a rede do navegador e simula a perda e retomada de visibilidade. As verificações offline passam pelo Início, Ofício, Liturgia, Biblioteca e Rosário em PNG. A execução termina com a auditoria dos valores fictícios e dos destinos de rede observados.
+
+O roteiro de layout confere 320 e 360 px em quatro alturas e temas, com fonte comum e Extra, e pode gravar capturas em `BRISA_LAYOUT_SCREENSHOTS`. O zoom adicional do navegador simula menos espaço útil. Insets, gestos e tamanhos de fonte do sistema Android são avaliados em aparelho.
 
 O segundo roteiro testa o Exame e a Confissão protegidos com armazenamento em memória, injetado somente na aba descartável. A prévia normal continua sem armazenamento privado.
 

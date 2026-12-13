@@ -2,7 +2,7 @@
 import React, { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { displayPtLine, isPairable, plainText, type Block, type HourIndex, type Line } from '../repository';
-import { breviarioColors } from './colors';
+import { useOfficeColors } from './colors';
 import { LineText } from './LineText';
 import type { BreviarioPrefs } from './prefs';
 
@@ -17,6 +17,7 @@ function isEmpty(line: Line): boolean {
 }
 
 function OfficeBlockImpl({ block, prefs, onHourLink }: Props) {
+  const colors = useOfficeColors();
   const { mode, fontScale, markDrafts } = prefs;
   const rows: React.ReactNode[] = [];
 
@@ -25,7 +26,7 @@ function OfficeBlockImpl({ block, prefs, onHourLink }: Props) {
     if (isEmpty(d.line)) return null;
     const draft = markDrafts && d.status === 'r';
     return (
-      <View key={key} style={[styles.row, draft && styles.draft]}>
+      <View key={key} style={[styles.row, draft && { borderLeftColor: colors.draftMark, backgroundColor: colors.draftBg }]}>
         <LineText line={d.line} fontScale={fontScale} onHourLink={onHourLink} />
       </View>
     );
@@ -36,7 +37,7 @@ function OfficeBlockImpl({ block, prefs, onHourLink }: Props) {
         <LineText
           line={line}
           fontScale={fontScale}
-          color={secondary ? breviarioColors.latin : undefined}
+          color={secondary ? colors.latin : undefined}
           sizeFactor={secondary ? 0.9 : 1}
           onHourLink={onHourLink}
         />
@@ -86,10 +87,6 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     borderLeftWidth: 3,
     borderLeftColor: 'transparent',
-  },
-  draft: {
-    borderLeftColor: breviarioColors.draftMark,
-    backgroundColor: breviarioColors.draftBg,
   },
   pair: {
     marginBottom: 6,

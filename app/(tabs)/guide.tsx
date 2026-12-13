@@ -10,9 +10,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useBrisaColors } from '../../src/services/brisaPreferences';
+import { Header } from '../../src/components/Header';
 import { theme } from '../../src/constants/theme';
 import {
   commandmentExam,
@@ -82,6 +84,9 @@ const confessionGuide: GuideDetail = {
 };
 
 export default function GuideScreen() {
+  const router = useRouter();
+  const colors = useBrisaColors();
+  const styles = makeStyles(colors);
   const params = useLocalSearchParams<{ section?: string }>();
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
@@ -151,30 +156,13 @@ export default function GuideScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        {selectedSection ? (
-          <TouchableOpacity
-            onPress={() => {
-              setSelectedSectionId(null);
-              setExpandedItemId(null);
-            }}
-            style={styles.backButton}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Feather name="arrow-left" size={22} color={theme.colors.textPrimary} />
-          </TouchableOpacity>
-        ) : null}
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>
-            {selectedSection ? selectedSection.title : 'Guia Espiritual'}
-          </Text>
-          <Text style={styles.headerSub}>
-            {selectedSection
-              ? selectedSection.subtitle
-              : 'Estude por tema e abra somente o que deseja ler.'}
-          </Text>
-        </View>
-      </View>
+      <Header title={selectedSection?.title ?? 'Guia do exame'} onBack={() => {
+        if (selectedSection) {
+          setSelectedSectionId(null);
+          setExpandedItemId(null);
+        } else if (router.canGoBack()) router.back();
+        else router.replace('/(tabs)/exam');
+      }} />
 
       <ScrollView
         style={styles.scroll}
@@ -202,10 +190,10 @@ export default function GuideScreen() {
                     <MaterialCommunityIcons
                       name="heart-outline"
                       size={24}
-                      color={theme.colors.accent}
+                      color={colors.accent}
                     />
                   ) : (
-                    <Feather name={section.icon} size={22} color={theme.colors.accent} />
+                    <Feather name={section.icon} size={22} color={colors.accent} />
                   )}
                 </View>
                 <View style={styles.sectionText}>
@@ -215,7 +203,7 @@ export default function GuideScreen() {
                     {section.items.length} {section.items.length === 1 ? 'tema' : 'temas'}
                   </Text>
                 </View>
-                <Feather name="chevron-right" size={20} color={theme.colors.textMuted} />
+                <Feather name="chevron-right" size={20} color={colors.textMuted} />
               </LinearGradient>
             </TouchableOpacity>
           ))
@@ -239,7 +227,7 @@ export default function GuideScreen() {
                   <Feather
                     name={expanded ? 'chevron-up' : 'chevron-down'}
                     size={20}
-                    color={theme.colors.textMuted}
+                    color={colors.textMuted}
                   />
                 </TouchableOpacity>
 
@@ -255,7 +243,7 @@ export default function GuideScreen() {
                     <Text style={styles.detailLabel}>Perguntas de exame</Text>
                     {item.questions.map((question) => (
                       <View key={question} style={styles.questionRow}>
-                        <Feather name="circle" size={7} color={theme.colors.accent} />
+                        <Feather name="circle" size={7} color={colors.accent} />
                         <Text style={styles.questionText}>{question}</Text>
                       </View>
                     ))}
@@ -263,7 +251,7 @@ export default function GuideScreen() {
                     <Text style={styles.detailLabel}>Como melhorar</Text>
                     {item.howToImprove.map((step) => (
                       <View key={step} style={styles.questionRow}>
-                        <Feather name="check" size={12} color={theme.colors.success} />
+                        <Feather name="check" size={12} color={colors.success} />
                         <Text style={styles.questionText}>{step}</Text>
                       </View>
                     ))}
@@ -283,36 +271,10 @@ export default function GuideScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.sm,
-  },
-  backButton: {
-    paddingVertical: theme.spacing.xs,
-    paddingRight: theme.spacing.xs,
-  },
-  headerText: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: theme.fontSize.xl,
-    color: theme.colors.textPrimary,
-    fontWeight: '800',
-  },
-  headerSub: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-    lineHeight: 18,
+    backgroundColor: colors.background,
   },
   scroll: {
     flex: 1,
@@ -328,7 +290,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
   },
   sectionIcon: {
@@ -345,27 +307,27 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '800',
   },
   sectionSub: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 19,
     marginTop: 3,
   },
   sectionCount: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.xs,
     fontWeight: '800',
     marginTop: theme.spacing.xs,
   },
   detailCard: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
     overflow: 'hidden',
   },
@@ -379,12 +341,12 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 14,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   numberText: {
-    color: theme.colors.black,
+    color: colors.black,
     fontSize: theme.fontSize.sm,
     fontWeight: '900',
   },
@@ -392,24 +354,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   detailTitle: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.md,
     fontWeight: '800',
     lineHeight: 21,
   },
   detailSubtitle: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     lineHeight: 16,
     marginTop: 3,
   },
   detailBody: {
     borderTopWidth: 1,
-    borderTopColor: theme.colors.cardBorder,
+    borderTopColor: colors.cardBorder,
     padding: theme.spacing.md,
   },
   detailExplanation: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 21,
     marginBottom: theme.spacing.md,
@@ -417,25 +379,25 @@ const styles = StyleSheet.create({
   virtueBox: {
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.accent + '44',
-    backgroundColor: theme.colors.accent + '10',
+    borderColor: colors.accent + '44',
+    backgroundColor: colors.accent + '10',
     padding: theme.spacing.sm,
     marginBottom: theme.spacing.md,
   },
   virtueLabel: {
-    color: theme.colors.textMuted,
+    color: colors.textMuted,
     fontSize: theme.fontSize.xs,
     textTransform: 'uppercase',
     letterSpacing: 1,
     marginBottom: 3,
   },
   virtueText: {
-    color: theme.colors.textPrimary,
+    color: colors.textPrimary,
     fontSize: theme.fontSize.sm,
     fontWeight: '800',
   },
   detailLabel: {
-    color: theme.colors.accent,
+    color: colors.accent,
     fontSize: theme.fontSize.xs,
     fontWeight: '900',
     textTransform: 'uppercase',
@@ -451,18 +413,18 @@ const styles = StyleSheet.create({
   },
   questionText: {
     flex: 1,
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
   },
   purposeBox: {
-    backgroundColor: theme.colors.cardElevated,
+    backgroundColor: colors.cardElevated,
     borderRadius: theme.radius.md,
     padding: theme.spacing.sm,
     marginTop: theme.spacing.sm,
   },
   purposeText: {
-    color: theme.colors.textSecondary,
+    color: colors.textSecondary,
     fontSize: theme.fontSize.sm,
     lineHeight: 20,
   },

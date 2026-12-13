@@ -3,17 +3,21 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { useBrisaColors } from '../../src/services/brisaPreferences';
 import { theme } from '../../src/constants/theme';
 import { GUIDE } from '../../src/breviario/guide';
-import { breviarioColors } from '../../src/breviario/ui/colors';
+import { useOfficeColors } from '../../src/breviario/ui/colors';
 import { updatePrefs } from '../../src/breviario/ui/prefs';
 
 export default function GuiaScreen() {
+  const colors = useBrisaColors();
+  const officeColors = useOfficeColors();
+  const styles = makeStyles(colors, officeColors);
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(GUIDE[0].id);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
@@ -21,7 +25,7 @@ export default function GuiaScreen() {
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Voltar"
         >
-          <Feather name="arrow-left" size={22} color={theme.colors.textPrimary} />
+          <Feather name="arrow-left" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>Como rezar o Breviário</Text>
@@ -41,7 +45,7 @@ export default function GuiaScreen() {
                 accessibilityState={{ expanded }}
               >
                 <Text style={styles.chapterTitle}>{ch.title}</Text>
-                <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={theme.colors.textMuted} />
+                <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
               </TouchableOpacity>
               {expanded && (
                 <View style={styles.chapterBody}>
@@ -71,7 +75,7 @@ export default function GuiaScreen() {
             router.back();
           }}
         >
-          <Feather name="compass" size={18} color={theme.colors.background} />
+          <Feather name="compass" size={18} color={colors.background} />
           <Text style={styles.ctaText}>Ligar o modo de aprendizado nas horas</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -79,8 +83,8 @@ export default function GuiaScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+const makeStyles = (colors: ReturnType<typeof useBrisaColors>, officeColors: ReturnType<typeof useOfficeColors>) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -88,18 +92,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.cardBorder,
+    borderBottomColor: colors.cardBorder,
   },
   backButton: { padding: theme.spacing.xs },
   headerText: { flex: 1 },
-  headerTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.lg, fontWeight: '800' },
-  headerSub: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm, marginTop: 1 },
+  headerTitle: { color: colors.textPrimary, fontSize: theme.fontSize.lg, fontWeight: '800' },
+  headerSub: { color: colors.textMuted, fontSize: theme.fontSize.sm, marginTop: 1 },
   content: { padding: theme.spacing.md, paddingBottom: theme.spacing.xxl },
   chapter: {
-    backgroundColor: theme.colors.card,
+    backgroundColor: colors.card,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    borderColor: colors.cardBorder,
     marginBottom: theme.spacing.sm,
     overflow: 'hidden',
   },
@@ -109,23 +113,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: theme.spacing.md,
   },
-  chapterTitle: { color: theme.colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800', flex: 1 },
+  chapterTitle: { color: colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800', flex: 1 },
   chapterBody: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.md, gap: 10 },
-  intro: { color: theme.colors.textMuted, fontSize: theme.fontSize.sm, lineHeight: 19 },
-  paragraph: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 20 },
+  intro: { color: colors.textMuted, fontSize: theme.fontSize.sm, lineHeight: 19 },
+  paragraph: { color: colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 20 },
   item: { gap: 2 },
-  term: { color: theme.colors.accent, fontSize: theme.fontSize.sm, fontWeight: '800' },
-  sign: { color: breviarioColors.rubric, fontSize: theme.fontSize.md, fontFamily: 'serif' },
-  itemText: { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 19 },
+  term: { color: colors.accent, fontSize: theme.fontSize.sm, fontWeight: '800' },
+  sign: { color: officeColors.rubric, fontSize: theme.fontSize.md, fontFamily: 'serif' },
+  itemText: { color: colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 19 },
   cta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: colors.accent,
     borderRadius: theme.radius.md,
     paddingVertical: 14,
     marginTop: theme.spacing.md,
   },
-  ctaText: { color: theme.colors.background, fontWeight: '800', fontSize: theme.fontSize.md },
+  ctaText: { color: colors.background, fontWeight: '800', fontSize: theme.fontSize.md },
 });
