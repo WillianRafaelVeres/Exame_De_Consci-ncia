@@ -12414,6 +12414,35 @@
       }
     },
     {
+      "id": "brisa-pacote-final-3",
+      "edition": "Figueiredo — Lisboa, 1791",
+      "credit": "Tradução histórica de Pe. Antônio Pereira de Figueiredo, Lisboa. Digitalização CC0: Emendatio.",
+      "psalmNumbering": "vulgate",
+      "license": {
+        "status": "dominio_publico",
+        "evidence": "https://emendatio.reverdin.eu/pt/bibles/pt-figueiredo-1791/",
+        "checkedOn": "2026-12-13"
+      },
+      "approval": {
+        "by": "Rafael — autorizou incorporar o pacote final no Brisa",
+        "on": "2026-12-13"
+      },
+      "books": {
+        "Jó": "Job"
+      },
+      "chapterEnds": {},
+      "verses": {
+        "Mc.1.21b": "e Jesus vindo logo nos dias de Sabbado para a Synagoga, ensinava o Povo.",
+        "Mc.1.22": "E os que ouvião a sua Doutrina, estavão pasmados: porque elle os ensinava, como quem tinha authoridade, e não como os Escribas.",
+        "Mc.1.23": "Ora na Synagoga delles achava-se hum homem possésso do espirito immundo: que gritou,",
+        "Mc.1.24": "dizendo: Que tens tu comnosco, Jesus Nazareno: vieste a perdernos? bem sei quem és, que és o Santo Deos.",
+        "Mc.1.25": "Mas Jesus o ameaçou, dizendo: Cal-te, e sahe desse homem.",
+        "Mc.1.26": "Então o espirito immundo agitando-o com violentas convulsões, e dando hum grande grito, sahio delle.",
+        "Mc.1.27": "E ficárão todos tão espantados, que huns a outros se perguntavão dizendo: Que he isto? que nova Doutrina he esta? porque elle põe preceito com imperio até aos espiritos immundos, e obedecem-lhe.",
+        "Mc.1.28": "E correo logo sua fama por toda a terra de Galiléa."
+      }
+    },
+    {
       "id": "brisa-pacote-final-4",
       "edition": "Bíblia Portuguesa Mundial",
       "credit": "Bíblia Portuguesa Mundial, edição eBible. Tradução bíblica distinta do lecionário oficial.",
@@ -17982,7 +18011,27 @@
             {
               "kind": "gospel",
               "title": "Evangelho",
-              "reference": "Mc 1,21-28"
+              "reference": "Mc 1,21b-28",
+              "referenceSource": "https://diocesedeuberlandia.org.br/liturgia/2027-01-12/",
+              "sourceId": "brisa-pacote-final-3",
+              "paragraphs": [
+                [
+                  "Mc.1.21b",
+                  "Mc.1.22",
+                  "Mc.1.23",
+                  "Mc.1.24",
+                  "Mc.1.25",
+                  "Mc.1.26",
+                  "Mc.1.27",
+                  "Mc.1.28"
+                ]
+              ],
+              "cuts": [
+                {
+                  "passage": "Mc.1.21b",
+                  "status": "conferido"
+                }
+              ]
             }
           ]
         }

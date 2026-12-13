@@ -186,11 +186,11 @@ try {
 
   const officeEdition = 'Ofício: edição de 1962';
   const currentLabel = 'Romano atual (Brasil)';
-  const unknownCelebration = 'Celebração não confirmada';
+  const adventCelebration = 'Quinta-feira da 3ª semana do Advento';
   const legacyLabel = 'Calendário Romano de 1962';
   await openTab('Breviário', 'Horas do dia');
   await visibleText(currentLabel).waitFor();
-  await visibleText(unknownCelebration).waitFor();
+  await heading(adventCelebration).waitFor();
   await visibleText(officeEdition).waitFor();
   assert.equal(await visibleText(legacyLabel).count(), 0);
   await back();
@@ -210,7 +210,7 @@ try {
   await back();
   await pickCalendar('Romano atual (Brasil)');
   await visibleText(currentLabel).waitFor();
-  await visibleText(unknownCelebration).waitFor();
+  await heading(adventCelebration).waitFor();
   assert.equal(await visibleText(legacyLabel).count(), 0);
   info('Calendários separados, alternância atual → 1962 → atual e Ofício de 1962');
 
@@ -326,6 +326,12 @@ try {
   await heading('3ª leitura do Antigo Testamento (obrigatória)').waitFor();
   await visibleText('Forma breve · Gn 1,1.26-31a').waitFor();
   await visibleText('Mc 16,1-7').waitFor();
+  assert.equal(await visibleText(partialText).count(), 0);
+  await back();
+  await page.clock.setSystemTime(new Date('2027-01-12T15:00:00Z'));
+  await openTab('Liturgia', 'Liturgia Diária');
+  await visibleText('Mc 1,21b-28').waitFor();
+  await visibleText(/Digitalização CC0: Emendatio/).waitFor();
   assert.equal(await visibleText(partialText).count(), 0);
   await back();
   await page.clock.setSystemTime(new Date('2027-11-29T00:10:00Z'));
@@ -448,7 +454,7 @@ try {
   await latinSalve.focus();
   await page.keyboard.press('Enter');
   assert.equal(await latinSalve.getAttribute('aria-pressed'), 'true');
-  await visibleText('O texto desta versão ainda não está disponível.').waitFor();
+  await visibleText(/^Salve, Regina, Mater misericordiae/).waitFor();
   assert.equal(await visibleText(/fonte e edição|Versão aprovada|em revisão/i).count(), 0);
   assert.equal(await visibleText(/^Salve, Rainha, Mãe de misericórdia/).count(), 0);
   await salveVersions.getByRole('button', { name: 'Português', exact: true }).click();
@@ -456,7 +462,7 @@ try {
   await back();
   await back();
   await rosary(traditionalRosary, 'png', { resume: true });
-  await verifyHome('Laudes');
+  await verifyHome('Sexta');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(await page.evaluate(() => window.brisaRegressionAudit()), { accesses: [], intact: true });
   assert.deepEqual(outside, []);
