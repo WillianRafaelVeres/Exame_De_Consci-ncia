@@ -326,7 +326,7 @@ try {
   await heading('3ª leitura do Antigo Testamento (obrigatória)').waitFor();
   await visibleText('Forma breve · Gn 1,1.26-31a').waitFor();
   await visibleText('Mc 16,1-7').waitFor();
-  await visibleText(partialText).waitFor();
+  assert.equal(await visibleText(partialText).count(), 0);
   await back();
   await page.clock.setSystemTime(new Date('2027-11-29T00:10:00Z'));
   await openTab('Liturgia', 'Liturgia Diária');

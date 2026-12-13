@@ -279,10 +279,10 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
   assert.equal(run(manifestPath, '--out', '--dry-run').status, 2);
 });
 
-test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
+test('o acervo de 2027 cobre todas as datas com texto integral e preserva os recortes conferidos', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 1153,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 1195,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -297,7 +297,7 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 326, parcial: 38, referencias: 0 });
+  assert.deepEqual(coverage, { completa: 363, parcial: 1, referencias: 0 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
@@ -336,7 +336,7 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     ['2027-06-04', 'Is 12,2-3.4bcd.5-6'],
   ];
   for (const [date, reference] of canticle) {
-    const reading = readingsFor(date).find((reading) => reading.reference === reference);
+    const reading = queryDay(bundled, date).day.forms.flatMap(({ readings }) => readings).find((reading) => reading.reference === reference);
     assert.ok(reading?.paragraphs.some((text) => text.includes(source.verses['Is.12.4bcd'])), date);
     assert.match(reading.source.credit, /Scriptura/);
   }
@@ -356,7 +356,11 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     assert.ok(apparition.paragraphs.some((text) => text.includes(source.verses[id])), id);
   }
   assert.ok(readingsFor('2026-12-27').find(({ reference }) => reference === 'Sl 104(105),1b-2.3-4.5-6.8-9')?.paragraphs);
-  assert.equal(readingsFor('2027-01-10').find(({ reference }) => reference === '1Jo 5,1-9')?.paragraphs, null);
+  const baptismForms = queryDay(bundled, '2027-01-10').day.forms;
+  assert.equal(baptismForms[0].name, 'Forma do Brasil');
+  assert.ok(baptismForms[0].readings.find(({ reference }) => reference === 'At 10,34-38')?.paragraphs.length);
+  assert.equal(baptismForms[1].name, 'Forma de Portugal/EUA');
+  assert.ok(baptismForms[1].readings.find(({ reference }) => reference === '1Jo 5,1-9')?.paragraphs.length);
   for (const date of ['2027-03-25', '2027-05-27']) {
     const psalm = readingsFor(date).find(({ reference }) => reference === 'Sl 115(116B),12-13.15-16bc.17-18');
     assert.match(psalm.paragraphs[0], /sou teu servo: Rompeste os meus laços/);
@@ -463,14 +467,18 @@ test('as cinco missas de Natal têm texto integral e preservam créditos e limit
   advent.numbering.reference = 'Is 9,1-6';
   assert.throws(() => validateForBundle(badNumbering), /numeração documentada/);
   assert.ok(forms[0].readings[0].evidence.some(({ credit }) => credit.includes('1950')));
-  assert.equal(queryDay(catalog, '2027-07-10').day.forms[0].readings[0].paragraphs, null);
-  assert.equal(queryDay(catalog, '2027-06-01').day.forms[0].readings[0].paragraphs, null);
-  assert.equal(queryDay(catalog, '2027-02-18').day.forms[0].readings[0].paragraphs, null);
+  for (const [date, book, edition] of [['2027-07-10', /^Gn /, /Portuguesa Mundial/], ['2027-06-01', /^Tb /, /Septuaginta/], ['2027-02-18', /^Est /, /Vetus Latina/]]) {
+    const reading = queryDay(catalog, date).day.forms[0].readings[0];
+    assert.match(reading.reference, book);
+    assert.ok(reading.paragraphs?.length);
+    assert.match(reading.source.edition, edition);
+  }
   const short = queryDay(catalog, '2027-07-11').day.forms[0].readings[2].relatedReferences[0];
   assert.equal(short.reference, 'Ef 1,3-10');
   assert.ok(short.text.paragraphs.length);
-  const pending = queryDay(catalog, '2027-06-27').day.forms[0].readings.at(-1).relatedReferences[0];
-  assert.equal(pending.text, undefined);
+  const briefMark = queryDay(catalog, '2027-06-27').day.forms[0].readings.at(-1).relatedReferences[0];
+  assert.equal(briefMark.reference, 'Mc 5,21-24.35b-43');
+  assert.ok(briefMark.text?.paragraphs.length);
   const brief = forms[1].readings.at(-1).relatedReferences[0];
   assert.equal(brief.reference, 'Mt 1,18-25');
   assert.ok(brief.text?.paragraphs.length);
@@ -486,7 +494,7 @@ test('as cinco missas de Natal têm texto integral e preservam créditos e limit
   assert.throws(() => validateForBundle(changedVerse), /normalização alterou/);
 });
 
-test('acervo editorial reúne partes inteiras, valida a numeração e conserva os bloqueios', () => {
+test('acervo editorial reúne partes inteiras, valida a numeração e conserva os créditos', () => {
   const catalog = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   const form = (date) => queryDay(catalog, date).day.forms[0];
   const merged = catalog.days.find(({ date }) => date === '2026-12-02').forms[0].readings[1];
@@ -515,8 +523,14 @@ test('acervo editorial reúne partes inteiras, valida a numeração e conserva o
   const canticle = catalog.days.find(({ date }) => date === '2027-06-05').forms[0].readings[1];
   assert.equal(canticle.normalizedReference, '1Sm 2,1.4-5.6-7.8abcd');
   assert.equal(parseReference(canticle.reference), null);
-  assert.equal(form('2027-02-12').readings.at(-1).paragraphs, null);
-  assert.equal(form('2027-07-30').readings[1].paragraphs, null);
+  const feb = form('2027-02-12').readings.at(-1);
+  assert.equal(feb.reference, 'Mt 9,14-15');
+  assert.ok(feb.paragraphs?.length);
+  assert.match(feb.source.credit, /Emendatio/);
+  const jul = form('2027-07-30').readings[1];
+  assert.match(jul.reference, /^Sl 80/);
+  assert.ok(jul.paragraphs?.length);
+  assert.match(jul.source.credit, /Portuguesa Mundial/);
 });
 
 test('a marca gráfica exige a mesma edição, o texto literal e a ausência de achados materiais', () => {

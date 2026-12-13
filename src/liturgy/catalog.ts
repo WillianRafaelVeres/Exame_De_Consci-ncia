@@ -182,8 +182,11 @@ export function parseReference(reference: string): ParsedReference | null {
     .replace(/(\d[a-z]{0,4})\s+e\s+(?=\d)/g, '$1.')
     .replace(annotation, '')
     .trim();
-  const psalm = /^(?:Sl\.?|Salmo)\s*([0-9]{1,3})[AB]?\s*(?:\(\s*([0-9]{1,3})[AB]?\s*\))?[AB]?\s*,(.+)$/i.exec(clean);
-  const other = psalm ? null : /^((?:[1-3]\s?)?[A-Za-zÀ-ú]{1,8})\.?\s+([0-9].*)$/.exec(clean);
+  // Ester 4: o lecionário omite o número 17 antes dos incisos seguintes.
+  const numbered = /^Est\.?\s+4,17n\.p-r\.aa-bb\.gg-hh$/.test(clean)
+    ? 'Est 4,17n.17p.17q.17r.17aa.17bb.17gg.17hh' : clean;
+  const psalm = /^(?:Sl\.?|Salmo)\s*([0-9]{1,3})[AB]?\s*(?:\(\s*([0-9]{1,3})[AB]?\s*\))?[AB]?\s*,(.+)$/i.exec(numbered);
+  const other = psalm ? null : /^((?:[1-3]\s?)?[A-Za-zÀ-ú]{1,8})\.?\s+([0-9].*)$/.exec(numbered);
   if (!psalm && !other) return null;
 
   const book = psalm ? 'Sl' : other![1].replace(/\s/g, '');
