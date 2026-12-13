@@ -282,7 +282,7 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 1146,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 1147,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -292,12 +292,12 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
   }
   const source = bundled.sources.find(({ id }) => id === 'figueiredo-scriptura-1950');
-  assert.equal(Object.keys(source.verses).length, 6649);
-  assert.equal(Object.keys(source.verseEvidence).length, 1107);
+  assert.equal(Object.keys(source.verses).length, 6656);
+  assert.equal(Object.keys(source.verseEvidence).length, 1108);
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 320, parcial: 44, referencias: 0 });
+  assert.deepEqual(coverage, { completa: 321, parcial: 43, referencias: 0 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
@@ -310,6 +310,12 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     const reading = readingsFor(date).find((reading) => reading.reference === reference);
     assert.ok(reading.evidence.some(({ credit }) => credit.includes('Emendatio')));
   }
+  const adventPsalm = readingsFor('2026-11-29').find(({ reference }) => reference === 'Sl 79(80),2ac.3b.15-16.18-19');
+  assert.ok(adventPsalm.paragraphs[0].includes(source.verses['Sl.79.16']));
+  assert.ok(adventPsalm.evidence.some(({ credit }) => credit.includes('Emendatio')));
+  const adventReading = bundled.days.find(({ date }) => date === '2026-11-29').forms[0].readings[1];
+  assert.deepEqual(adventReading.paragraphs.flat(),
+    ['Sl.79.2a', 'Sl.79.2c', 'Sl.79.3b', 'Sl.79.15', 'Sl.79.16', 'Sl.79.18', 'Sl.79.19']);
   const canticle = [
     ['2027-01-10', 'Is 12,2-3.4bcd.5-6'],
     ['2027-03-27', 'Is 12,2-3.4bcd.5-6'],
