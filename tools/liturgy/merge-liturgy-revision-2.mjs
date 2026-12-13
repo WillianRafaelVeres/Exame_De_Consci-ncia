@@ -478,7 +478,8 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
           const full = raw.get(whole);
           const slice = fragments.get(id);
           const text = overrides.get(id) ?? (addedEvidence || combined
-            ? (parts ? slice?.texto : full?.texto) : proposed.verses[id]);
+            ? (parts ? slice?.texto : full?.texto)
+            : proposed.verses[id] ?? (!parts && (provenMapping || regionalSelection) ? full?.texto : undefined));
           const correction = digital.get(whole);
           const preview = (!parts || rejoined.has(id)) && correction &&
             (text === correction.antes || text === correction.depois) ? correction.depois : text;

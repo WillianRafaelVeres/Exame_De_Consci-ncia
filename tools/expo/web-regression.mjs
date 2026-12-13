@@ -430,7 +430,7 @@ try {
   await visibleText(/Pater noster, qui es in cælis/).first().waitFor({ timeout: 20000 });
   await back();
   await verifyHome('Laudes');
-  await verifyLiturgy(/18 de dezembro de 2026/, /19 de dezembro de 2026/, 'Laudes', true);
+  await verifyLiturgy(/18 de dezembro de 2026/, /19 de dezembro de 2026/, 'Laudes');
   await page.clock.setSystemTime(new Date('2027-02-13T15:00:00Z'));
   await openTab('Liturgia', 'Liturgia Diária');
   await visibleText('Is 58,9b-14').waitFor();

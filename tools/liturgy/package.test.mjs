@@ -282,7 +282,7 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 1095,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 1144,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -292,12 +292,12 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
   }
   const source = bundled.sources.find(({ id }) => id === 'figueiredo-scriptura-1950');
-  assert.equal(Object.keys(source.verses).length, 6405);
-  assert.equal(Object.keys(source.verseEvidence).length, 1063);
+  assert.equal(Object.keys(source.verses).length, 6636);
+  assert.equal(Object.keys(source.verseEvidence).length, 1103);
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 288, parcial: 76, referencias: 0 });
+  assert.deepEqual(coverage, { completa: 318, parcial: 46, referencias: 0 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
@@ -328,11 +328,12 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
   for (const id of ['Ap.12.13a', 'Ap.12.16a']) {
     assert.ok(apparition.paragraphs.some((text) => text.includes(source.verses[id])), id);
   }
-  for (const [date, reference] of [
-    ['2026-12-27', 'Sl 104(105),1b-2.3-4.5-6.8-9'],
-    ['2027-01-10', '1Jo 5,1-9'],
-  ]) {
-    assert.equal(readingsFor(date).find((reading) => reading.reference === reference)?.paragraphs, null, date);
+  assert.ok(readingsFor('2026-12-27').find(({ reference }) => reference === 'Sl 104(105),1b-2.3-4.5-6.8-9')?.paragraphs);
+  assert.equal(readingsFor('2027-01-10').find(({ reference }) => reference === '1Jo 5,1-9')?.paragraphs, null);
+  for (const date of ['2027-03-25', '2027-05-27']) {
+    const psalm = readingsFor(date).find(({ reference }) => reference === 'Sl 115(116B),12-13.15-16bc.17-18');
+    assert.match(psalm.paragraphs[0], /sou teu servo: Rompeste os meus laços/);
+    assert.doesNotMatch(psalm.paragraphs[0], /filho da tua escrava/);
   }
   assert.ok(readingsFor('2027-01-03').find(({ reference }) => reference === 'Sl 71(72),1-2.7-8.10-11.12-13').paragraphs);
   assert.ok(readingsFor('2027-06-20').find(({ reference }) => reference === 'Mc 4,35-41').paragraphs);
@@ -401,12 +402,15 @@ test('o complemento do santoral corrige referências e inclui alternativas prese
   assert.deepEqual(family.map(({ id }) => id), ['dia', 'forma-alternativa']);
   assert.ok(family[0].readings[0].paragraphs);
   assert.equal(family[1].readings[0].reference, 'Eclo 3,3-7.14-17a');
-  assert.equal(family[1].readings[0].paragraphs, null);
+  assert.ok(family.every(({ completeness }) => completeness === 'completa'));
+  assert.ok(family[1].readings[0].paragraphs);
   assert.deepEqual(family[0].readings.at(-1).paragraphs, family[1].readings.at(-1).paragraphs);
   const pentecost = day('2027-05-16').forms[0].readings;
   assert.ok(pentecost[0].paragraphs);
   assert.ok(pentecost.some((r) => r.relatedReferences?.some(({ reference }) => reference === 'Gl 5,16-25')));
-  assert.ok(pentecost.at(-1).relatedReferences.some(({ reference }) => reference === 'Jo 15,26-27;16,12-15'));
+  const alternative = pentecost.at(-1).relatedReferences.find(({ reference }) => reference === 'Jo 15,26-27;16,12-15');
+  assert.ok(alternative.text?.paragraphs.length);
+  assert.ok(alternative.text.evidence.some(({ credit }) => credit.includes('Emendatio')));
 });
 
 test('as cinco missas de Natal têm texto integral e preservam créditos e limites dos recortes', () => {
