@@ -15,17 +15,39 @@ const acceptedStates = new Set(['pronto', 'pronto_com_recorte']);
 const confirmed = new Set(['confirmada_cnbb', 'confirmada_cnbb_e_aelf', 'fonte_cnbb_no_app', 'conferida_neste_bloco']);
 const normalized = (s) => s.replace(/\s+/gu, ' ').trim();
 
-function proofFor(parts, witness, fromSupplement) {
-  const cuts = witness.recortes ?? [];
-  if (!parts.length) return !cuts.length;
-  if (cuts.length !== parts.length || !cuts.every((cut) => cut.confianca === 'alta' && cut.prova?.trim())) return false;
+function proofFor(parts, witness, fromSupplement, fragments, indexed) {
+  if ((witness.recortes ?? []).some((cut) => !parts.includes(cut.id + cut.incisos))) return false;
+  if (!parts.length) return true;
+  const cuts = parts.map((id) => fragments.get(id));
+  if (!cuts.every((cut) => cut?.confianca === 'alta' && cut.prova?.trim())) return false;
   if (fromSupplement) {
     const norm = witness.confirmacao_normativa;
     return Boolean(norm?.norma_romana?.local.includes('OLM1981') &&
       /^https:\/\/espacoliturgicocnbb\.com\.br\//.test(norm.confirmacao_brasileira?.local ?? ''));
   }
   return witness.conferencia_brasileira?.url === cnbb ||
-    cuts.every(({ prova }) => /\b(?:CNBB|brasileir[oa])\b/iu.test(prova));
+    parts.every((id) => indexed.has(id) || /\b(?:CNBB|brasileir[oa])\b/iu.test(fragments.get(id).prova));
+}
+
+function indexBrazilianCuts(rows) {
+  const referenceProof = new Map();
+  const cutProof = new Map();
+  const eligible = new Set(['corte_resolvido', 'equivalente', 'manter_app_confirmado']);
+  for (const row of rows) {
+    if (row.url !== cnbb || row.variante || row.falta || !eligible.has(row.conclusao) ||
+        row.referencia_app !== row.referencia_br || !row.opcoes_br?.includes(row.referencia_app)) continue;
+    referenceProof.set([row.data, row.formulario, row.referencia_app].join('/'), row);
+    for (const cut of row.cortes ?? []) {
+      if (cut.confianca !== 'alta' || !cut.texto?.trim() || !/^[a-z]+$/.test(cut.incisos ?? '') ||
+          !row.versiculos_vulgata?.some(([code, chapter, verse, parts]) =>
+            code === cut.codigo && chapter === cut.cap && verse === cut.vers && parts === cut.incisos)) continue;
+      const key = [cut.codigo, cut.cap, cut.vers + cut.incisos].join('.');
+      const proof = { ...cut, date: row.data, reference: row.referencia_br };
+      if (!cutProof.has(key)) cutProof.set(key, proof);
+      else if (cutProof.get(key)?.texto !== proof.texto) cutProof.set(key, null);
+    }
+  }
+  return { referenceProof, cutProof };
 }
 
 const imageReference = /^https:\/\/archive\.org\/details\/[^/]+\/page\/n\d+$/;
@@ -175,6 +197,7 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
     [row.data + '/' + row.referencia_no_app, row.notacao_que_o_app_aceita]));
   assert.deepEqual(candidate.coverage, base.coverage);
   const original = base.sources.find(({ id }) => id === sourceId);
+  const { referenceProof, cutProof } = indexBrazilianCuts(evidence.brazilianReferences ?? []);
   const approvedPassages = new Set(base.days.flatMap(({ forms }) => forms.flatMap(({ readings }) =>
     readings.flatMap((reading) => reading.sourceId === sourceId ? reading.paragraphs?.flat() ?? [] : []))));
   const proposed = candidate.sources.find(({ id }) => id === sourceId);
@@ -230,6 +253,7 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
         if (item.kind !== target.kind || witness.tipo !== target.kind || !sameReference(witness.referencia) ||
             !sameReference(item.reference) || (witness.referencia_adotada && !sameReference(witness.referencia_adotada)) ||
             (!confirmed.has(witness.conferencia_da_referencia) && !addedEvidence &&
+              !referenceProof.has([day.date, form.id, target.reference].join('/')) &&
               !(witness.conferencia_brasileira?.url === cnbb && witness.conferencia_brasileira.opcoes_br?.includes(target.reference)))) {
           omit('referência, papel ou formulário diverge do acervo');
           continue;
@@ -263,8 +287,26 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
         const rejoined = new Set(ids.filter((id) => witness.estado === 'pronto' && !fragments.has(id) &&
           rejoinedVerse(parsed, id, (notation ? item.psalm : target.psalm)?.vulgate)));
         const idsWithCuts = ids.filter((id) => /[a-z]$/.test(id) && !rejoined.has(id));
+        const indexed = new Map();
+        if (!addedEvidence && !combined) {
+          for (const id of idsWithCuts) {
+            const [, chapter, suffix] = id.split('.');
+            const match = /^(\d+)([a-z]+)$/.exec(suffix);
+            if (!match) continue;
+            const [, number, parts] = match;
+            const text = proposed.verses[id];
+            const existing = fragments.get(id);
+            if (!text || (existing && existing.texto !== text)) continue;
+            const regional = cutProof.get([code, chapter, suffix].join('.'));
+            if (regional?.texto !== text) continue;
+            const proof = 'Conferência brasileira de ' + regional.date + ' · ' + regional.reference;
+            indexed.set(id, proof);
+            fragments.set(id, { id: [book, chapter, number].join('.'), incisos: parts, texto: text,
+              confianca: 'alta', prova: proof });
+          }
+        }
         if (!ids.length || !ids.every((id) => verseKey.test(id) && id.startsWith(book + '.')) ||
-            new Set(ids).size !== ids.length || !proofFor(idsWithCuts, witness, Boolean(addedEvidence))) {
+            new Set(ids).size !== ids.length || !proofFor(idsWithCuts, witness, Boolean(addedEvidence), fragments, indexed)) {
           omit('recorte sem prova suficiente ou dados incompletos');
           continue;
         }
@@ -286,7 +328,8 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
           omit('versículo depende de correção, outra edição ou revisão');
           continue;
         }
-        prepared.push({ target, record, code, parsed: exact, combined, numbering, notation, psalm: notation ? item.psalm : target.psalm, book, exam, fromSupplement: Boolean(addedEvidence) });
+        prepared.push({ target, record, code, parsed: exact, combined, numbering, notation, psalm: notation ? item.psalm : target.psalm,
+          book, exam, fromSupplement: Boolean(addedEvidence), indexed });
       }
     }
   }
@@ -367,7 +410,7 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
     corrected.push({ id: row.id, before: row.texto_no_app_hoje, after: row.conferido, reference: proof.reference });
   }
   const imported = [];
-  for (const { target, record, code, parsed, combined, numbering, notation, psalm = target.psalm, book, exam, fromSupplement } of prepared) {
+  for (const { target, record, code, parsed, combined, numbering, notation, psalm = target.psalm, book, exam, fromSupplement, indexed } of prepared) {
     const cuts = exam.filter(({ parts }) => parts).map(({ id }) => ({ passage: id, status: 'conferido' }));
     const reading = { ...target, sourceId, paragraphs: [exam.map(({ id }) => id)] };
     if (cuts.length) reading.cuts = cuts;
@@ -471,7 +514,8 @@ export function mergeRevision2(base, candidate, revision, complement, epub, revi
     if (combined || notation) delete target.referenceStatus;
     Object.assign(target, reading);
     const corrections = [...new Set(selected.flatMap(({ digit }) => digit ? [digit] : []))];
-    imported.push({ ...record, complement: fromSupplement, ...(corrections.length ? { corrections } : {}) });
+    imported.push({ ...record, complement: fromSupplement, ...(corrections.length ? { corrections } : {}),
+      ...(indexed?.size ? { cutEvidence: Object.fromEntries(indexed) } : {}) });
   }
   const counts = { completa: 0, parcial: 0, referencias: 0 };
   const alternatives = { forms: 0, completeForms: 0, options: 0, withText: 0, continuations: 0, completeContinuations: 0, completeDays: 0 };
@@ -525,6 +569,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const facsimiles = read(facsimilePath);
   const evidence = {
     editorial,
+    brazilianReferences: read(resolve(folder, 'fontes/referencias_brasileiras.json')).itens,
     digitization: digitalFolder ? readDigitization(digitalFolder, facsimiles) : undefined,
     alreadyIntegrated: read(resolve(folder, 'app/correcoes_textos_ja_integrados.json')),
     facsimiles,

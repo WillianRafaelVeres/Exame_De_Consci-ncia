@@ -280,7 +280,7 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 706,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 711,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -291,16 +291,32 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
   }
   const source = bundled.sources.find(({ id }) => id === 'figueiredo-scriptura-1950');
-  assert.equal(Object.keys(source.verses).length, 3597);
-  assert.equal(Object.keys(source.verseEvidence).length, 547);
+  assert.equal(Object.keys(source.verses).length, 3607);
+  assert.equal(Object.keys(source.verseEvidence).length, 548);
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 77, parcial: 255, referencias: 32 });
+  assert.deepEqual(coverage, { completa: 78, parcial: 254, referencias: 32 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
   assert.ok(readingsFor('2027-04-04').find(({ reference }) => reference === '1Jo 5,1-6')?.paragraphs);
+  const canticle = [
+    ['2027-01-10', 'Is 12,2-3.4bcd.5-6'],
+    ['2027-03-27', 'Is 12,2-3.4bcd.5-6'],
+    ['2027-05-31', 'Cânt.: Is 12,2-3.4bcd.5-6'],
+    ['2027-06-04', 'Is 12,2-3.4bcd.5-6'],
+  ];
+  for (const [date, reference] of canticle) {
+    const reading = readingsFor(date).find((reading) => reading.reference === reference);
+    assert.ok(reading?.paragraphs.some((text) => text.includes(source.verses['Is.12.4bcd'])), date);
+    assert.match(reading.source.credit, /Scriptura/);
+  }
+  assert.equal(queryDay(bundled, '2027-05-31').day.forms[0].completeness, 'completa');
+  const apparition = readingsFor('2027-10-12').find(({ reference }) => reference === 'Ap 12,1.5.13a.15-16a');
+  for (const id of ['Ap.12.13a', 'Ap.12.16a']) {
+    assert.ok(apparition.paragraphs.some((text) => text.includes(source.verses[id])), id);
+  }
   for (const [date, reference] of [
     ['2026-12-27', 'Sl 104(105),1b-2.3-4.5-6.8-9'],
     ['2027-01-03', 'Sl 71(72),1-2.7-8.10-11.12-13'],
