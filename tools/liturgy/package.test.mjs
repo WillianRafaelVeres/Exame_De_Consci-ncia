@@ -9,6 +9,7 @@ import { hebrewPsalms, parseReference, queryDay } from '../../src/liturgy/catalo
 import { fictionalCatalog } from './fixture.mjs';
 import { importPackage } from './import-package.mjs';
 import { validateCatalog, validateForBundle } from './validate.mjs';
+import { applyDigitization } from './digitization-corrections.mjs';
 
 const copy = () => structuredClone(fictionalCatalog);
 const manifestPath = fileURLToPath(new URL('./manifests/piloto-2026-12-13_14.json', import.meta.url));
@@ -279,7 +280,7 @@ test('linha de comando da importação: códigos 0, 1 e 2', () => {
 test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto de texto integral', () => {
   const bundled = JSON.parse(readFileSync(new URL('../../src/liturgy/data.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateForBundle(bundled), {
-    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 615,
+    coverage: { from: '2026-11-29', to: '2027-11-27' }, days: 364, forms: 370, readings: 1196, withText: 706,
   });
   for (const date of ['2026-12-13', '2026-12-14']) {
     const query = queryDay(bundled, date);
@@ -290,12 +291,12 @@ test('o acervo de 2027 cobre todas as datas com referências e preserva o piloto
     assert.ok(query.day.forms[0].readings.find(({ source }) => source)?.source.credit.includes('Scriptura'));
   }
   const source = bundled.sources.find(({ id }) => id === 'figueiredo-scriptura-1950');
-  assert.equal(Object.keys(source.verses).length, 2922);
-  assert.equal(Object.keys(source.verseEvidence).length, 285);
+  assert.equal(Object.keys(source.verses).length, 3597);
+  assert.equal(Object.keys(source.verseEvidence).length, 547);
   assert.equal(source.chapterEnds['Ex.14'], 31);
   const coverage = { completa: 0, parcial: 0, referencias: 0 };
   for (const { date } of bundled.days) coverage[queryDay(bundled, date).day.forms[0].completeness] += 1;
-  assert.deepEqual(coverage, { completa: 54, parcial: 254, referencias: 56 });
+  assert.deepEqual(coverage, { completa: 77, parcial: 255, referencias: 32 });
   const readingsFor = (date) => queryDay(bundled, date).day.forms[0].readings;
   assert.ok(readingsFor('2027-01-11').find(({ reference }) => reference === 'Mc 1,14-20')?.paragraphs);
   assert.ok(readingsFor('2027-03-19').find(({ reference }) => reference === 'Sl 88(89),2-3.4-5.27.29')?.paragraphs);
@@ -347,7 +348,7 @@ test('o complemento do santoral corrige referências e inclui alternativas prese
   const andrew = day('2026-11-30');
   assert.equal(andrew.title, 'Santo André, Apóstolo');
   assert.equal(andrew.forms[0].completeness, 'parcial');
-  assert.equal(andrew.forms[0].readings[0].paragraphs, null);
+  assert.ok(andrew.forms[0].readings[0].paragraphs);
   assert.ok(andrew.forms[0].readings[1].paragraphs);
   assert.equal(andrew.forms[0].readings[2].paragraphs, null);
   assert.deepEqual(andrew.forms[0].readings.map(({ reference }) => reference),
@@ -382,7 +383,7 @@ test('as cinco missas de Natal preservam o dia e aplicam o bloqueio de texto a c
   assert.deepEqual(forms.map(({ readings }) => readings.filter(({ paragraphs }) => paragraphs).map(({ reference }) => reference)),
     [['Is 52,7-10', 'Sl 97(98),1.2-3ab.3cd-4.5-6', 'Hb 1,1-6', 'Jo 1,1-18'],
       ['Is 62,1-5', 'Sl 88(89),4-5.16-17.27.29', 'At 13,16-17.22-25'],
-      ['Is 9,1-6', 'Tt 2,11-14'], ['Is 62,11-12', 'Sl 96(97),1.6.11-12']]);
+      ['Is 9,1-6', 'Tt 2,11-14', 'Lc 2,1-14'], ['Is 62,11-12', 'Sl 96(97),1.6.11-12', 'Lc 2,15-20']]);
   assert.equal(forms[0].completeness, 'completa');
   const badNumbering = structuredClone(catalog);
   const advent = badNumbering.days.find(({ date }) => date === '2026-12-25').forms[2].readings[0];
@@ -428,8 +429,27 @@ test('acervo editorial reúne partes inteiras, valida a numeração e conserva o
   assert.equal(joel.reference, 'Jl 4,12-21');
   assert.equal(joel.numbering.reference, 'Jl 3,12-21');
   const christmas = queryDay(catalog, '2026-12-25').day.forms;
-  assert.equal(christmas[2].readings.at(-1).paragraphs, null);
-  assert.equal(christmas[3].readings.at(-1).paragraphs, null);
+  assert.ok(christmas[2].readings.at(-1).paragraphs);
+  assert.ok(christmas[3].readings.at(-1).paragraphs);
+  assert.equal(christmas[2].readings[1].paragraphs, null);
+  assert.equal(christmas[3].readings[2].paragraphs, null);
   assert.equal(form('2027-02-12').readings.at(-1).paragraphs, null);
   assert.equal(form('2027-07-30').readings[1].paragraphs, null);
+});
+
+test('a correção de digitalização exige igualdade literal e preserva os recortes', () => {
+  const proof = { edition: 'Edição de teste', credit: 'Crédito de teste', reference: 'https://archive.org/details/fixture/page/n2' };
+  const approved = new Map([
+    ['Lc.2.13', { id: 'Lc.2.13', antes: 'Antes. do fim', depois: 'Antes do fim', volume: 10, pagina: '3', proof }],
+    ['Lc.2.14', { id: 'Lc.2.14', antes: 'Outra frase', depois: 'Nova frase', volume: 10, pagina: '3', proof }],
+  ]);
+  const source = { verses: { 'Lc.2.13': 'Antes. do fim', 'Lc.2.13a': 'Antes.', 'Lc.2.14': 'Outra  frase' } };
+  const result = applyDigitization(source, { corrections: approved });
+  assert.equal(source.verses['Lc.2.13'], 'Antes do fim');
+  assert.equal(source.verses['Lc.2.13a'], 'Antes.');
+  assert.equal(source.verses['Lc.2.14'], 'Outra  frase');
+  assert.deepEqual(source.verseEvidence['Lc.2.13'], proof);
+  assert.equal(result.applied.length, 1);
+  assert.equal(result.conflicts.length, 2);
+  assert.equal(applyDigitization(source, { corrections: approved }).applied.length, 0);
 });
