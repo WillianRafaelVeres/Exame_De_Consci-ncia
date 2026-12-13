@@ -12,9 +12,9 @@ export const sourceBookCodes = new Map([
   'Hb:hbr Tg:jac 1Pd:1ptr 2Pd:2ptr 1Jo:1jo 2Jo:2jo 3Jo:3jo Jd:jud Ap:apc',
 ].join(' ').split(' ').map((entry) => entry.split(':')));
 
-export function readFigueiredoChapters(epubPath, chapterKeys) {
+export function readFigueiredoChapters(epubPath, chapterKeys, { allowMissing = false } = {}) {
   const verifier = fileURLToPath(new URL('./read-figueiredo-epub.py', import.meta.url));
-  const verified = spawnSync('python', ['-I', verifier, epubPath], {
+  const verified = spawnSync('python', ['-I', verifier, epubPath, ...(allowMissing ? ['--allow-missing'] : [])], {
     input: JSON.stringify([...new Set(chapterKeys)]), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
   });
   assert.equal(verified.status, 0, verified.error?.message || verified.stderr || 'Falha ao conferir o EPUB.');

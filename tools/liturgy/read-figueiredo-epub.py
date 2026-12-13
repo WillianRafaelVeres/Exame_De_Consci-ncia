@@ -26,7 +26,7 @@ def text_without_notes(element):
     return "".join(parts)
 
 
-def read_chapters(path, requests):
+def read_chapters(path, requests, allow_missing=False):
     chapters = {}
     with ZipFile(path) as epub:
         metadata = parse_xml(epub, "OEBPS/package.opf").find("{*}metadata")
@@ -39,6 +39,8 @@ def read_chapters(path, requests):
             if not re.fullmatch(r"[1-4]?[a-z]{2,6}\.[1-9][0-9]{0,2}", key):
                 raise ValueError(f"Capítulo inválido: {key}")
             name = "OEBPS/xhtml/" + key.replace(".", "-") + ".xhtml"
+            if allow_missing and name not in epub.NameToInfo:
+                continue
             verses = {}
             root = parse_xml(epub, name)
             for paragraph in root.iter("{http://www.w3.org/1999/xhtml}p"):
@@ -56,4 +58,4 @@ def read_chapters(path, requests):
 
 
 if __name__ == "__main__":
-    print(json.dumps(read_chapters(Path(sys.argv[1]), json.load(sys.stdin)), ensure_ascii=True))
+    print(json.dumps(read_chapters(Path(sys.argv[1]), json.load(sys.stdin), '--allow-missing' in sys.argv[2:]), ensure_ascii=True))

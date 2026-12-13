@@ -281,13 +281,13 @@ try {
 
   const noText = 'Só as referências nesta data. O texto das leituras ainda não está disponível.';
   const partialText = 'Leituras incompletas nesta data. Algumas mostram só a referência.';
-  async function verifyLiturgy(today, tomorrow, currentHour, tomorrowNotice = partialText) {
+  async function verifyLiturgy(today, tomorrow, currentHour) {
     await openTab('Liturgia', 'Liturgia Diária');
     await visibleText(today).waitFor();
     await visibleText(partialText).waitFor();
     await tap('Próximo dia');
     await visibleText(tomorrow).waitFor();
-    await visibleText(tomorrowNotice).waitFor();
+    await visibleText(partialText).waitFor();
     await tap(/^Voltar para hoje/);
     await visibleText(today).waitFor();
     await back();
@@ -303,8 +303,8 @@ try {
   for (const reference of ['Nm 24,2-7.15-17a', 'Sl 24(25),4bc-5ab.6-7bc.8-9', 'Sl 84(85),8', 'Mt 21,23-27']) {
     await visibleText(reference).waitFor();
   }
-  await visibleText(partialText).waitFor();
   await visibleText(/Digitalização do Scriptura/).waitFor();
+  assert.equal(await visibleText(partialText).count(), 0);
   await tap('Dia anterior');
   await visibleText(/13 de dezembro de 2026/).waitFor();
   await heading('3º Domingo do Advento').waitFor();
@@ -431,7 +431,11 @@ try {
   await visibleText(/Pater noster, qui es in cælis/).first().waitFor({ timeout: 20000 });
   await back();
   await verifyHome('Laudes');
-  await verifyLiturgy(/18 de dezembro de 2026/, /19 de dezembro de 2026/, 'Laudes', noText);
+  await verifyLiturgy(/18 de dezembro de 2026/, /19 de dezembro de 2026/, 'Laudes');
+  await page.clock.setSystemTime(new Date('2027-02-13T15:00:00Z'));
+  await openTab('Liturgia', 'Liturgia Diária');
+  await visibleText(noText).waitFor();
+  await back();
   await openTab('Orações', 'Orações');
   await tap('Nossa Senhora');
   await heading('Nossa Senhora').waitFor();

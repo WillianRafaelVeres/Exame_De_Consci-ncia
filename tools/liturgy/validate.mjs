@@ -178,7 +178,7 @@ function validateReading(value, label, sources) {
   if (reading.relatedReferences !== undefined) {
     const seen = new Set([reading.reference]);
     for (const item of nonEmptyList(reading.relatedReferences, label + ' · referências relacionadas')) {
-      only(object(item, label), ['label', 'reference', 'referenceSource', 'referenceStatus', 'psalm', 'canticle', 'sourceId', 'paragraphs'], label);
+      only(object(item, label), ['label', 'reference', 'referenceSource', 'referenceStatus', 'psalm', 'canticle', 'sourceId', 'paragraphs', 'cuts'], label);
       if (!['Forma breve', 'Alternativa', 'Continuação'].includes(item.label) || seen.has(item.reference)) {
         throw new Error(label + ' · referência relacionada duplicada ou tipo inválido.');
       }

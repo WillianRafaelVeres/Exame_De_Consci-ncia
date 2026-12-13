@@ -36,6 +36,7 @@ export type RelatedReference = {
   canticle?: boolean;
   sourceId?: string;
   paragraphs?: readonly (readonly string[])[];
+  cuts?: Reading['cuts'];
 };
 
 export type Reading = {
