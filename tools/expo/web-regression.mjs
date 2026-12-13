@@ -385,7 +385,8 @@ try {
         const url = new URL(await image.evaluate((element) => element.currentSrc));
         assert.equal(url.origin, origin.origin);
         const path = url.searchParams.get('unstable_path') ?? url.pathname;
-        assert.ok(path.endsWith('/' + file + '.' + format), path);
+        const filename = file + (format === 'png' ? '-static.png' : '.webp');
+        assert.ok(path.endsWith('/' + filename), path);
         if (!full && step === 1) await checkMovingImage(image);
         if (resume && step === 3) {
           await setVisibility('hidden');

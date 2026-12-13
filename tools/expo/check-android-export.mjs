@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -53,19 +54,27 @@ function checkAsset(path, type) {
   return bytes;
 }
 
+const require = createRequire(import.meta.url);
+const { getAndroidResourceIdentifier } = require('@react-native/assets-registry/path-support');
 const rosaryDir = 'assets/rosary/';
 const rosaryFiles = readdirSync(resolve(root, rosaryDir));
 const animations = rosaryFiles.filter((name) => name.endsWith('.webp')).sort();
 const stills = rosaryFiles.filter((name) => name.endsWith('.png')).sort();
 assert.equal(animations.length, 20);
-assert.deepEqual(stills, animations.map((name) => name.replace(/\.webp$/, '.png')));
+assert.deepEqual(stills, animations.map((name) => name.replace(/\.webp$/, '-static.png')));
+const drawableIds = [...animations, ...stills].map((file) => getAndroidResourceIdentifier({
+  httpServerLocation: '/assets/assets/rosary',
+  name: file.slice(0, file.lastIndexOf('.')),
+}));
+assert.equal(new Set(drawableIds).size, drawableIds.length, 'Colisão entre recursos Android do Rosário');
+
 for (const name of animations) {
   const webp = checkAsset(rosaryDir + name, 'webp');
   const { frames, duration, loops } = readAnimation(webp, name);
   assert.ok(frames > 1, name);
   assert.equal(duration, 4000, name);
   assert.equal(loops, 1, name);
-  const png = checkAsset(rosaryDir + name.replace(/\.webp$/, '.png'), 'png');
+  const png = checkAsset(rosaryDir + name.replace(/\.webp$/, '-static.png'), 'png');
   assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
 }
 
