@@ -2,6 +2,7 @@ import {
   hebrewPsalms, licenseStatuses, liturgicalColors, parseReference, passagesMatchReference, parseCombinedPsalm, combinedPsalmMatches, equivalentReferenceNotation,
   readingKinds, resolveDay, resolveParagraphs, sourceCanBeShown, verseKey,
 } from '../../src/liturgy/catalog.ts';
+import { isHistoricalProof } from './historical-edition.mjs';
 
 const oneDay = 24 * 60 * 60 * 1000;
 const reviews = ['conferido', 'pendente'];
@@ -102,7 +103,8 @@ function validateSource(value, ids) {
     text(proof.edition, label + ' · edição do versículo', 200);
     text(proof.credit, label + ' · crédito do versículo', 300);
     text(proof.reference, label + ' · página de origem', 300);
-    if (!/^https:\/\/archive\.org\/details\/[^/]+\/page\/n\d+$/.test(proof.reference)) {
+    if (!/^https:\/\/archive\.org\/details\/[^/]+\/page\/n\d+$/.test(proof.reference) &&
+        !isHistoricalProof(key, proof)) {
       throw new Error(label + ' · imagem da edição de origem inválida: ' + key);
     }
   }
@@ -178,12 +180,13 @@ function validateReading(value, label, sources) {
   if (reading.relatedReferences !== undefined) {
     const seen = new Set([reading.reference]);
     for (const item of nonEmptyList(reading.relatedReferences, label + ' · referências relacionadas')) {
-      only(object(item, label), ['label', 'reference', 'referenceSource', 'referenceStatus', 'psalm', 'canticle', 'sourceId', 'paragraphs', 'cuts'], label);
+      only(object(item, label), ['label', 'reference', 'referenceSource', 'referenceStatus', 'psalm', 'canticle', 'sourceId', 'paragraphs', 'cuts', 'condition', 'numbering'], label);
       if (!['Forma breve', 'Alternativa', 'Continuação'].includes(item.label) || seen.has(item.reference)) {
         throw new Error(label + ' · referência relacionada duplicada ou tipo inválido.');
       }
       seen.add(item.reference);
-      const { label: title, ...option } = item;
+      const { label: title, condition, ...option } = item;
+      if (condition !== undefined) text(condition, label + ' · rubrica da variante', 100);
       validateReading({ ...option, kind: reading.kind, title }, label + ' · referência relacionada', sources);
     }
   }

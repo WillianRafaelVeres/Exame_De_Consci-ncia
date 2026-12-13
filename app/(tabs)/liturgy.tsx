@@ -183,6 +183,7 @@ function ReadingVariant({ variant }: { variant: NonNullable<ResolvedReading['rel
   if (!variant.text) return <Text style={[styles.reference, { color: colors.purpleSoft }]}>{label}</Text>;
   return (
     <View>
+      {variant.condition && <Text style={[styles.meta, { color: colors.textSecondary }]}>{variant.condition}</Text>}
       {continuation ? <Text style={[styles.reference, { color: colors.purpleSoft }]}>{label}</Text> : (
         <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }} aria-expanded={expanded}
           onPress={() => setExpanded(!expanded)}

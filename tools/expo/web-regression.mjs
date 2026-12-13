@@ -279,15 +279,14 @@ try {
   await verifyHome('Completas');
   info('Exame para a confissão em 23 etapas e retorno à preparação, com perfil vazio');
 
-  const noText = 'Só as referências nesta data. O texto das leituras ainda não está disponível.';
   const partialText = 'Leituras incompletas nesta data. Algumas mostram só a referência.';
-  async function verifyLiturgy(today, tomorrow, currentHour) {
+  async function verifyLiturgy(today, tomorrow, currentHour, partialTomorrow = false) {
     await openTab('Liturgia', 'Liturgia Diária');
     await visibleText(today).waitFor();
-    await visibleText(partialText).waitFor();
+    assert.equal(await visibleText(partialText).count(), 0);
     await tap('Próximo dia');
     await visibleText(tomorrow).waitFor();
-    await visibleText(partialText).waitFor();
+    assert.equal(await visibleText(partialText).count(), Number(partialTomorrow));
     await tap(/^Voltar para hoje/);
     await visibleText(today).waitFor();
     await back();
@@ -311,12 +310,12 @@ try {
   for (const reference of ['Is 61,1-2a.10-11', 'Lc 1,46-48.49-50.53-54', '1Ts 5,16-24', 'Is 61,1 (Lc 4,18)', 'Jo 1,6-8.19-28']) {
     await visibleText(reference).waitFor();
   }
-  await visibleText(partialText).waitFor();
+  assert.equal(await visibleText(partialText).count(), 0);
   await visibleText(/Digitalização do Scriptura/).waitFor();
   assert.equal(await visibleText(/fictícia|texto inventado/i).count(), 0);
   await tap('Dia anterior');
   await visibleText('Gl 4,4-7').waitFor();
-  await visibleText(partialText).waitFor();
+  assert.equal(await visibleText(partialText).count(), 0);
   await tap(/^Voltar para hoje/);
   await visibleText(/17 de dezembro de 2026/).waitFor();
   await back();
@@ -431,10 +430,12 @@ try {
   await visibleText(/Pater noster, qui es in cælis/).first().waitFor({ timeout: 20000 });
   await back();
   await verifyHome('Laudes');
-  await verifyLiturgy(/18 de dezembro de 2026/, /19 de dezembro de 2026/, 'Laudes');
+  await verifyLiturgy(/18 de dezembro de 2026/, /19 de dezembro de 2026/, 'Laudes', true);
   await page.clock.setSystemTime(new Date('2027-02-13T15:00:00Z'));
   await openTab('Liturgia', 'Liturgia Diária');
-  await visibleText(noText).waitFor();
+  await visibleText('Is 58,9b-14').waitFor();
+  assert.equal(await visibleText(partialText).count(), 0);
+  await visibleText(/Transcrição Emendatio/i).first().waitFor();
   await back();
   await openTab('Orações', 'Orações');
   await tap('Nossa Senhora');

@@ -14,11 +14,12 @@ export function readDigitization(path, facsimiles) {
   const checkpoint = read(path, 'checkpoint.json');
   assert.equal(checkpoint.app_lido, baseCommit);
   assert.equal(checkpoint.final, true);
-  const notApproved = [
-    ...read(path, 'nao_aplicar.json'),
-    ...checkpoint.inconclusivos,
-    ...checkpoint.pendentes,
-  ];
+  const declined = read(path, 'nao_aplicar.json');
+  const unresolved = new Set([...checkpoint.inconclusivos, ...checkpoint.pendentes].map(({ chave }) => canonicalId(chave)));
+  const notApproved = [...declined, ...checkpoint.inconclusivos, ...checkpoint.pendentes];
+  const fidelity = new Map(declined.filter(({ chave, categoria, antes, depois }) =>
+    !unresolved.has(canonicalId(chave)) && categoria === 'fiel_ao_impresso' && antes?.trim() && depois == null)
+    .map((row) => [canonicalId(row.chave), row]));
   const blocked = new Set(notApproved.map(({ chave }) => canonicalId(chave)));
   const volumeLinks = new Map();
   for (const { volume, imagem } of facsimiles) {
@@ -53,7 +54,7 @@ export function readDigitization(path, facsimiles) {
         proof: { edition, credit, reference: root + '/page/n' + (Number(page[1]) - 1) } });
     }
   }
-  return { corrections, blocked, rejected };
+  return { corrections, blocked, rejected, fidelity };
 }
 
 export function applyDigitization(source, digitization) {

@@ -30,6 +30,7 @@ export type TextSource = {
 export type RelatedReference = {
   label: 'Forma breve' | 'Alternativa' | 'Continuação';
   reference: string;
+  condition?: string;
   referenceSource?: string;
   referenceStatus?: ReferenceStatus;
   psalm?: { vulgate: number; hebrew: number };
@@ -37,6 +38,7 @@ export type RelatedReference = {
   sourceId?: string;
   paragraphs?: readonly (readonly string[])[];
   cuts?: Reading['cuts'];
+  numbering?: Reading['numbering'];
 };
 
 export type Reading = {
@@ -186,6 +188,7 @@ export function parseReference(reference: string): ParsedReference | null {
 
   const book = psalm ? 'Sl' : other![1].replace(/\s/g, '');
   let body = psalm ? psalm[3] : other![2];
+  if (/\d[a-z]{0,4}\s+(?=\d)/i.test(body)) return null;
   if (!psalm && singleChapterBooks.has(book) && !body.includes(',')) body = '1,' + body;
   const psalmNumbers = psalm ? [psalm[1], psalm[2]].filter(Boolean).map(Number) : null;
   const ranges: ParsedReference['ranges'] = [];
@@ -212,7 +215,11 @@ export function equivalentReferenceNotation(published: string, normalized: strin
   if (!parseReference(normalized) || parseReference(published)) return false;
   const comma = published.indexOf(',');
   if (comma < 0 || published.slice(0, comma) !== normalized.split(',')[0]) return false;
-  return published.slice(0, comma + 1) + published.slice(comma + 1).replace(/,/g, '.') === normalized;
+  const head = published.slice(0, comma + 1);
+  const body = published.slice(comma + 1);
+  const withPoints = body.replace(/,/g, '.');
+  const withMissingPoint = body.replace(/(\d[a-z]{0,4}) (?=[1-9]\d{0,2}[a-z]{1,4}(?:$|[.;]))/g, '$1.');
+  return head + withPoints === normalized || head + withMissingPoint === normalized;
 }
 
 // Dois salmos na mesma leitura, com a numeração dupla preservada em cada parte.
