@@ -19,6 +19,8 @@ type Props = {
   focused: boolean;
   groups: readonly RosaryMysteryKey[];
   initialGroup: RosaryMysteryKey;
+  /** Intenções da versão 2.0.2 que ainda estão no Cofre; trazê-las pede o desbloqueio uma única vez. */
+  legacy?: { pending: boolean; bring(): Promise<boolean> };
 };
 type Status = 'loading' | 'ready' | 'saving' | 'saved' | 'load-failed' | 'save-failed';
 
@@ -26,7 +28,7 @@ const GAP = 8;
 const SIDE = 16;
 const MAX_WIDTH = 600;
 
-export function RosaryIntentionsForm({ store, focused, groups, initialGroup }: Props) {
+export function RosaryIntentionsForm({ store, focused, groups, initialGroup, legacy }: Props) {
   const router = useRouter();
   const colors = useBrisaColors();
   const { width, fontScale: systemScale } = useWindowDimensions();
@@ -35,6 +37,7 @@ export function RosaryIntentionsForm({ store, focused, groups, initialGroup }: P
   const [draft, setDraft] = useState(() => createDraft(null));
   const [status, setStatus] = useState<Status>('loading');
   const [attempt, setAttempt] = useState(0);
+  const [bringing, setBringing] = useState<'idle' | 'busy' | 'failed' | 'done'>('idle');
   const [bodyHeight, setBodyHeight] = useState(0);
   const scroll = useRef<ScrollView>(null);
   const tops = useRef<number[]>([]);
@@ -151,6 +154,28 @@ export function RosaryIntentionsForm({ store, focused, groups, initialGroup }: P
               As intenções não podem ser guardadas neste aparelho.
             </Text>
           )}
+          {!!store && legacy?.pending && bringing !== 'done' && (
+            <View style={[styles.legacy, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+              <Text style={[styles.message, { textAlign: 'left', color: colors.textSecondary }]}>
+                {bringing === 'failed'
+                  ? 'Não foi possível trazer as intenções antigas. Tente de novo.'
+                  : 'As intenções que você escreveu antes desta atualização estão guardadas no Cofre. Desbloqueie uma única vez para trazê-las para cá.'}
+              </Text>
+              <Button
+                title="Trazer intenções antigas"
+                variant="secondary"
+                disabled={bringing === 'busy'}
+                onPress={() => {
+                  setBringing('busy');
+                  void legacy.bring().then((brought) => {
+                    setBringing(brought ? 'done' : 'failed');
+                    // Recarrega sem perder o que já foi digitado nesta tela.
+                    if (brought) setAttempt((value) => value + 1);
+                  }, () => setBringing('failed'));
+                }}
+              />
+            </View>
+          )}
           {status === 'load-failed' && (
             <View style={styles.retry}>
               <Text accessibilityRole="alert" style={[styles.message, { color: colors.error }]}>Não foi possível abrir as intenções.</Text>
@@ -212,6 +237,7 @@ const styles = StyleSheet.create({
   groups: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   group: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderWidth: 1, borderRadius: 14 },
   groupLabel: { textAlign: 'center', fontFamily: typography.semibold },
+  legacy: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 10 },
   notice: { borderWidth: 1, borderRadius: 14, padding: 12, fontFamily: typography.interface, fontSize: 14 },
   retry: { gap: 8 },
   field: { flexGrow: 1, gap: 6 },

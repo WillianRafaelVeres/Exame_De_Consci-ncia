@@ -69,7 +69,7 @@ const privateFixtures = {
   'custodia:rosary_intentions:v1': '{"monday":["FIXTURE-PRIVADA-BRISA"]}',
   'custodia:vaultPinHash': 'FIXTURE-PRIVADA-BRISA',
 };
-const publicKeys = ['brisa:preferences', 'custodia:breviario:db', 'custodia:breviario:prefs', 'custodia:prayers'];
+const publicKeys = ['brisa:preferences', 'custodia:breviario:db', 'custodia:breviario:prefs', 'custodia:breviario:rezadas', 'custodia:prayers'];
 const viewport = { width: 320, height: 640 };
 
 let activePage;

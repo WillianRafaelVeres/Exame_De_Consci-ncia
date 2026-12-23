@@ -187,10 +187,9 @@ test('Expo preview denies private and unknown keys at the storage boundary', () 
     'custodia:setting:vault_biometric_enabled',
     'custodia:setting:vault_auto_lock_minutes',
     'custodia:setting:exam_profile',
-    'custodia:breviario:rezadas',
     'future:unclassified',
   ]) assert.equal(isPublicStorageKey(key), false, key);
-  for (const key of ['brisa:exam', 'brisa:preferences', 'custodia:breviario:db', 'custodia:breviario:prefs', 'custodia:prayers']) {
+  for (const key of ['brisa:exam', 'brisa:preferences', 'custodia:breviario:db', 'custodia:breviario:prefs', 'custodia:breviario:rezadas', 'custodia:prayers']) {
     assert.equal(isPublicStorageKey(key), true, key);
   }
 });

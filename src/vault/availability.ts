@@ -32,6 +32,8 @@ const publicStorageKeys = new Set([
   'brisa:preferences',
   'custodia:breviario:db',
   'custodia:breviario:prefs',
+  // Quais Horas foram marcadas como rezadas em cada dia; sem texto pessoal.
+  'custodia:breviario:rezadas',
   'custodia:prayers',
 ]);
 
