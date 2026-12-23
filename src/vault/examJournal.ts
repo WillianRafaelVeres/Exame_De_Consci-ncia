@@ -72,3 +72,12 @@ export function pendingExamPurpose(journal: ExamJournal, date: string) {
   }
   return null;
 }
+
+/** O que a pessoa já respondeu prevalece; a resposta antiga só completa o que falta. */
+export function mergeLegacyProfile(current: ExamProfile | null, legacy: ExamProfile): ExamProfile {
+  if (current === null) return legacy;
+  return {
+    vocation: current.vocation ?? legacy.vocation,
+    hasChildren: current.hasChildren || legacy.hasChildren,
+  };
+}

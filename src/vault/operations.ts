@@ -12,6 +12,8 @@ export type VaultDiscardConfirmation = {
   /** Valid once and only for the session it was offered in. */
   confirm(): Promise<void>;
   cancel(): void;
+  /** True when intentions written in version 2.0.2 could not be rescued and would be erased too. */
+  losesIntentions: boolean;
 };
 
 const legacyCollections = {
@@ -253,6 +255,7 @@ export class VaultOperations {
 
   #discardPermit(state: State): VaultDiscardConfirmation {
     return {
+      losesIntentions: this.#legacyIntentions,
       confirm: () => this.#discardCycle(state),
       cancel: () => {
         if (this.#state === state && !state.discardStarted) this.lock();
@@ -513,10 +516,15 @@ export class VaultOperations {
       if (journal !== stored && !await connection.replaceExamJournal(previous, JSON.stringify(journal), signal)) {
         throw new VaultOperationError('storage-failed');
       }
-      for (const { key, stamp, deposit } of deposits) {
-        if (deposit) await connection.removeDeposit(key, stamp, signal);
-      }
       state.unreadable = deposits.length - readable.length;
+      try {
+        for (const { key, stamp, deposit } of deposits) {
+          if (deposit) await connection.removeDeposit(key, stamp, signal);
+        }
+      } catch {
+        // The journal is committed. Leftovers are applied again, harmlessly, on the next unlock.
+        state.connectionLost = true;
+      }
     } catch (error) {
       failure = error;
     }

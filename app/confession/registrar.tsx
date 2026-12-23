@@ -19,6 +19,7 @@ export default function RegisterConfessionScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [canConfirm, setCanConfirm] = useState(false);
+  const [losesIntentions, setLosesIntentions] = useState(false);
 
   useFocusEffect(useCallback(() => {
     focused.current = true;
@@ -44,6 +45,7 @@ export default function RegisterConfessionScreen() {
       }
       permit.current = confirmation;
       setCanConfirm(confirmation !== null);
+      setLosesIntentions(confirmation?.losesIntentions ?? false);
       if (!confirmation) setNotice('A autenticação não foi concluída.');
     } catch {
       if (focused.current) setNotice('Não foi possível autenticar para registrar.');
@@ -82,6 +84,11 @@ export default function RegisterConfessionScreen() {
         )}
         {askingConfirmation && (
           <>
+            {losesIntentions && (
+              <Text style={[styles.copy, { color: colors.textPrimary }]}>
+                Atenção: as intenções do Terço escritas antes desta atualização ainda não foram trazidas do Cofre e serão apagadas junto. Para guardá-las, toque em Cancelar, abra Terço → Intenções e use “Trazer intenções antigas”.
+              </Text>
+            )}
             <Button title="Confirmar e apagar as anotações" onPress={() => void discard()} />
             <Button title="Cancelar" variant="secondary" onPress={() => {
               permit.current?.cancel();

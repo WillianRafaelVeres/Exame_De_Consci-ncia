@@ -146,15 +146,17 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
       await recorder.flush();
       setNotice(null);
     } catch {
-      setNotice('Não foi possível guardar agora. O que você marcou continua na tela e o Brisa vai tentar de novo.');
+      setNotice('Não foi possível guardar agora. O que você marcou continua na tela; o Brisa tenta de novo a cada mudança e ao sair.');
     }
   }, [recorder]);
 
   // Cada mudança vira uma versão nova do mesmo exame, gravada logo em seguida e sem pedir senha.
   const started = useRef(false);
+  // Uma mudança feita enquanto "Concluir" grava não pode devolver o exame ao estado de rascunho.
+  const finishing = useRef(false);
   useEffect(() => {
     if (!canRecord) return;
-    const draft = draftEntry(false);
+    const draft = draftEntry(finishing.current);
     if (!started.current && !draft.sections.length && !draft.purpose && !review) return;
     if (!started.current) vault.protectScreen();
     started.current = true;
@@ -243,6 +245,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
     setNotice(null);
     setFinishFailed(false);
     try {
+      finishing.current = true;
       const entry = draftEntry(true);
       recorder.update(entry, review);
       await recorder.flush();
@@ -256,6 +259,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
       setRecorded(true);
       finish();
     } catch {
+      finishing.current = false;
       setFinishFailed(true);
       setNotice('Não foi possível guardar o exame. O que você marcou continua na tela.');
     } finally {

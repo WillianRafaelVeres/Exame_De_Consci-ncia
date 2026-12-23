@@ -5,7 +5,7 @@ import { createExamFixtureStorage } from './exam-fixture.mjs';
 
 const { VaultOperations } = await import('../../src/vault/operations.ts');
 const { ExamRecorder } = await import('../../src/vault/examRecorder.ts');
-const { decodeExamJournal, lastDailyExamDate, pendingExamPurpose } = await import('../../src/vault/examJournal.ts');
+const { decodeExamJournal, lastDailyExamDate, mergeLegacyProfile, pendingExamPurpose } = await import('../../src/vault/examJournal.ts');
 const { decodeExamDeposit, encodeExamDeposit } = await import('../../src/vault/examDeposits.ts');
 const { buildExamEntry, emptySection, groupExamNotes, questionsForExam } = await import('../../src/content/privateExam.ts');
 const { commandmentExam } = await import('../../src/data/examContent.ts');
@@ -70,7 +70,9 @@ test('uma interrupção entre gravar o diário e remover o depósito não duplic
       return session.removeDeposit(...remove);
     } };
   } };
-  await assert.rejects(openVault(interrupted).unlock(), { code: 'storage-failed' });
+  const opened = openVault(interrupted);
+  assert.equal(await opened.unlock(), true, 'O diário já está gravado: a abertura não falha');
+  assert.equal((await opened.readExamJournal()).entries.length, 2);
   assert.equal(JSON.parse(fake.inspect().payload).entries.length, 2);
   assert.equal(count(fake.inspect().deposits), 1);
 
@@ -264,4 +266,31 @@ test('as anotações agrupam marcações repetidas por dia e separam o que não 
   assert.equal(texts('other').includes('Anotação de teste'), false);
   assert.equal(questionsForExam(commandmentExam[0], profile).some(({ id }) => id === 'c1_votos'), true);
   assert.equal(questionsForExam(commandmentExam[0], null).some(({ id }) => id === 'c1_votos'), false);
+});
+
+test('registrar avisa quando as intenções da 2.0.2 não puderam ser trazidas', async () => {
+  const fake = createExamFixtureStorage(oldJournal, { intentions: JSON.stringify(intentions('Intenção antiga')) });
+  fake.open.readIntentions = async () => { throw new Error('Falha fictícia do armazenamento aberto'); };
+  const vault = openVault(fake);
+  const confirmation = await vault.authenticateForDiscard();
+  assert.equal(confirmation.losesIntentions, true, 'A tela precisa avisar antes de apagar');
+  assert.notEqual(fake.inspect().legacyIntentions, null, 'Nada é apagado antes da confirmação');
+  confirmation.cancel();
+  assert.equal(vault.hasLegacyIntentions(), true);
+});
+
+test('registrar depois de trazer as intenções não tem aviso de perda', async () => {
+  const fake = createExamFixtureStorage(oldJournal, { intentions: JSON.stringify(intentions('Intenção antiga')) });
+  const confirmation = await openVault(fake).authenticateForDiscard();
+  assert.equal(confirmation.losesIntentions, false);
+  confirmation.cancel();
+});
+
+test('o estilo de vida antigo completa uma resposta parcial sem passar por cima dela', () => {
+  const old = { vocation: 'married', hasChildren: true };
+  assert.deepEqual(mergeLegacyProfile(null, old), old);
+  assert.deepEqual(mergeLegacyProfile({ vocation: null, hasChildren: true }, { vocation: 'married', hasChildren: false }),
+    { vocation: 'married', hasChildren: true });
+  assert.deepEqual(mergeLegacyProfile({ vocation: 'single', hasChildren: false }, { vocation: 'married', hasChildren: false }),
+    { vocation: 'single', hasChildren: false });
 });

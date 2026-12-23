@@ -3,7 +3,7 @@ import { useColorScheme } from 'react-native';
 import { create } from 'zustand';
 import { theme } from '../constants/theme';
 import type { ExamProfile } from '../types';
-import { isExamProfile } from '../vault/examJournal';
+import { isExamProfile, mergeLegacyProfile } from '../vault/examJournal';
 import { getJson, setJson } from './storage';
 
 export interface BrisaPreferences {
@@ -14,6 +14,8 @@ export interface BrisaPreferences {
   reduceMotion: boolean;
   /** Estilo de vida usado pelo exame. Nulo enquanto a pessoa não respondeu. */
   examProfile: ExamProfile | null;
+  /** Verdadeiro depois que o estilo de vida guardado pela versão 2.0.2 foi aproveitado uma vez. */
+  legacyProfileAdopted: boolean;
 }
 
 const defaults: BrisaPreferences = {
@@ -23,6 +25,7 @@ const defaults: BrisaPreferences = {
   onboardingComplete: false,
   reduceMotion: false,
   examProfile: null,
+  legacyProfileAdopted: false,
 };
 
 const key = 'brisa:preferences';
@@ -47,6 +50,7 @@ function normalize(saved: Partial<BrisaPreferences>): BrisaPreferences {
     examProfile: isExamProfile(saved.examProfile)
       ? { vocation: saved.examProfile.vocation, hasChildren: saved.examProfile.hasChildren }
       : null,
+    legacyProfileAdopted: saved.legacyProfileAdopted === true,
   };
 }
 
@@ -80,12 +84,19 @@ function hydrate(): Promise<void> {
   return hydration;
 }
 
-/** Aproveita o estilo de vida que a versão 2.0.2 guardava no Cofre. Uma resposta nova prevalece. */
+/**
+ * Aproveita, uma única vez, o estilo de vida que a versão 2.0.2 guardava no Cofre. Uma resposta
+ * nova prevalece; só o que ainda não foi respondido é completado com a resposta antiga.
+ */
 export async function adoptExamProfile(profile: ExamProfile): Promise<void> {
   if (profile.vocation === null && !profile.hasChildren) return;
   await hydrate();
   const { preferences, update } = usePreferencesStore.getState();
-  if (preferences.examProfile === null) await update({ examProfile: profile });
+  if (preferences.legacyProfileAdopted) return;
+  await update({
+    examProfile: mergeLegacyProfile(preferences.examProfile, profile),
+    legacyProfileAdopted: true,
+  });
 }
 
 export function useBrisaPreferences() {

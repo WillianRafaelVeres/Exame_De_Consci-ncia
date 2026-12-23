@@ -149,7 +149,8 @@ internal class VaultDeposits(context: Context) {
     val alias = DEPOSIT_ALIAS_PREFIX + UUID.randomUUID().toString()
     val config = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_DECRYPT)
       .setKeySize(2048)
-      .setDigests(KeyProperties.DIGEST_SHA256)
+      // SHA-1 is authorized only because MGF1 uses it (see DEPOSIT_OAEP); some builds check it here.
+      .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA1)
       .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
       .setUserAuthenticationRequired(true)
       .setUserAuthenticationParameters(VAULT_AUTH_SECONDS, ANDROID_KEY_AUTH)
