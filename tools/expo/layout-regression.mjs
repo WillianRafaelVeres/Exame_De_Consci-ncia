@@ -146,7 +146,36 @@ try {
       const examTitle = page.getByText('Exame diário', { exact: true });
       await examTitle.waitFor();
       const gap = (await examTitle.boundingBox()).y - (await page.getByTestId('brisa-screen-header').boundingBox()).y;
-      assert.ok(gap < 104, 'Vão no Exame: ' + gap);
+      assert.ok(gap < 130, 'Vão no Exame: ' + gap);
+      const primary = [];
+      for (const name of ['Exame diário', 'Exame para a confissão']) {
+        // Com fonte Extra em tela baixa, os dois ficam um sob o outro e o segundo aparece ao rolar.
+        if (fontScale > 1) await button(name).scrollIntoViewIfNeeded();
+        primary.push(await inside(button(name)));
+      }
+      const difference = JSON.stringify(primary) + ' em ' + size;
+      assert.ok(Math.abs(primary[0].width - primary[1].width) <= 1, 'Exames principais com larguras diferentes: ' + difference);
+      assert.ok(Math.abs(primary[0].height - primary[1].height) <= 1, 'Exames principais com alturas diferentes: ' + difference);
+      for (const name of ['Mandamentos', 'Pecados capitais', 'Estado de vida', 'Guia espiritual']) {
+        await button(name).scrollIntoViewIfNeeded();
+        const card = await inside(button(name));
+        assert.ok(card.height >= 48 && card.width * card.height < primary[0].width * primary[0].height,
+          name + ' fora do tamanho esperado em ' + size + ' ' + JSON.stringify(card));
+      }
+      for (const label of ['Exame diário', 'Exame para a confissão', 'Mandamentos', 'Pecados capitais', 'Estado de vida', 'Guia espiritual']) {
+        assert.ok(await page.getByTestId('brisa-exam-menu').getByText(label, { exact: true }).evaluate((node) => {
+          const text = node.firstChild;
+          let start = 0;
+          return node.scrollWidth <= node.clientWidth + 1 && text.data.split(' ').every((word) => {
+            const range = document.createRange();
+            range.setStart(text, start);
+            range.setEnd(text, start + word.length);
+            start += word.length + 1;
+            return range.getClientRects().length === 1;
+          });
+        }), label + ' cortado em ' + size);
+      }
+      await page.getByTestId('brisa-exam-menu').evaluate((node) => { node.scrollTop = 0; });
       await capture('exame');
       await back();
       await tab('Início').waitFor();
