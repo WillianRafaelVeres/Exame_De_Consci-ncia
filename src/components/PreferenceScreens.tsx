@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { VOCATION_OPTIONS } from '../services/examProfile';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -293,6 +293,16 @@ export function FirstRunPreferencesScreen() {
   const [step, setStep] = useState(0);
   const [busy, notice, save] = useSave();
   const last = step === setupTitles.length - 1;
+
+  // O botão Voltar do Android volta um passo; no primeiro passo, segue o comportamento normal.
+  useEffect(() => {
+    if (step === 0) return undefined;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!busy) setStep(step - 1);
+      return true;
+    });
+    return () => listener.remove();
+  }, [step, busy]);
 
   function finish() {
     save(async () => {

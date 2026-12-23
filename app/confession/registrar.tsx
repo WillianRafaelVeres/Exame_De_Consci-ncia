@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Header } from '../../src/components/Header';
 import { Button } from '../../src/components/Button';
@@ -69,7 +69,7 @@ export default function RegisterConfessionScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
       <Header title="Registrar confissão" onBack={back} />
-      <View style={styles.content}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={[styles.copy, { color: colors.textPrimary }]}>
           Ao registrar a confissão, tudo o que você marcou e anotou desde a última, inclusive os propósitos, será apagado. As intenções do Terço e as preferências continuam.
         </Text>
@@ -91,7 +91,7 @@ export default function RegisterConfessionScreen() {
           </>
         )}
         {status === 'discarding' && <Text aria-live="polite" style={{ color: colors.textSecondary }}>Apagando as anotações…</Text>}
-      </View>
+      </ScrollView>
       <CompletionModal visible={confirmed} title="Confissão registrada"
         message="As anotações deste período foram apagadas. O próximo exame começa do zero." primary={{ label: 'Voltar à preparação', onPress: back }} />
     </SafeAreaView>
@@ -100,6 +100,7 @@ export default function RegisterConfessionScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  scroll: { flex: 1 },
   content: { width: '100%', alignSelf: 'center', maxWidth: 600, padding: 18, gap: 14 },
   copy: { fontSize: 16, lineHeight: 23 },
 });
