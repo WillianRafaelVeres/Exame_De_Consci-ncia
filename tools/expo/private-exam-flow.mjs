@@ -67,23 +67,24 @@ try {
 
   await page.getByRole('tab', { name: 'Terço', exact: true }).click();
   await tap('Intenções');
-  await tap(/Mistérios /);
   await tap('Mistérios Gozosos');
   const firstIntention = page.getByRole('textbox', { name: /Intenção do 1º mistério/ });
   await firstIntention.fill('Intenção de teste original');
-  await tap('Próximo mistério');
   await page.getByRole('textbox', { name: /Intenção do 2º mistério/ }).fill('Intenção de teste secundária');
-  await tap('Salvar intenções');
+  await tap('Salvar');
+  await shown('Intenções salvas').waitFor();
+  await back();
   await tap('Intenções');
-  await tap(/Mistérios /);
   await tap('Mistérios Gozosos');
-  await firstIntention.waitFor();
+  await page.waitForFunction(() => document.querySelector('textarea')?.value !== '');
   assert.equal(await firstIntention.inputValue(), 'Intenção de teste original');
   await firstIntention.fill('Intenção de teste editada');
-  await tap('Salvar intenções');
+  await tap('Salvar');
+  await shown('Intenções salvas').waitFor();
   const storedIntentions = await page.evaluate(() => globalThis.brisaTestVault.inspectIntentions());
   assert.match(storedIntentions, /Intenção de teste editada/);
   assert.match(storedIntentions, /Intenção de teste secundária/);
+  await back();
   await back();
   console.log('OK: intenções fictícias criadas, editadas e recuperadas por mistério');
 

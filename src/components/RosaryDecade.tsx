@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { ReadingText } from './ReadingText';
 import { typography } from '../constants/typography';
@@ -34,19 +34,17 @@ export function RosaryDecade({ group, index, number, total, motionReady, reduced
 }
 
 function DecadeScene({ scene, title, motionReady, reduced }: { scene: RosaryScene; title: string } & Motion) {
-  const { width, height } = useWindowDimensions();
   const colors = useBrisaColors();
-  const sceneHeight = Math.min((width - 32) * 0.52, height * 0.28, 224);
   const [animationFailed, setAnimationFailed] = useState(false);
   const animate = !reduced && !animationFailed;
 
   return (
-    <View style={[styles.scene, { height: sceneHeight, borderColor: colors.cardBorder, backgroundColor: colors.cardSoft }]}>
+    <View testID="brisa-rosary-scene" style={[styles.scene, { backgroundColor: colors.cardSoft }]}>
       {motionReady && (
         <Image
           source={animate ? scene.animation : scene.still}
           style={StyleSheet.absoluteFill}
-          contentFit="contain"
+          contentFit="cover"
           autoplay={animate}
           accessible
           accessibilityLabel={'Cena: ' + title}
@@ -60,7 +58,8 @@ function DecadeScene({ scene, title, motionReady, reduced }: { scene: RosaryScen
 const styles = StyleSheet.create({
   count: { fontSize: 13, textAlign: 'center', fontFamily: typography.semibold },
   title: { fontSize: 23, textAlign: 'center', fontFamily: typography.bold },
-  scene: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  // As vinte cenas têm proporção 5:2: a moldura com a mesma medida mostra a pintura inteira, sem sobra nem corte.
+  scene: { width: '100%', aspectRatio: 5 / 2, borderRadius: 16, overflow: 'hidden' },
   passage: { borderRadius: 14, borderWidth: 1, padding: 12, gap: 5 },
   reference: { fontSize: 14, fontFamily: typography.readingHeading },
   credit: { fontSize: 12, fontFamily: typography.interface },

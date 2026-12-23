@@ -21,6 +21,7 @@ $env:BRISA_PLAYWRIGHT = 'C:/caminho/para/node_modules/playwright-core'
 node tools/expo/web-regression.mjs
 node tools/expo/private-exam-flow.mjs
 node tools/expo/layout-regression.mjs
+node tools/expo/rosary-regression.mjs
 ```
 
 O roteiro abre `/breviario` no Metro e passa pela configuração inicial para chegar ao Início. Essa entrada recebe os cabeçalhos que habilitam o SQLite Web. A rota raiz do Metro pode entregar o HTML fora do middleware que aplica esses cabeçalhos. `BRISA_WEB_ORIGIN` aceita outra porta local e `BRISA_WEB_ENTRY` aceita outro caminho no mesmo servidor. O teste interrompe a execução se o documento de entrada não estiver isolado.
@@ -30,6 +31,8 @@ O percurso inclui Ajustes com tamanho Extra, alternância dos calendários, Comp
 O roteiro de layout confere 320 e 360 px em quatro alturas e temas, com fonte comum e Extra, e pode gravar capturas em `BRISA_LAYOUT_SCREENSHOTS`. O zoom adicional do navegador simula menos espaço útil. Insets, gestos e tamanhos de fonte do sistema Android são avaliados em aparelho.
 
 O segundo roteiro testa o Exame e a Confissão protegidos com armazenamento em memória, injetado somente na aba descartável. A prévia normal continua sem armazenamento privado.
+
+O roteiro do Terço confere o menu, a tela única de intenções e as vinte cenas em 320, 360 e 412 px. Verifica se os nomes dos grupos ficam inteiros, se um só toque em Salvar grava todos os grupos alterados e se cada cena preenche uma única moldura. As intenções usam um armazenamento fictício, injetado somente na aba descartável.
 
 ## TypeScript e verificações locais
 

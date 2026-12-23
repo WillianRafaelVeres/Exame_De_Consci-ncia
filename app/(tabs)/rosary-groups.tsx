@@ -51,7 +51,7 @@ export default function RosaryGroupsScreen() {
             style={[styles.row, { backgroundColor: group === today ? colors.cardSoft : colors.card, borderColor: group === today ? colors.accent : colors.cardBorder }]}
             onPress={() => router.push({ pathname: '/(tabs)/rosary', params: { group } })}
           >
-            <MaterialCommunityIcons name="circle-multiple-outline" size={25} color={colors.accent} />
+            <MaterialCommunityIcons name="circle-multiple-outline" size={28} color={colors.accent} />
             <View style={styles.label}>
               <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>{mysteryLabels[group]}</Text>
               <Text style={[styles.sub, { color: colors.textSecondary }]}>{mysteryDays(group, rosaryGroups)}</Text>
@@ -62,7 +62,7 @@ export default function RosaryGroupsScreen() {
         ))}
         <Pressable
           accessibilityRole="button"
-          style={[styles.row, styles.complete, { backgroundColor: colors.cardSoft, borderColor: colors.purpleSoft }]}
+          style={[styles.row, { backgroundColor: colors.cardSoft, borderColor: colors.purpleSoft }]}
           onPress={() => router.push({ pathname: '/(tabs)/rosary', params: { mode: 'complete' } })}
         >
           <View style={styles.label}>
@@ -78,15 +78,15 @@ export default function RosaryGroupsScreen() {
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
-  content: { width: '100%', maxWidth: 650, alignSelf: 'center', padding: 12, gap: 7 },
+  content: { width: '100%', maxWidth: 650, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 10, flexGrow: 1 },
   screen: { flex: 1 },
-  top: { alignItems: 'center', gap: 2, marginBottom: 6 },
+  top: { alignItems: 'center', gap: 2, marginBottom: 2 },
   date: { fontFamily: typography.interface, fontSize: 15 },
   title: { fontFamily: typography.bold, fontSize: 23 },
   today: { fontFamily: typography.semibold, fontSize: 14 },
-  complete: { marginTop: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 8, minHeight: 49, borderRadius: 16, borderWidth: 1 },
+  // Os cartões dividem entre si a altura livre da tela.
+  row: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 64, borderRadius: 16, borderWidth: 1 },
   label: { flex: 1, gap: 4 },
-  rowTitle: { fontFamily: typography.semibold, fontSize: 17 },
-  sub: { fontFamily: typography.interface, fontSize: 13 },
+  rowTitle: { fontFamily: typography.semibold, fontSize: 18 },
+  sub: { fontFamily: typography.interface, fontSize: 14 },
 });

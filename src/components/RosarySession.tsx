@@ -193,7 +193,7 @@ function ClosingPrayers() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  scroll: { flexGrow: 0, flexShrink: 1 },
+  scroll: { flex: 1 },
   track: { height: 5, borderRadius: 3, marginHorizontal: 16, marginTop: 8, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
   content: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 12 },

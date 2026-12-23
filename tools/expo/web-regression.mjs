@@ -403,9 +403,12 @@ try {
         await visibleText(step + 'º mistério de ' + total).waitFor();
         const image = named('img', 'Cena: ' + title);
         const handle = await image.elementHandle();
-        assert.equal(await image.evaluate((element) => getComputedStyle(element).objectFit), 'contain', title);
         assert.ok(await button('Próximo').evaluate((element) => element.getBoundingClientRect().bottom <= innerHeight), title);
         await page.waitForFunction((element) => element.complete && element.naturalWidth > 0, handle);
+        assert.ok(await image.evaluate((element) => {
+          const { width, height } = element.getBoundingClientRect();
+          return Math.abs(width * element.naturalHeight / element.naturalWidth - height) <= 1;
+        }), 'Cena cortada ou com sobra na moldura: ' + title);
         const url = new URL(await image.evaluate((element) => element.currentSrc));
         assert.equal(url.origin, origin.origin);
         const path = url.searchParams.get('unstable_path') ?? url.pathname;
