@@ -2,6 +2,8 @@ import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '../constants/theme';
+import { typography } from '../constants/typography';
+import { useBrisaColors } from '../services/brisaPreferences';
 
 interface NumpadProps {
   onPress: (digit: string) => void;
@@ -21,6 +23,8 @@ export function Numpad({
   onDelete,
   disabled = false,
 }: NumpadProps) {
+  const colors = useBrisaColors();
+  const keyColors = { backgroundColor: colors.card, borderColor: colors.cardBorder };
   const handleKey = (key: string) => {
     if (disabled) return;
     if (key === 'delete') {
@@ -48,12 +52,14 @@ export function Numpad({
               return (
                 <TouchableOpacity
                   key={key}
-                  style={[styles.key, disabled && styles.keyDisabled]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Apagar"
+                  style={[styles.key, keyColors, disabled && styles.keyDisabled]}
                   onPress={() => handleKey(key)}
                   disabled={disabled}
                   activeOpacity={0.6}
                 >
-                  <Feather name="delete" size={22} color={disabled ? theme.colors.textMuted : theme.colors.textSecondary} />
+                  <Feather name="delete" size={22} color={disabled ? colors.textMuted : colors.textSecondary} />
                 </TouchableOpacity>
               );
             }
@@ -61,12 +67,13 @@ export function Numpad({
             return (
               <TouchableOpacity
                 key={key}
-                style={[styles.key, disabled && styles.keyDisabled]}
+                accessibilityRole="button"
+                style={[styles.key, keyColors, disabled && styles.keyDisabled]}
                 onPress={() => handleKey(key)}
                 disabled={disabled}
                 activeOpacity={0.6}
               >
-                <Text style={styles.keyText}>{key}</Text>
+                <Text maxFontSizeMultiplier={1.5} style={[styles.keyText, { color: colors.textPrimary }]}>{key}</Text>
               </TouchableOpacity>
             );
           })}
@@ -79,20 +86,19 @@ export function Numpad({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    paddingHorizontal: theme.spacing.xl,
+    maxWidth: 320,
+    alignSelf: 'center',
   },
   row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
   },
   key: {
-    width: 80,
+    flex: 1,
     height: 64,
     borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.card,
     borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -105,8 +111,6 @@ const styles = StyleSheet.create({
   },
   keyText: {
     fontSize: theme.fontSize.xl,
-    fontWeight: '300',
-    color: theme.colors.textPrimary,
-    letterSpacing: 1,
+    fontFamily: typography.interface,
   },
 });

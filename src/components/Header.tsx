@@ -21,7 +21,7 @@ export function Header({ title, onBack, leftIcon, rightIcon, onLeftPress, onRigh
 
   return (
     <View testID="brisa-screen-header" style={[styles.container, { borderColor: colors.cardBorder, backgroundColor: colors.background }]}>
-      <View style={[styles.side, rightText ? styles.wideSide : null]}>
+      <View style={[styles.side, rightText ? [styles.wideSide, styles.leftSide] : null]}>
         {(onBack || leftIcon) && (
           <Pressable accessibilityRole="button" accessibilityLabel={onBack ? 'Voltar' : undefined} onPress={onBack ?? onLeftPress} style={styles.iconButton}>
             {leftIcon ?? <Feather name="arrow-left" size={22} color={colors.accent} />}
@@ -29,13 +29,13 @@ export function Header({ title, onBack, leftIcon, rightIcon, onLeftPress, onRigh
         )}
       </View>
       <View style={styles.titleBlock}>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
         {subtitle && <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>}
       </View>
       <View style={[styles.side, rightText ? styles.wideSide : null]}>
         {(rightIcon || rightText) && (
           <Pressable accessibilityRole="button" accessibilityLabel={rightLabel ?? rightText} onPress={onRightPress} style={styles.iconButton}>
-            {rightIcon ?? <Text style={[styles.rightText, { color: colors.accent }]}>{rightText}</Text>}
+            {rightIcon ?? <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={[styles.rightText, { color: colors.accent }]}>{rightText}</Text>}
           </Pressable>
         )}
       </View>
@@ -50,6 +50,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, fontFamily: typography.interface, textAlign: 'center' },
   side: { width: 48, alignItems: 'center' },
   wideSide: { width: 92 },
+  leftSide: { alignItems: 'flex-start' },
   rightText: { fontSize: 14, fontFamily: typography.semibold },
   iconButton: { minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
 });

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { type Href, useFocusEffect, useRouter } from 'expo-router';
+import { type Href, useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { BrandMark } from '../../src/components/BrandMark';
@@ -37,6 +37,7 @@ function hourForClock(date: Date): HourIndex {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const colors = useBrisaColors();
   const paper = useBrisaAppearance() === 'paper';
   const { width, height, fontScale } = useWindowDimensions();
@@ -69,12 +70,15 @@ export default function HomeScreen() {
     return () => { clearInterval(timer); subscription.remove(); };
   }, []));
 
+  // Dois toques rápidos abririam a mesma tela duas vezes; depois do primeiro, o Início já não está em foco.
+  const open = (href: Href) => { if (navigation.isFocused()) router.push(href); };
+
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScrollView style={styles.body} contentContainerStyle={[styles.content, compact && styles.compactContent]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <BrandMark />
-          <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => router.push('/(tabs)/settings')} style={[styles.round, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Ajustes" onPress={() => open('/(tabs)/settings')} style={[styles.round, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <Feather name="settings" size={22} color={colors.accent} />
           </Pressable>
         </View>
@@ -82,7 +86,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={todayExamDone ? 'Rever exame de hoje. Exame concluído.' : 'Iniciar exame de hoje'}
-          onPress={() => router.push('/exam?mode=daily')}
+          onPress={() => open('/exam?mode=daily')}
           style={({ pressed }) => [styles.heroWrap, pressed && styles.pressed]}
         >
           <LinearGradient
@@ -104,15 +108,15 @@ export default function HomeScreen() {
         <View style={styles.prayerGroup}>
           <Text accessibilityRole="header" style={[styles.prayerHeading, { color: colors.textPrimary }]}>Para rezar hoje</Text>
           <View style={styles.shortcuts}>
-            <Shortcut title="Breviário" subtitle={HOUR_NAMES_PT[hour]} compact={compact} icon="book-open-variant-outline" onPress={() => router.push({ pathname: '/breviario/hora', params: { data: localTodayISO(now), hora: String(hour) } })} />
-            <Shortcut title="Terço" subtitle="Mistérios do dia" compact={compact} onPress={() => router.push('/(tabs)/rosary')} />
+            <Shortcut title="Breviário" subtitle={HOUR_NAMES_PT[hour]} compact={compact} icon="book-open-variant-outline" onPress={() => open({ pathname: '/breviario/hora', params: { data: localTodayISO(now), hora: String(hour) } })} />
+            <Shortcut title="Terço" subtitle="Mistérios do dia" compact={compact} onPress={() => open('/(tabs)/rosary')} />
           </View>
         </View>
 
         <View style={[styles.list, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-          <Access title="Preparar confissão" icon="book-cross" onPress={() => router.push('/confession')} />
+          <Access title="Preparar confissão" icon="book-cross" onPress={() => open('/confession')} />
           <View style={[styles.separator, { backgroundColor: colors.cardBorder }]} />
-          <Access title="Cofre privado" icon="lock-outline" onPress={() => router.push('/(tabs)/sins')} />
+          <Access title="Cofre privado" icon="lock-outline" onPress={() => open('/(tabs)/sins')} />
         </View>
       </ScrollView>
 
@@ -123,7 +127,7 @@ export default function HomeScreen() {
             accessibilityRole="tab"
             accessibilityLabel={title}
             accessibilityState={{ selected: !path }}
-            onPress={path ? () => router.push(path) : undefined}
+            onPress={path ? () => open(path) : undefined}
             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
           >
             {title === 'Terço'
@@ -140,7 +144,7 @@ export default function HomeScreen() {
 function Shortcut({ title, subtitle, icon, onPress, compact }: { title: string; subtitle: string; icon?: Icon; onPress: () => void; compact: boolean }) {
   const colors = useBrisaColors();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.shortcut, compact && styles.shortcutCompact, { borderColor: colors.cardBorder, backgroundColor: icon ? colors.card : colors.cardSoft }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={title + ', ' + subtitle} onPress={onPress} style={({ pressed }) => [styles.shortcut, compact && styles.shortcutCompact, { borderColor: colors.cardBorder, backgroundColor: icon ? colors.card : colors.cardSoft }, pressed && styles.pressed]}>
       {icon ? <MaterialCommunityIcons name={icon} color={colors.accent} size={compact ? 22 : 30} /> : <RosaryIcon color={colors.accent} size={compact ? 22 : 30} />}
       <Text style={[styles.shortcutTitle, { color: colors.textPrimary }]}>{title}</Text>
       <Text style={[styles.small, { color: colors.textSecondary }]}>{subtitle}</Text>
@@ -171,11 +175,11 @@ function Access({ title, subtitle, icon, onPress }: { title: string; subtitle?: 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { flex: 1 },
-  content: { width: '100%', maxWidth: 650, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
+  content: { flexGrow: 1, width: '100%', maxWidth: 650, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
   compactContent: { gap: 7, paddingVertical: 5 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   round: { flexShrink: 0, minWidth: 48, minHeight: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  heroWrap: { borderRadius: 24, overflow: 'hidden', flexGrow: 1 },
+  heroWrap: { borderRadius: 24, overflow: 'hidden', flexGrow: 3 },
   hero: { padding: 20, flexGrow: 1, justifyContent: 'center', gap: 7 },
   heroCompact: { padding: 12, gap: 4 },
   heroTitleCompact: { fontSize: 22 },
@@ -183,15 +187,15 @@ const styles = StyleSheet.create({
   heroSub: { fontFamily: typography.interface, fontSize: 14 },
   heroAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3, marginTop: 4 },
   label: { fontSize: 15, fontFamily: typography.semibold, flexShrink: 1 },
-  prayerGroup: { gap: 11, flexGrow: 1 },
+  prayerGroup: { gap: 11, flexGrow: 3 },
   prayerHeading: { fontSize: 19, fontFamily: typography.bold },
-  shortcuts: { flex: 1, flexDirection: 'row', gap: 12 },
+  shortcuts: { flexGrow: 1, flexDirection: 'row', gap: 12 },
   shortcutCompact: { minHeight: 72, padding: 8, gap: 3 },
   shortcut: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 16, gap: 6, minHeight: 112, padding: 14, justifyContent: 'center' },
   shortcutTitle: { fontFamily: typography.semibold, fontSize: 17 },
   small: { fontFamily: typography.interface, fontSize: 13 },
-  list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
-  access: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 9, minHeight: 48 },
+  list: { flexGrow: 2, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  access: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 9, minHeight: 48 },
   accessText: { flex: 1, gap: 3 },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 51 },
   bar: { width: '96%', maxWidth: 650, alignSelf: 'center', marginTop: 3, marginBottom: 4, borderWidth: 1, borderRadius: 20, flexDirection: 'row', paddingVertical: 4, paddingHorizontal: 1 },
