@@ -7,6 +7,7 @@ import { Button } from '../../src/components/Button';
 import { CompletionModal } from '../../src/components/CompletionModal';
 import { useVault } from '../../src/context/VaultAuthContext';
 import { useBrisaColors } from '../../src/services/brisaPreferences';
+import { updateExamStatus } from '../../src/services/examStatus';
 import type { VaultDiscardConfirmation } from '../../src/vault/operations';
 
 export default function RegisterConfessionScreen() {
@@ -57,9 +58,10 @@ export default function RegisterConfessionScreen() {
     setNotice(null);
     try {
       await confirmation.confirm();
+      void updateExamStatus((status) => ({ ...status, purposeFrom: null })).catch(() => undefined);
       if (focused.current) setConfirmed(true);
     } catch {
-      if (focused.current) setNotice('Não foi possível confirmar o encerramento. Autentique-se para retomar.');
+      if (focused.current) setNotice('Não foi possível concluir o registro. Tente novamente.');
     }
   };
 
@@ -69,18 +71,18 @@ export default function RegisterConfessionScreen() {
       <Header title="Registrar confissão" onBack={back} />
       <View style={styles.content}>
         <Text style={[styles.copy, { color: colors.textPrimary }]}>
-          Ao registrar a confissão, as marcações, anotações e propósitos deste ciclo serão apagados.
+          Ao registrar a confissão, tudo o que você marcou e anotou desde a última, inclusive os propósitos, será apagado. As intenções do Terço e as preferências continuam.
         </Text>
         {notice && <Text aria-live="polite" style={[styles.copy, { color: colors.textSecondary }]}>{notice}</Text>}
         {!vault.available && <Text style={{ color: colors.textSecondary }}>{unavailableMessage}</Text>}
         {vault.available && !askingConfirmation && (
-          <Button title={status === 'discard-pending' ? 'Autenticar para retomar' : 'Autenticar no Cofre'}
+          <Button title={status === 'discard-pending' ? 'Retomar o registro' : 'Registrar confissão'}
             disabled={status === 'authenticating' || status === 'discarding' || status === 'suspended' || status === 'confirming-discard'}
             onPress={() => void authenticate()} />
         )}
         {askingConfirmation && (
           <>
-            <Button title="Confirmar registro e apagar ciclo" onPress={() => void discard()} />
+            <Button title="Confirmar e apagar as anotações" onPress={() => void discard()} />
             <Button title="Cancelar" variant="secondary" onPress={() => {
               permit.current?.cancel();
               permit.current = null;
@@ -88,10 +90,10 @@ export default function RegisterConfessionScreen() {
             }} />
           </>
         )}
-        {status === 'discarding' && <Text aria-live="polite" style={{ color: colors.textSecondary }}>Encerrando ciclo…</Text>}
+        {status === 'discarding' && <Text aria-live="polite" style={{ color: colors.textSecondary }}>Apagando as anotações…</Text>}
       </View>
       <CompletionModal visible={confirmed} title="Confissão registrada"
-        message="O ciclo foi encerrado e o Cofre está bloqueado." primary={{ label: 'Voltar à preparação', onPress: back }} />
+        message="As anotações deste período foram apagadas. O próximo exame começa do zero." primary={{ label: 'Voltar à preparação', onPress: back }} />
     </SafeAreaView>
   );
 }

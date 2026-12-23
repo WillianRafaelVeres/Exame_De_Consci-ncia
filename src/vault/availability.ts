@@ -23,11 +23,12 @@ export function getVaultPreviewNotice(status: VaultStatus, reason: VaultAvailabi
     title: 'Cofre bloqueado',
     message: status === 'suspended'
       ? 'O Cofre fica bloqueado quando o app sai do primeiro plano.'
-      : 'Autentique-se neste aparelho para acessar os registros.',
+      : 'Use a senha ou a biometria do celular para ler os registros.',
   };
 }
 
 const publicStorageKeys = new Set([
+  'brisa:exam',
   'brisa:preferences',
   'custodia:breviario:db',
   'custodia:breviario:prefs',

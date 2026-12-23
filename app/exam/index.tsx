@@ -1,27 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, AppState, BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { CompletionModal } from '../../src/components/CompletionModal';
 import { Button } from '../../src/components/Button';
 import { useVault } from '../../src/context/VaultAuthContext';
 import { localTodayISO } from '../../src/breviario/ui/format';
-import { emptySection, markedQuestionKeys, questionsForExam } from '../../src/content/privateExam';
+import { buildExamEntry, emptySection, markedQuestionKeys, questionsForExam } from '../../src/content/privateExam';
 import {
   EXAM_NOTE_LIMIT, EXAM_PURPOSE_LIMIT, pendingExamPurpose,
   type ExamMode, type ExamSectionDraft, type PurposeReview,
 } from '../../src/vault/examJournal';
-import type { ExamProfile } from '../../src/types';
+import type { ExamPurposeReview } from '../../src/vault/examDeposits';
+import { ExamRecorder } from '../../src/vault/examRecorder';
+import { updateExamStatus, useExamStatus } from '../../src/services/examStatus';
 import { Header } from '../../src/components/Header';
 import { ReadingText } from '../../src/components/ReadingText';
 import { typography } from '../../src/constants/typography';
 import { openingPrayer, contritionPrayer } from '../../src/content/examPrayers';
 import { confessionReadingSources } from '../../src/content/confessionReading';
 import { SIN_SOURCE_GROUP_LABEL } from '../../src/constants/sinSources';
-import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
+import { useBrisaAppearance, useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
 import { useBreviarioPrefs } from '../../src/breviario/ui/prefs';
 import { useReducedMotion } from '../../src/hooks/useReducedMotion';
 import {
@@ -37,6 +39,8 @@ import {
 const purposeOptions: { value: PurposeReview; label: string }[] = [
   { value: 'kept', label: 'Cumpri' }, { value: 'partly', label: 'Em parte' }, { value: 'missed', label: 'Não cumpri' },
 ];
+const AUTOSAVE_MS = 1500;
+
 type ConfessionOrigin = '/confession' | '/(tabs)/exam';
 type ExamStep =
   | { kind: 'source'; source: ExamSource }
@@ -49,10 +53,10 @@ const dailySteps: ExamStep[] = [
 
 const confessionSteps: ExamStep[] = confessionReadingSources.map((source) => ({ kind: 'source', source }));
 
-function nextButtonTitle(steps: ExamStep[], position: number): string {
+function nextButtonTitle(steps: ExamStep[], position: number, last: number): string {
+  if (position === last) return 'Concluir exame';
   if (position === 0) return 'Começar';
   if (position === 1) return 'Continuar';
-  if (position === steps.length + 2) return 'Concluir exame';
 
   const current = steps[position - 2];
   const next = steps[position - 1];
@@ -67,15 +71,15 @@ function nextButtonTitle(steps: ExamStep[], position: number): string {
 
 export default function ExamScreen() {
   const { mode, completas, origem } = useLocalSearchParams<{ mode?: string; completas?: string; origem?: string }>();
-  const { generation } = useVault();
   const examMode = mode === 'confession' ? 'confession' : 'daily';
   const officeDate = examMode === 'daily' && typeof completas === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(completas)
     ? completas
     : undefined;
   const confessionOrigin: ConfessionOrigin = origem === 'aba-exame' ? '/(tabs)/exam' : '/confession';
+  // A chave não depende do Cofre: bloquear ou desbloquear não pode reiniciar o exame.
   return (
     <ExamReading
-      key={(officeDate ?? examMode) + ':' + generation}
+      key={officeDate ?? examMode}
       mode={examMode}
       officeDate={officeDate}
       confessionOrigin={confessionOrigin}
@@ -100,39 +104,79 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
   const { vault, status, generation, unavailableMessage } = useVault();
   const [recorded, setRecorded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [finishFailed, setFinishFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const [entryId] = useState(() => generation ? randomUUID() : '');
+  const [entryId] = useState(() => randomUUID());
   const [examDate] = useState(localTodayISO);
-  const [pastMarks, setPastMarks] = useState<string[]>([]);
-  const [profile, setProfile] = useState<ExamProfile | null>(null);
   const [sections, setSections] = useState<Record<string, ExamSectionDraft>>({});
   const [purpose, setPurpose] = useState('');
-  const [review, setReview] = useState<PurposeReview>();
+  const [review, setReview] = useState<ExamPurposeReview>();
+  const [recorder] = useState(() => new ExamRecorder((entry, answer) => vault.saveExam(entry, answer)));
+  const { preferences: { examProfile: profile }, ready: preferencesReady } = useBrisaPreferences();
+  const { purposeFrom } = useExamStatus();
+  // Só com o Cofre já aberto. Sem ele, o exame segue apenas com o que foi marcado agora.
+  const [pastMarks, setPastMarks] = useState<string[]>([]);
   const [pendingPurpose, setPendingPurpose] = useState<ReturnType<typeof pendingExamPurpose>>(null);
-  const protectedMode = generation > 0;
+  const canRecord = vault.available;
   const relatedQuestions = new Set([...pastMarks, ...markedQuestionKeys(Object.values(sections))]);
 
   useEffect(() => {
-    if (!protectedMode) return;
+    if (!generation) {
+      setPastMarks([]);
+      setPendingPurpose(null);
+      return;
+    }
     let current = true;
     void vault.readExamJournal().then((journal) => {
-      if (!current || vault.getAccessGeneration() !== generation) return;
-      setProfile(journal.profile);
-      setPastMarks(markedQuestionKeys(journal.entries.flatMap((entry) => entry.sections)));
-      setPendingPurpose(pendingExamPurpose(journal, examDate));
-    }).catch(() => {
-      if (current) setNotice('O Cofre não pôde abrir o exame protegido.');
-    });
+      if (!current) return;
+      const entries = journal.entries.filter(({ id }) => id !== entryId);
+      setPastMarks(markedQuestionKeys(entries.flatMap((entry) => entry.sections)));
+      setPendingPurpose(pendingExamPurpose({ ...journal, entries }, examDate));
+    }).catch(() => undefined);
     return () => { current = false; };
-  }, [examDate, generation, protectedMode, vault]);
+  }, [entryId, examDate, generation, vault]);
 
-  const unlock = async () => {
+  const draftEntry = useCallback((finished: boolean) => buildExamEntry({
+    id: entryId, date: examDate, mode, sections: Object.values(sections), purpose, finished,
+  }), [entryId, examDate, mode, purpose, sections]);
+
+  const save = useCallback(async () => {
+    try {
+      await recorder.flush();
+      setNotice(null);
+    } catch {
+      setNotice('Não foi possível guardar agora. O que você marcou continua na tela e o Brisa vai tentar de novo.');
+    }
+  }, [recorder]);
+
+  // Cada mudança vira uma versão nova do mesmo exame, gravada logo em seguida e sem pedir senha.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!canRecord) return;
+    const draft = draftEntry(false);
+    if (!started.current && !draft.sections.length && !draft.purpose && !review) return;
+    if (!started.current) vault.protectScreen();
+    started.current = true;
+    recorder.update(draft, review);
+    const timer = setTimeout(() => void save(), AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [canRecord, draftEntry, recorder, review, save, vault]);
+
+  useEffect(() => {
+    const leaving = AppState.addEventListener('change', (state) => { if (state !== 'active') void save(); });
+    return () => {
+      leaving.remove();
+      void recorder.flush().catch(() => undefined);
+    };
+  }, [recorder, save]);
+
+  const reviewPurpose = async () => {
     setNotice(null);
     try {
-      if (!await vault.unlock()) setNotice('O Cofre continua bloqueado.');
+      if (!await vault.unlock()) setNotice('O propósito anterior continua guardado. Você pode seguir com o exame.');
     } catch {
-      setNotice('O Cofre continua bloqueado.');
+      setNotice('O propósito anterior continua guardado. Você pode seguir com o exame.');
     }
   };
 
@@ -142,9 +186,10 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
   const daily = mode === 'daily';
   const title = daily ? 'Exame diário' : 'Exame para a confissão';
   const steps = daily ? dailySteps : confessionSteps;
-  const last = steps.length + 2;
+  // Nas Completas, o Confiteor vem logo depois do exame e ocupa o lugar do ato de contrição.
+  const last = officeDate ? steps.length + 1 : steps.length + 2;
   const step = steps[position - 2];
-  const action = nextButtonTitle(steps, position);
+  const action = nextButtonTitle(steps, position, last);
   const progressWidth = ((position + 1) * 100 / (last + 1) + '%') as DimensionValue;
 
   useEffect(() => {
@@ -158,36 +203,61 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
   }, [position, motionReady, reduced, opacity]);
 
   const goBack = () => {
+    setFinishFailed(false);
     if (position > first) setPosition(position - 1);
     else if (router.canGoBack()) router.back();
     else if (officeDate) router.replace({ pathname: '/breviario/hora', params: { data: officeDate, hora: '7' } });
     else router.replace(daily ? '/' : confessionOrigin);
   };
 
+  // O botão Voltar do Android retrocede uma etapa, como a seta do cabeçalho.
+  useFocusEffect(useCallback(() => {
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (position <= first) return false;
+      setFinishFailed(false);
+      setPosition(position - 1);
+      return true;
+    });
+    return () => listener.remove();
+  }, [first, position]));
+
+  const finish = () => {
+    if (officeDate) {
+      router.dismissTo({ pathname: '/breviario/hora', params: { data: officeDate, hora: '7', retomar: 'confiteor' } });
+    } else setCompleted(true);
+  };
+
   const advance = async () => {
     if (position !== last) {
+      void save();
       setPosition(position + 1);
       return;
     }
-    if (!protectedMode) {
-      setCompleted(true);
+    if (!canRecord) {
+      finish();
       return;
     }
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setNotice(null);
+    setFinishFailed(false);
     try {
-      const completedSections = Object.values(sections)
-        .filter(({ marks, note }) => marks.length > 0 || note.trim())
-        .map((draft) => ({ ...draft, note: draft.note.trim() }));
-      await vault.saveExam({ id: entryId, date: examDate, mode, sections: completedSections, purpose: purpose.trim() },
-        pendingPurpose && review ? { purposeId: pendingPurpose.id, value: review } : undefined);
-      if (vault.getAccessGeneration() !== generation) return;
+      const entry = draftEntry(true);
+      recorder.update(entry, review);
+      await recorder.flush();
+      if (daily) {
+        // Só as datas ficam fora do conteúdo cifrado. Uma falha aqui não invalida o exame guardado.
+        await updateExamStatus((status) => ({
+          lastDaily: examDate,
+          purposeFrom: entry.purpose ? examDate : review ? null : status.purposeFrom,
+        })).catch(() => undefined);
+      }
       setRecorded(true);
-      setCompleted(true);
+      finish();
     } catch {
-      setNotice('Não foi possível confirmar o registro protegido. Tente novamente.');
+      setFinishFailed(true);
+      setNotice('Não foi possível guardar o exame. O que você marcou continua na tela.');
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -201,20 +271,23 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
       const questionText = <Text style={[styles.question, { fontSize: 16 * fontScale, lineHeight: 23 * fontScale }]}>{question.text}</Text>;
       return (
         <View key={question.id} style={styles.questionRow}>
-          {protectedMode ? (
+          {canRecord ? (
             <Pressable
-              accessibilityRole="checkbox" accessibilityState={{ checked: selected }} aria-checked={selected}
+              accessibilityRole="checkbox" accessibilityLabel={question.text} accessibilityState={{ checked: selected }} aria-checked={selected}
               onPress={() => updateSection(source.id, (current) => ({
                 ...current, marks: current.marks.includes(question.id)
                   ? current.marks.filter((id) => id !== question.id) : [...current.marks, question.id],
               }))}
               style={[styles.questionChoice, selected && styles.selected]}
-            >{questionText}</Pressable>
+            >
+              {questionText}
+              <Feather name={selected ? 'check-square' : 'square'} size={20} color={selected ? colors.accent : colors.textMuted} />
+            </Pressable>
           ) : questionText}
           {question.grave && <Text style={[styles.grave, { color: graveColor }]}>Matéria grave</Text>}
           {question.hint?.show === 'always' && <Text style={styles.secondary}>{question.hint.text}</Text>}
           {source.type === 'confession' && question.hint?.show === 'checked' && (
-            protectedMode ? selected && <Text style={styles.secondary}>{question.hint.text}</Text>
+            canRecord ? selected && <Text style={styles.secondary}>{question.hint.text}</Text>
               : <ConfessionGuidance text={question.hint.text} styles={styles} />
           )}
         </View>
@@ -223,7 +296,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
   };
 
   const renderRelatedQuestions = (source: ExamSource) => {
-    if (!protectedMode || !source.rootId) return null;
+    if (!canRecord || !source.rootId) return null;
     const related = questionsByRoot[source.rootId]?.filter(({ key }) => relatedQuestions.has(key)) ?? [];
     return related.length ? (
       <View style={styles.rootQuestions}>
@@ -234,7 +307,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
   };
 
   const renderNote = (sourceId: string) => {
-    if (!protectedMode) return null;
+    if (!canRecord) return null;
     const draft = sections[sourceId] ?? emptySection(sourceId);
     return (
       <View style={styles.rootQuestions}>
@@ -243,13 +316,14 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
           value={draft.note} onChangeText={(note) => updateSection(sourceId, (current) => ({ ...current, note }))}
           multiline autoCorrect={false} spellCheck={false} autoComplete="off" maxLength={EXAM_NOTE_LIMIT} style={styles.input}
         />
-        <Pressable
-          accessibilityRole="checkbox" accessibilityState={{ checked: draft.forConfession }} aria-checked={draft.forConfession}
+        {daily && <Pressable
+          accessibilityRole="checkbox" accessibilityLabel="Levar esta seção para a confissão" accessibilityState={{ checked: draft.forConfession }} aria-checked={draft.forConfession}
           onPress={() => updateSection(sourceId, (current) => ({ ...current, forConfession: !current.forConfession }))}
           style={[styles.questionChoice, draft.forConfession && styles.selected]}
         >
           <Text style={styles.question}>Levar esta seção para a confissão</Text>
-        </Pressable>
+          <Feather name={draft.forConfession ? 'check-square' : 'square'} size={20} color={draft.forConfession ? colors.accent : colors.textMuted} />
+        </Pressable>}
       </View>
     );
   };
@@ -263,7 +337,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
         end={{ x: 0.92, y: 0.92 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.frame}>
+      <KeyboardAvoidingView behavior="padding" style={styles.frame}>
         <Header title={title} onBack={goBack} />
         <View
           accessible
@@ -285,15 +359,20 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {vault.available && !protectedMode && position === first && (
-            <Button title="Abrir Cofre para anotar" variant="secondary" onPress={() => void unlock()} disabled={status === 'authenticating' || status === 'suspended'} />
+          {!canRecord && position === first && (
+            <Text style={styles.preview}>Exame só para leitura neste aparelho. {unavailableMessage}</Text>
+          )}
+          {canRecord && preferencesReady && !profile && position === first && (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/preferencias/estilo-de-vida')} style={styles.guidanceButton}>
+              <Text style={styles.virtue}>Informar o estilo de vida para incluir as perguntas próprias do seu estado</Text>
+            </Pressable>
           )}
           {position === 0 && (
             <>
               <Text accessibilityRole="header" style={styles.title}>Oração inicial</Text>
               <Text style={styles.secondary}>{daily ? 'Um olhar sincero sobre o dia.' : 'Reveja sua vida desde a última confissão.'}</Text>
-              {!protectedMode && <Text style={styles.preview}>
-                {vault.available ? 'Modo leitura. Abra o Cofre para fazer anotações.' : unavailableMessage}
+              {canRecord && <Text style={styles.preview}>
+                O que você marcar é guardado sozinho neste aparelho. A senha só é pedida para ler depois.
               </Text>}
               <View style={styles.readingCard}><ReadingText prayer>{openingPrayer}</ReadingText></View>
             </>
@@ -310,15 +389,21 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
                   {gratitudeReflections[0]}
                 </Text>
               </View>
-              {protectedMode && pendingPurpose && (
+              {daily && canRecord && !pendingPurpose && !generation && purposeFrom !== null && purposeFrom < examDate && (
+                <Button title="Rever propósito anterior" variant="secondary" onPress={() => void reviewPurpose()}
+                  disabled={status === 'authenticating' || status === 'suspended'} />
+              )}
+              {pendingPurpose && (
                 <View style={styles.readingCard}>
                   <Text style={styles.sectionTitle}>Como foi o seu propósito?</Text>
                   <Text style={styles.question}>{pendingPurpose.text}</Text>
                   <View style={styles.options}>{purposeOptions.map(({ value, label }) => (
-                    <Pressable key={value} accessibilityRole="radio" aria-checked={review === value}
-                      accessibilityState={{ checked: review === value }} onPress={() => setReview(value)}
-                      style={[styles.questionChoice, review === value && styles.selected]}>
+                    <Pressable key={value} accessibilityRole="radio" accessibilityLabel={label} aria-checked={review?.value === value}
+                      accessibilityState={{ checked: review?.value === value }}
+                      onPress={() => setReview({ purposeId: pendingPurpose.id, value })}
+                      style={[styles.questionChoice, review?.value === value && styles.selected]}>
                       <Text style={styles.question}>{label}</Text>
+                      <Feather name={review?.value === value ? 'check-circle' : 'circle'} size={20} color={review?.value === value ? colors.accent : colors.textMuted} />
                     </Pressable>
                   ))}</View>
                 </View>
@@ -382,7 +467,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
             </>
           )}
 
-          {position === last && (
+          {!officeDate && position === last && (
             <>
               <Text accessibilityRole="header" style={styles.title}>Ato de contrição</Text>
               <View style={styles.readingCard}><ReadingText prayer>{contritionPrayer}</ReadingText></View>
@@ -390,7 +475,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
                 <>
                   <Text accessibilityRole="header" style={styles.sectionTitle}>Propósito para os próximos dias</Text>
                   <Text style={styles.secondary}>Escolha um passo concreto.</Text>
-                  {protectedMode && (
+                  {canRecord && (
                     <>
                       {commandmentExam.slice(0, 2).map((source) => (
                         <Button key={source.id} variant="secondary" title={source.howToImprove[0]}
@@ -409,6 +494,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
 
         <View style={styles.footer}>
           {notice && <Text aria-live="polite" style={styles.secondary}>{notice}</Text>}
+          {finishFailed && <Button title="Sair mesmo assim" variant="secondary" onPress={finish} disabled={busy} />}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={action}
@@ -428,15 +514,12 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
             </LinearGradient>
           </Pressable>
         </View>
-      </View>
+      </KeyboardAvoidingView>
       <CompletionModal
         visible={completed}
         title={daily || recorded ? 'Exame concluído' : 'Leitura concluída'}
-        message={recorded ? 'Seu exame foi registrado no Cofre.' : 'Você chegou ao fim da leitura.'}
-        primary={officeDate ? {
-          label: 'Voltar às Completas',
-          onPress: () => router.dismissTo({ pathname: '/breviario/hora', params: { data: officeDate, hora: '7', retomar: 'confiteor' } }),
-        } : daily ? {
+        message={recorded ? 'O que você marcou está guardado neste aparelho e vai aparecer na preparação para a confissão.' : 'Você chegou ao fim da leitura.'}
+        primary={daily ? {
           label: 'Voltar ao início',
           onPress: () => router.dismissTo('/'),
         } : {
@@ -483,8 +566,8 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   virtue: { color: colors.accent, fontFamily: typography.interface, fontSize: 14 },
   sectionTitle: { color: colors.textPrimary, fontFamily: typography.bold, fontSize: 18 },
   questionRow: { gap: 5, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.cardBorder },
-  question: { color: colors.textPrimary, fontFamily: typography.interface },
-  questionChoice: { minHeight: 44, justifyContent: 'center', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.cardBorder },
+  question: { color: colors.textPrimary, fontFamily: typography.interface, flexShrink: 1 },
+  questionChoice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.cardBorder },
   selected: { backgroundColor: colors.cardSoft, borderColor: colors.purpleSoft },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { minHeight: 85, textAlignVertical: 'top', borderWidth: 1, borderRadius: 12, borderColor: colors.cardBorder, padding: 12,
@@ -497,7 +580,7 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   rootCopy: { flex: 1, gap: 2 },
   rootTitle: { color: colors.textPrimary, fontFamily: typography.semibold, fontSize: 18 },
   rootQuestions: { gap: 9, paddingHorizontal: 9, paddingBottom: 10 },
-  footer: { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.background },
+  footer: { gap: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.background },
   action: { borderRadius: 16, overflow: 'hidden' },
   pressed: { opacity: 0.75 },
   actionFill: { minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 9, paddingHorizontal: 15 },

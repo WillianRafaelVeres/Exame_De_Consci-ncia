@@ -81,7 +81,7 @@ export default function ConfessionScreen() {
               <Text style={[styles.actionText, { color: privateColor }]}>
                 Anotações para a confissão
               </Text>
-              <Text style={[styles.description, { color: colors.textMuted }]}>Acesso privado</Text>
+              <Text style={[styles.description, { color: colors.textMuted }]}>Pede a senha ou a biometria do celular</Text>
             </View>
           </Pressable>
         </View>

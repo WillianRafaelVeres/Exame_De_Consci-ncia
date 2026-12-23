@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { create } from 'zustand';
 import { theme } from '../constants/theme';
+import type { ExamProfile } from '../types';
+import { isExamProfile } from '../vault/examJournal';
 import { getJson, setJson } from './storage';
 
 export interface BrisaPreferences {
@@ -10,6 +12,8 @@ export interface BrisaPreferences {
   rosaryGroups: 3 | 4;
   onboardingComplete: boolean;
   reduceMotion: boolean;
+  /** Estilo de vida usado pelo exame. Nulo enquanto a pessoa não respondeu. */
+  examProfile: ExamProfile | null;
 }
 
 const defaults: BrisaPreferences = {
@@ -18,6 +22,7 @@ const defaults: BrisaPreferences = {
   rosaryGroups: 4,
   onboardingComplete: false,
   reduceMotion: false,
+  examProfile: null,
 };
 
 const key = 'brisa:preferences';
@@ -39,6 +44,9 @@ function normalize(saved: Partial<BrisaPreferences>): BrisaPreferences {
     rosaryGroups: saved.rosaryGroups === 3 ? 3 : 4,
     onboardingComplete: saved.onboardingComplete === true,
     reduceMotion: saved.reduceMotion === true,
+    examProfile: isExamProfile(saved.examProfile)
+      ? { vocation: saved.examProfile.vocation, hasChildren: saved.examProfile.hasChildren }
+      : null,
   };
 }
 
@@ -70,6 +78,14 @@ function hydrate(): Promise<void> {
       .finally(() => usePreferencesStore.setState({ ready: true }));
   }
   return hydration;
+}
+
+/** Aproveita o estilo de vida que a versão 2.0.2 guardava no Cofre. Uma resposta nova prevalece. */
+export async function adoptExamProfile(profile: ExamProfile): Promise<void> {
+  if (profile.vocation === null && !profile.hasChildren) return;
+  await hydrate();
+  const { preferences, update } = usePreferencesStore.getState();
+  if (preferences.examProfile === null) await update({ examProfile: profile });
 }
 
 export function useBrisaPreferences() {

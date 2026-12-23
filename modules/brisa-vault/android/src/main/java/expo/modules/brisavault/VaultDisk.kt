@@ -100,9 +100,22 @@ internal class VaultDisk(context: Context) {
     return true
   }
 
-  fun seal(id: String, commit: VaultCommit) {
+  /**
+   * Pending deposits belong to the period being confessed, so they go before the seal. A resumed
+   * discard finds the cycle already sealed and leaves newer deposits for the next cycle.
+   */
+  fun seal(id: String, commit: VaultCommit, clearDeposits: () -> Unit) {
     val cycle = current(id, "open", "discard-pending")
-    if (cycle.phase == "open") writeMarker(cycle.copy(phase = "discard-pending"), commit)
+    if (cycle.phase == "open") {
+      clearDeposits()
+      writeMarker(cycle.copy(phase = "discard-pending"), commit)
+    }
+  }
+
+  /** Version 2.0.2 kept the rosary intentions in the cycle. They now live in the open store. */
+  fun clearIntentions(id: String, commit: VaultCommit) {
+    current(id, "open")
+    commit { AtomicFile(record("intentions")).delete() }
   }
 
   fun discard(id: String, commit: VaultCommit) {

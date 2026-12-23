@@ -8,7 +8,7 @@ import { BrandMark } from '../../src/components/BrandMark';
 import { RosaryIcon } from '../../src/components/RosaryIcon';
 import { typography } from '../../src/constants/typography';
 import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
-import { useVault } from '../../src/context/VaultAuthContext';
+import { useExamStatus } from '../../src/services/examStatus';
 import { HOUR_NAMES_PT, type HourIndex } from '../../src/breviario';
 import { localTodayISO } from '../../src/breviario/ui/format';
 
@@ -41,22 +41,12 @@ export default function HomeScreen() {
   const colors = useBrisaColors();
   const paper = useBrisaAppearance() === 'paper';
   const { width, height, fontScale } = useWindowDimensions();
-  const { vault, generation } = useVault();
+  const { lastDaily } = useExamStatus();
   const [barWidth, setBarWidth] = useState(width);
   const compactTabs = barWidth / fontScale < 300;
   const [now, setNow] = useState(() => new Date());
   const today = localTodayISO(now);
-  const [completion, setCompletion] = useState<{ generation: number; date: string } | null>(null);
-  const todayExamDone = !!generation && completion?.generation === generation && completion?.date === today;
-
-  useFocusEffect(useCallback(() => {
-    if (!generation) return;
-    let current = true;
-    void vault.isDailyExamComplete(today).then((done) => {
-      if (current && vault.getAccessGeneration() === generation) setCompletion(done ? { generation, date: today } : null);
-    }).catch(() => { if (current) setCompletion(null); });
-    return () => { current = false; };
-  }, [generation, today, vault]));
+  const todayExamDone = lastDaily === today;
   const hour = hourForClock(now);
   const compact = height < 690 || width / fontScale < 300;
 

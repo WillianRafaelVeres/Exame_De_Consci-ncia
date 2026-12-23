@@ -1,6 +1,11 @@
 /**
- * Boundary for a future authenticated device adapter. Data must be encrypted
- * before any durable write. The adapter owns keys and crash recovery.
+ * Boundary of the device adapter. Data must be encrypted before any durable
+ * write. The adapter owns keys and crash recovery.
+ *
+ * Three compartments:
+ * - cycle records: read and written only inside an authenticated session;
+ * - deposits: written by anyone holding the app, read only inside a session;
+ * - open store: encrypted at rest, no authentication (never put sins here).
  */
 export type VaultPurpose = 'access' | 'discard';
 export type VaultCycle = {
@@ -15,7 +20,34 @@ export type VaultDiscardReceipt = {
   artifactsCleared: true;
 };
 
+/** One write-only record waiting to be moved into the cycle. */
+export type VaultDeposit = {
+  key: string;
+  /** Changes on every write to the same key. */
+  stamp: string;
+  /** Null when this record cannot be decrypted. It must stay in place. */
+  payload: string | null;
+};
+
+export interface OpenStorage {
+  readIntentions(): Promise<string | null>;
+  /** Atomic and durable compare-and-replace. */
+  replaceIntentions(expected: string | null, replacement: string): Promise<boolean>;
+}
+
 export interface VaultStorage {
+  /**
+   * Atomically and durably replace the deposit of this key, without any
+   * authentication. The content can only be decrypted inside a session.
+   */
+  deposit(key: string, payload: string): Promise<void>;
+  /** Whether the locked cycle still holds intentions written by version 2.0.2. */
+  hasLegacyIntentions(): boolean;
+  /** Hide the current window from screenshots and from the recent apps list. */
+  protectScreen?(): void;
+  /** Overrides the open store given to VaultOperations. Used by test fixtures. */
+  readonly open?: OpenStorage;
+
   /**
    * Require authentication for the requested purpose and bind the handle to one
    * cycle. An interrupted seal must be recovered or rejected before exposing
@@ -42,11 +74,19 @@ export interface VaultStorageSession {
   /** Same atomicity, encryption and revocation guarantees as replaceImport. */
   replaceExamJournal(expected: string | null, replacement: string, signal: AbortSignal): Promise<boolean>;
 
-  /** Intenções pessoais da sessão e do ciclo ativos. Sem chaves do armazenamento público. */
+  /** Every pending deposit, including those that could not be decrypted. */
+  readDeposits(signal: AbortSignal): Promise<VaultDeposit[]>;
+  /** Remove a deposit only if it was not rewritten since it was read. */
+  removeDeposit(key: string, stamp: string, signal: AbortSignal): Promise<boolean>;
+
+  /** Intentions kept in the cycle by version 2.0.2. Only read and cleared, never written again. */
   readRosaryIntentions(signal: AbortSignal): Promise<string | null>;
-  replaceRosaryIntentions(expected: string | null, replacement: string, signal: AbortSignal): Promise<boolean>;
+  clearRosaryIntentions(signal: AbortSignal): Promise<void>;
 
   /**
+   * Accepted by access and discard sessions. Before sealing an open cycle, destroy
+   * the deposits still pending: they belong to the period being confessed. Deposits
+   * written after the seal belong to the next cycle and must survive a resumed discard.
    * Durably seal the bound cycle before any destructive step and deny reads and
    * writes across all handles. An uncertain commit must never appear open.
    * Repeating the seal on the same pending cycle must be safe.

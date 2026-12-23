@@ -21,6 +21,15 @@ export function emptyRosaryIntentions(): RosaryIntentions {
   return { joyful: ['', '', '', '', ''], luminous: ['', '', '', '', ''], sorrowful: ['', '', '', '', ''], glorious: ['', '', '', '', ''] };
 }
 
+/** O que já foi escrito prevalece. Só os campos em branco recebem o texto antigo. */
+export function mergeRosaryIntentions(current: RosaryIntentions, old: RosaryIntentions): RosaryIntentions {
+  const merged = emptyRosaryIntentions();
+  for (const group of groups) {
+    merged[group] = current[group].map((text, index) => text.trim() ? text : old[group][index]);
+  }
+  return merged;
+}
+
 export function readRosaryIntentions(payload: string | null): RosaryIntentions | null {
   if (payload === null) return null;
   const value: unknown = JSON.parse(payload);

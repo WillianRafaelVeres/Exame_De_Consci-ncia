@@ -53,8 +53,21 @@ function fakeClock() {
   };
 }
 
+// Fills in the parts a given adapter does not model: no deposits, no journal and no old intentions.
 function createVault(adapter, options = {}) {
-  return new VaultOperations(adapter, { clock: fakeClock(), ...options });
+  const storage = adapter && {
+    deposit: async () => assert.fail('depósito inesperado'),
+    hasLegacyIntentions: () => false,
+    async authenticate(...args) {
+      const session = await adapter.authenticate(...args);
+      return session && {
+        readExamJournal: async () => null,
+        readDeposits: async () => [],
+        ...session,
+      };
+    },
+  };
+  return new VaultOperations(storage, { clock: fakeClock(), ...options });
 }
 
 const openCycle = Object.freeze({ id: 'fixture-cycle-1', phase: 'open' });
@@ -89,9 +102,10 @@ function mockAdapter({
         active(operationSignal);
         if (phase !== 'open' || cycleId !== boundId || purpose !== 'access') throw new Error('sealed');
       };
+      // Like the native module: an access session may also discard after the confirmation.
       const disposal = (operationSignal) => {
         active(operationSignal);
-        if (cycleId !== boundId || purpose !== 'discard') throw new Error('wrong target');
+        if (cycleId !== boundId) throw new Error('wrong target');
       };
 
       return {
@@ -176,7 +190,7 @@ test('Expo preview denies private and unknown keys at the storage boundary', () 
     'custodia:breviario:rezadas',
     'future:unclassified',
   ]) assert.equal(isPublicStorageKey(key), false, key);
-  for (const key of ['brisa:preferences', 'custodia:breviario:db', 'custodia:breviario:prefs', 'custodia:prayers']) {
+  for (const key of ['brisa:exam', 'brisa:preferences', 'custodia:breviario:db', 'custodia:breviario:prefs', 'custodia:prayers']) {
     assert.equal(isPublicStorageKey(key), true, key);
   }
 });
@@ -657,14 +671,15 @@ test('the preview cannot start an authenticated discard session', async () => {
   assert.equal(vault.getSnapshot(), 'unavailable');
 });
 
-test('discard requires fresh authentication and explicit confirmation before any changes', async () => {
+test('discard reuses the open session but still requires explicit confirmation before any changes', async () => {
   const fake = mockAdapter();
   const vault = createVault(fake.adapter);
   await vault.unlock();
   await vault.importLegacy(source);
   const confirmation = await vault.authenticateForDiscard();
-  assert.deepEqual(fake.purposes, ['access', 'discard']);
-  assert.equal(fake.closes(), 1);
+  assert.deepEqual(fake.purposes, ['access']);
+  assert.equal(fake.closes(), 0);
+  assert.equal(vault.unlocked, false);
   assert.equal(vault.getSnapshot(), 'confirming-discard');
   assert.equal(await vault.unlock(), false);
   await assert.rejects(vault.readImportedLegacy(), hasCode('locked'));
@@ -674,6 +689,33 @@ test('discard requires fresh authentication and explicit confirmation before any
   await assert.rejects(confirmation.confirm(), hasCode('locked'));
   assert.equal(await vault.unlock(), true);
   assert.deepEqual(await vault.readImportedLegacy(), fixture);
+});
+
+test('a session too old for the native module asks for authentication again before discarding', async () => {
+  const fake = mockAdapter();
+  const clock = fakeClock();
+  const vault = createVault(fake.adapter, { clock });
+  await vault.unlock();
+  clock.advance(29 * 60_000);
+  assert.equal(vault.unlocked, true, 'A leitura continua aberta além dos cinco minutos da chave');
+  const confirmation = await vault.authenticateForDiscard();
+  assert.deepEqual(fake.purposes, ['access', 'access']);
+  clock.advance(290_000);
+  await assert.rejects(confirmation.confirm(), hasCode('locked'));
+  assert.equal(fake.inspect().phase, 'open');
+});
+
+test('a cycle that cannot be opened can still be discarded with its own authentication', async () => {
+  const fake = mockAdapter();
+  const broken = { async authenticate(signal, purpose) {
+    const session = await fake.adapter.authenticate(signal, purpose);
+    return { ...session, readExamJournal: async () => '{INVÁLIDO' };
+  } };
+  const vault = createVault(broken);
+  await assert.rejects(vault.unlock(), hasCode('storage-failed'));
+  await (await vault.authenticateForDiscard()).confirm();
+  assert.deepEqual(fake.purposes, ['access', 'access', 'discard']);
+  assert.equal(fake.inspect().phase, 'discarded');
 });
 
 test('verified discard locks the vault, clears current artifacts and leaves the legacy source intact', async () => {
@@ -688,7 +730,6 @@ test('verified discard locks the vault, clears current artifacts and leaves the 
   assert.equal(fake.value(), null);
   assert.deepEqual(fake.inspect(), { phase: 'discarded', keyAvailable: false, derived: null, keyRemovals: 1 });
   assert.deepEqual(await source.capture(), fixture);
-  assert.equal(await vault.unlock(), false);
   await assert.rejects(confirmation.confirm(), hasCode('locked'));
 
   fake.startNextCycle();
@@ -853,7 +894,7 @@ test('invalid lifecycle metadata prevents authorization', async () => {
     assert.equal(vault.getSnapshot(), 'error');
     assert.equal(vault.unlocked, false);
     await assert.rejects(vault.authenticateForDiscard(), hasCode('storage-failed'));
-    assert.equal(closed, 2);
+    assert.equal(closed, 3, 'Um acesso, a nova tentativa e a sessão própria do descarte');
   }
 });
 

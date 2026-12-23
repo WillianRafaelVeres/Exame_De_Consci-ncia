@@ -22,6 +22,7 @@ import { ReadingText } from '../../src/components/ReadingText';
 import { BRISA_VERSE, BRISA_VERSE_REFERENCE } from '../../src/content/brisaVerse';
 import { typography } from '../../src/constants/typography';
 import { useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
+import { VOCATION_OPTIONS } from '../../src/services/examProfile';
 import { READING_MODES, useBreviarioPrefs } from '../../src/breviario/ui/prefs';
 import {
   applyDownloadedUpdate,
@@ -101,7 +102,7 @@ export default function SettingsScreen() {
 
   const rows = {
     lifestyle: <SettingsRow key="lifestyle" icon="user" label="Estilo de vida"
-      value={vault.available ? undefined : 'Requer Cofre compatível'}
+      value={VOCATION_OPTIONS.find((item) => item.value === preferences.examProfile?.vocation)?.label}
       onPress={() => router.push('/preferencias/estilo-de-vida')} />,
     calendar: <SettingsRow key="calendar" icon="calendar" label="Calendário e Rosário"
       value={(preferences.calendar === 'current' ? 'Romano atual (Brasil)' : '1962') + ' · ' + preferences.rosaryGroups + '\u00a0grupos'}
@@ -159,7 +160,7 @@ export default function SettingsScreen() {
     privacy: <View style={styles.infoCard}>
       <Feather name="shield" size={16} color={colors.accent} />
       <Text style={styles.infoCardText}>
-        {vault.available ? 'O Cofre usa a autenticação do Android e guarda os registros neste aparelho.' : unavailableMessage}
+        {vault.available ? 'As anotações do exame ficam cifradas neste aparelho. Anotar não pede senha. Para ler o que foi anotado, o Brisa pede a senha ou a biometria do celular.' : unavailableMessage}
       </Text>
     </View>,
     about: <View style={styles.aboutCard}>

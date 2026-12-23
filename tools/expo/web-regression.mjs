@@ -240,9 +240,8 @@ try {
   await tap('Iniciar exame');
   await finishCommandments('Omissões');
   await tap('Raízes');
-  await tap('Ato de contrição');
+  assert.equal(await button('Ato de contrição').count(), 0, 'Nas Completas, o Confiteor substitui o ato de contrição.');
   await tap('Concluir exame');
-  await tap('Voltar às Completas');
   const anchor = await heading('Confiteor').elementHandle({ timeout: 22000 });
   await page.waitForFunction((el) => {
     let reader = el.parentElement;
