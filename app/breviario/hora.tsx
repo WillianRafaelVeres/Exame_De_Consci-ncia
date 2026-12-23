@@ -8,6 +8,7 @@ import { useBrisaColors } from '../../src/services/brisaPreferences';
 import { theme } from '../../src/constants/theme';
 import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useOffice } from '../../src/breviario/ui/hooks';
+import { useStaleOffice } from '../../src/breviario/ui/useToday';
 import { OfficeBlock } from '../../src/breviario/ui/OfficeBlock';
 import { splitCompletasExam } from '../../src/breviario/completasExam';
 import { typography } from '../../src/constants/typography';
@@ -51,6 +52,9 @@ export default function HoraScreen() {
   const openHours = () => router.dismissTo({
     pathname: '/(tabs)/breviario', params: { data: date, retorno: String(Date.now()) },
   });
+  useStaleOffice(date, hour, useCallback(() => router.dismissTo({
+    pathname: '/(tabs)/breviario', params: { data: localTodayISO(), retorno: String(Date.now()) },
+  }), [router]));
   const prev = () => (hour === 0 ? go(addDays(date, -1), 7) : go(date, (hour - 1) as HourIndex));
   const next = () => (hour === 7 ? go(addDays(date, 1), 0) : go(date, (hour + 1) as HourIndex));
 

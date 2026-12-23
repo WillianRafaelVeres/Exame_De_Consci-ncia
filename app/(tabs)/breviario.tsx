@@ -8,6 +8,7 @@ import { typography } from '../../src/constants/typography';
 import { useBrisaAppearance, useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
 import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useBreviarioDay } from '../../src/breviario/ui/hooks';
+import { useSelectedDay } from '../../src/breviario/ui/useToday';
 import {
   createCurrentCalendar, type CalendarField, type CurrentCalendarDay, type CurrentCalendarResult,
   type CurrentCelebration, type CurrentColor, type CurrentRank, type CurrentSeason,
@@ -68,10 +69,10 @@ export default function BreviarioScreen() {
   const { columns, showIcon } = hoursGrid(width, textScale * fontScale);
   const rows = columns === 2 ? HOUR_ROWS : HOUR_ROWS.flat().map((hour) => [hour]);
   const { data, retorno } = useLocalSearchParams<{ data?: string; retorno?: string }>();
-  const [selectedDate, setSelectedDate] = useState(() => parseOfficeDate(data));
   const [retry, setRetry] = useState(0);
   const [now, setNow] = useState(() => new Date());
   const today = localTodayISO(now);
+  const [selectedDate, setSelectedDate] = useSelectedDay(today, () => parseOfficeDate(data));
   const date = selectedDate ?? today;
   const isToday = date === today;
   const fullDate = capitalize(formatLongDate(date));
@@ -88,7 +89,7 @@ export default function BreviarioScreen() {
     const refreshed = new Date();
     setNow(refreshed);
     setSelectedDate(incoming === localTodayISO(refreshed) ? null : incoming);
-  }, [data, retorno]);
+  }, [data, retorno, setSelectedDate]);
 
   useFocusEffect(useCallback(() => {
     const refresh = () => setNow(new Date());
