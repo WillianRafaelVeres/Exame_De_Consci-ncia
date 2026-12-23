@@ -5,20 +5,19 @@ import { theme } from '../../constants/theme';
 import { useBrisaColors } from '../../services/brisaPreferences';
 import { READING_MODES, useBreviarioPrefs } from './prefs';
 
-export function LanguagePicker({ showLabel = false }: { showLabel?: boolean }) {
+export function LanguagePicker({ compact = false }: { compact?: boolean }) {
   const [prefs, setPrefs] = useBreviarioPrefs();
   const colors = useBrisaColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View>
-      {showLabel && <Text style={styles.label}>Idioma do Ofício</Text>}
-      <View style={styles.segment} accessibilityRole="radiogroup">
+      <View style={[styles.segment, compact && styles.segmentCompact]} accessibilityRole="radiogroup" accessibilityLabel="Idioma do Ofício">
         {READING_MODES.map((m) => {
           const active = prefs.mode === m.key;
           return (
             <TouchableOpacity
               key={m.key}
-              style={[styles.item, active && styles.itemActive]}
+              style={[styles.item, compact && styles.itemCompact, active && styles.itemActive]}
               onPress={() => setPrefs({ mode: m.key })}
               accessibilityRole="radio"
               accessibilityLabel={m.a11y}
@@ -39,13 +38,6 @@ export function LanguagePicker({ showLabel = false }: { showLabel?: boolean }) {
 }
 
 const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
-  label: {
-    color: colors.textMuted,
-    fontSize: theme.fontSize.xs,
-    fontWeight: '700',
-    marginBottom: 6,
-    marginLeft: 2,
-  },
   segment: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -56,6 +48,8 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     padding: 3,
   },
   item: { flexGrow: 1, minWidth: 72, minHeight: 42, justifyContent: 'center', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, borderRadius: 9 },
+  segmentCompact: { padding: 1 },
+  itemCompact: { minWidth: 48 },
   itemActive: { backgroundColor: colors.accent },
   text: { color: colors.textSecondary, textAlign: 'center', fontWeight: '700', fontSize: theme.fontSize.sm },
   textActive: { color: colors.onAccent },
