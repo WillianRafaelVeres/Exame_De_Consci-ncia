@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Header } from '../../src/components/Header';
-import { useBrisaColors } from '../../src/services/brisaPreferences';
+import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
 import { theme } from '../../src/constants/theme';
 import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useOffice } from '../../src/breviario/ui/hooks';
@@ -31,6 +31,7 @@ function parseHour(v: string | undefined): HourIndex {
 
 export default function HoraScreen() {
   const colors = useBrisaColors();
+  const paper = useBrisaAppearance() === 'paper';
   const officeColors = useOfficeColors();
   const styles = makeStyles(colors, officeColors);
   const router = useRouter();
@@ -199,8 +200,8 @@ export default function HoraScreen() {
                       onPress={() => router.push({ pathname: '/exam', params: { completas: date } })}
                       style={styles.examButton}
                     >
-                      <Text style={styles.examButtonText}>Iniciar exame</Text>
-                      <Feather name="arrow-right" size={20} color={colors.accent} />
+                      <Text style={[styles.examButtonText, paper && { color: colors.white }]}>Iniciar exame</Text>
+                      <Feather name="arrow-right" size={20} color={paper ? colors.white : colors.accent} />
                     </TouchableOpacity>
                     <View onLayout={(event) => {
                       const { y } = event.nativeEvent.layout;

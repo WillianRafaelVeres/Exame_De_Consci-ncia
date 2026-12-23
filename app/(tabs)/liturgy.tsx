@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -24,7 +24,19 @@ export default function LiturgyScreen() {
   const query = useMemo(() => queryDay(catalog, date), [date]);
 
   useFocusEffect(useCallback(() => {
-    setDate(localTodayISO());
+    let shownToday = localTodayISO();
+    setDate(shownToday);
+    // O app pode voltar do segundo plano noutro dia sem a aba perder o foco.
+    // Quem estava em "hoje" passa para o novo dia; um dia escolhido de propósito fica.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      const today = localTodayISO();
+      if (today === shownToday) return;
+      const previous = shownToday;
+      shownToday = today;
+      setDate((current) => current === previous ? today : current);
+    });
+    return () => subscription.remove();
   }, []));
 
   const shiftDate = (offset: number) => {
