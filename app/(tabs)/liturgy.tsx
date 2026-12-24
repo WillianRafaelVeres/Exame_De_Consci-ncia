@@ -178,7 +178,6 @@ function DayReadings({ day }: { day: ResolvedDay }) {
         </View>
       )}
 
-      {sources.length === 1 && <Text style={[styles.credit, { color: colors.textSecondary }]}>{sources[0].edition}</Text>}
       {notice && <Text accessibilityLiveRegion="polite" style={[styles.credit, { color: colors.textSecondary }]}>{notice}</Text>}
 
       <View style={styles.readings}>
@@ -203,9 +202,6 @@ function DayReadings({ day }: { day: ResolvedDay }) {
               {!reading.paragraphs && form.completeness === 'parcial' && (
                 <Text style={[styles.meta, { color: colors.textSecondary }]}>Texto ainda não disponível.</Text>
               )}
-              {reading.evidence?.map(({ credit }) => (
-                <Text key={credit} style={[styles.footer, { color: colors.textSecondary }]}>{credit}</Text>
-              ))}
               {reading.relatedReferences?.map((variant) => <ReadingVariant key={variant.reference} variant={variant} />)}
               {sources.length > 1 && reading.source && (
                 <Text style={[styles.footer, { color: colors.textSecondary }]}>{reading.source.edition}</Text>
@@ -239,7 +235,7 @@ function DayReadings({ day }: { day: ResolvedDay }) {
 
         {sources.length > 0 && (
           <Text style={[styles.footer, { color: colors.textMuted }]}>
-            {sources.map(({ credit }) => credit).join('\n')}
+            {[...new Set(sources.map(({ credit }) => credit.trim()).filter(Boolean))].join('\n')}
           </Text>
         )}
       </View>

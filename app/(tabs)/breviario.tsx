@@ -260,24 +260,27 @@ function CleanHourCard({ hour, active, done, onPress, styles, colors, tokens }: 
   tokens: ReturnType<typeof useBrisaTokens>;
 }) {
   const name = HOUR_NAMES_PT[hour];
-  const inner = (
-    <View style={styles.hourCardInner}>
-      <Text
-        testID="brisa-hour-name"
-        numberOfLines={1}
-        style={[styles.hourTitle, active && { color: tokens.heroTitle }]}
-      >
-        {name}
-      </Text>
-      <View style={styles.hourMarks}>
-        {active && (
-          <View style={[styles.nowPill, { backgroundColor: tokens.heroPillBg }]}>
-            <Text style={[styles.nowPillText, { color: tokens.heroPillText }]}>Agora</Text>
-          </View>
-        )}
-        {done && <Feather name="check-circle" size={17} color={colors.success} />}
-      </View>
+  const badges = (active || done) && (
+    <View pointerEvents="none" style={styles.hourCorner}>
+      {active && (
+        <View style={[styles.nowPill, { backgroundColor: tokens.heroPillBg }]}>
+          <Text style={[styles.nowPillText, { color: tokens.heroPillText }]}>Agora</Text>
+        </View>
+      )}
+      {done && <Feather name="check-circle" size={16} color={colors.success} />}
     </View>
+  );
+
+  const label = (
+    <Text
+      testID="brisa-hour-name"
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.85}
+      style={[styles.hourTitle, active && { color: tokens.heroTitle }]}
+    >
+      {name}
+    </Text>
   );
 
   if (active) {
@@ -294,7 +297,8 @@ function CleanHourCard({ hour, active, done, onPress, styles, colors, tokens }: 
           end={{ x: 1, y: 0.9 }}
           style={styles.hourCardGradient}
         >
-          {inner}
+          {badges}
+          {label}
         </LinearGradient>
       </Pressable>
     );
@@ -307,7 +311,8 @@ function CleanHourCard({ hour, active, done, onPress, styles, colors, tokens }: 
       accessibilityLabel={name + (done ? '. Rezada' : '')}
       style={({ pressed }) => [styles.hourCard, pressed && styles.pressed]}
     >
-      {inner}
+      {badges}
+      {label}
     </Pressable>
   );
 }
@@ -535,24 +540,26 @@ const makeStyles = (
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 2 },
   sectionTitle: { fontSize: 12, fontFamily: typography.bold, letterSpacing: 0.7, color: colors.purpleSoft },
   sectionMeta: { fontSize: 12, fontFamily: typography.semibold, color: colors.accent },
-  hourGrid: { gap: 10 },
-  hourRow: { flexDirection: 'row', gap: 10 },
+  hourGrid: { flexGrow: 1, gap: 10 },
+  hourRow: { flex: 1, flexDirection: 'row', gap: 10 },
   hourCard: {
     flex: 1,
     minWidth: 0,
-    minHeight: 62,
+    minHeight: 74,
     backgroundColor: colors.card,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.cardBorder,
     paddingHorizontal: 14,
     paddingVertical: 14,
+    alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
   hourCardWrap: {
     flex: 1,
     minWidth: 0,
-    minHeight: 62,
+    minHeight: 74,
     borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
@@ -561,18 +568,26 @@ const makeStyles = (
     flex: 1,
     paddingHorizontal: 14,
     paddingVertical: 14,
+    alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
-  hourCardInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  hourCorner: {
+    position: 'absolute',
+    top: 8,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   hourTitle: {
     color: colors.textPrimary,
-    fontSize: Math.min(18, 16 * textScale),
+    fontSize: Math.min(19, 17 * textScale),
     fontFamily: typography.bold,
-    flexShrink: 1,
+    textAlign: 'center',
   },
-  hourMarks: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
-  nowPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  nowPillText: { fontSize: 11, fontFamily: typography.semibold },
+  nowPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  nowPillText: { fontSize: 10.5, fontFamily: typography.semibold },
   readingTools: {
     flexDirection: 'row',
     alignItems: 'center',

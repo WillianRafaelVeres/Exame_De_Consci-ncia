@@ -2,7 +2,7 @@
   "expo": {
     "name": "Brisa",
     "slug": "custodia-local",
-    "version": "2.0.3",
+    "version": "2.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -25,7 +25,7 @@
         "backgroundColor": "#11151A"
       },
       "package": "com.unum.brisa",
-      "versionCode": 6
+      "versionCode": 7
     },
     "plugins": [
       "expo-router",

@@ -1,19 +1,55 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { BrisaScreen } from '../../src/components/BrisaScreen';
 import { Header } from '../../src/components/Header';
+import { localTodayISO } from '../../src/breviario/ui/format';
 import { typography } from '../../src/constants/typography';
 import { prayerCategories } from '../../src/content/prayerLibrary';
 import { useBrisaColors, useBrisaTokens } from '../../src/services/brisaPreferences';
+
+const FEATURED_IDS = [
+  'salve_rainha',
+  'alma_de_cristo',
+  'vinde_espirito_santo',
+  'anjo_guarda',
+  'memorare',
+  'a_vossa_protecao',
+  'comunhao_espiritual_santo_afonso',
+  'sao_miguel',
+  'sao_jose',
+  'sao_francisco_instrumento_paz',
+  'ato_fe',
+  'ato_caridade',
+];
+
+function dailyFeaturedPrayer() {
+  const all = prayerCategories.flatMap((category) =>
+    category.prayers.map((prayer) => ({
+      categoryId: category.id,
+      categoryTitle: category.title,
+      prayerId: prayer.id,
+      prayerTitle: prayer.title,
+    })),
+  );
+  const pool = FEATURED_IDS
+    .map((id) => all.find((item) => item.prayerId === id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const candidates = pool.length > 0 ? pool : all;
+  // Escolhe uma oração diferente a cada dia com base na data civil local.
+  const [y, m, d] = localTodayISO().split('-').map(Number);
+  const dayNumber = Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+  return candidates[((dayNumber % candidates.length) + candidates.length) % candidates.length];
+}
 
 export default function PrayersScreen() {
   const colors = useBrisaColors();
   const tokens = useBrisaTokens();
   const router = useRouter();
   const totalPrayers = prayerCategories.reduce((sum, cat) => sum + cat.prayers.length, 0);
+  const featured = useMemo(() => dailyFeaturedPrayer(), []);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -24,37 +60,44 @@ export default function PrayersScreen() {
     <BrisaScreen>
       <Header title="Orações" onBack={goBack} />
       <ScrollView style={styles.body} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Nossa Senhora, abrir orações marianas"
-          onPress={() => router.push({ pathname: '/prayers/[category]', params: { category: 'nossa-senhora' } })}
-          style={({ pressed }) => [styles.heroWrap, { borderColor: tokens.heroBorder }, pressed && styles.pressed]}
-        >
-          <LinearGradient
-            colors={[...tokens.heroGradient]}
-            start={{ x: 0, y: 0.1 }}
-            end={{ x: 1, y: 0.95 }}
-            style={styles.hero}
+        {featured && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Sugestão de hoje: ${featured.prayerTitle}`}
+            onPress={() =>
+              router.push({
+                pathname: '/prayers/[category]',
+                params: { category: featured.categoryId, prayer: featured.prayerId },
+              })
+            }
+            style={({ pressed }) => [styles.heroWrap, { borderColor: tokens.heroBorder }, pressed && styles.pressed]}
           >
-            <View style={[styles.pill, { backgroundColor: tokens.heroPillBg }]}>
-              <Text style={[styles.pillText, { color: tokens.heroPillText }]}>
-                Biblioteca · {totalPrayers} orações
-              </Text>
-            </View>
-            <View>
-              <Text style={[styles.heroTitle, { color: tokens.heroTitle }]}>Salve-Rainha</Text>
-              <Text style={[styles.heroSub, { color: tokens.heroSub }]}>
-                Acesse rapidamente as orações essenciais, marianas e dos santos, sempre offline.
-              </Text>
-            </View>
-            <View style={styles.heroCtaWrap}>
-              <View style={[styles.heroCtaBtn, { backgroundColor: tokens.heroBtnBg }]}>
-                <Text style={[styles.heroCtaText, { color: tokens.heroBtnText }]}>Abrir orações</Text>
-                <Feather name="arrow-right" size={16} color={tokens.heroBtnText} />
+            <LinearGradient
+              colors={[...tokens.heroGradient]}
+              start={{ x: 0, y: 0.1 }}
+              end={{ x: 1, y: 0.95 }}
+              style={styles.hero}
+            >
+              <View style={[styles.pill, { backgroundColor: tokens.heroPillBg }]}>
+                <Text style={[styles.pillText, { color: tokens.heroPillText }]}>
+                  Sugestão de hoje · {totalPrayers} orações
+                </Text>
               </View>
-            </View>
-          </LinearGradient>
-        </Pressable>
+              <View>
+                <Text style={[styles.heroTitle, { color: tokens.heroTitle }]}>{featured.prayerTitle}</Text>
+                <Text style={[styles.heroSub, { color: tokens.heroSub }]}>
+                  {featured.categoryTitle} · muda a cada dia, sempre offline.
+                </Text>
+              </View>
+              <View style={styles.heroCtaWrap}>
+                <View style={[styles.heroCtaBtn, { backgroundColor: tokens.heroBtnBg }]}>
+                  <Text style={[styles.heroCtaText, { color: tokens.heroBtnText }]}>Rezar agora</Text>
+                  <Feather name="arrow-right" size={16} color={tokens.heroBtnText} />
+                </View>
+              </View>
+            </LinearGradient>
+          </Pressable>
+        )}
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>

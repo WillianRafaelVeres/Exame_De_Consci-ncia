@@ -13,9 +13,11 @@ import { useBrisaColors } from '../../src/services/brisaPreferences';
 export default function PrayerCategoryScreen() {
   const colors = useBrisaColors();
   const router = useRouter();
-  const { category } = useLocalSearchParams<{ category: string }>();
+  const { category, prayer: initialPrayer } = useLocalSearchParams<{ category: string; prayer?: string }>();
   const section = findPrayerCategory(category);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    initialPrayer && section?.prayers.some((item) => item.id === initialPrayer) ? initialPrayer : null,
+  );
   const selected = section?.prayers.find((item) => item.id === selectedId);
   const back = useCallback(() => {
     if (selected) setSelectedId(null);
