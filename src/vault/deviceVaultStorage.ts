@@ -1,5 +1,5 @@
 import type {
-  VaultCycle, VaultDiscardReceipt, VaultPurpose, VaultStorage, VaultStorageSession,
+  OpenStorage, VaultCycle, VaultDiscardReceipt, VaultPurpose, VaultStorage, VaultStorageSession,
 } from './storageContract';
 
 export type VaultSlot = 'legacy' | 'exam' | 'intentions';
@@ -14,6 +14,22 @@ export interface DeviceVaultBridge {
   seal(requestId: string): Promise<void>;
   discard(requestId: string): Promise<void>;
   verifyDiscard(requestId: string): Promise<VaultDiscardReceipt | null>;
+  deposit(key: string, payload: string): Promise<void>;
+  listDeposits(requestId: string): Promise<{ key: string; stamp: string; payload?: string }[]>;
+  removeDeposit(requestId: string, key: string, stamp: string): Promise<boolean>;
+  hasLegacyIntentions(): boolean;
+  clearIntentions(requestId: string): Promise<void>;
+  readOpen(slot: 'intentions'): Promise<string | null>;
+  replaceOpen(slot: 'intentions', expected: string | null, replacement: string): Promise<boolean>;
+  protectScreen(): Promise<void>;
+}
+
+/** Não depende do bloqueio de tela: serve também em aparelhos em que o Cofre não abre. */
+export function createDeviceOpenStorage(bridge: Pick<DeviceVaultBridge, 'readOpen' | 'replaceOpen'>): OpenStorage {
+  return {
+    readIntentions: () => bridge.readOpen('intentions'),
+    replaceIntentions: (expected, replacement) => bridge.replaceOpen('intentions', expected, replacement),
+  };
 }
 
 export function createDeviceVaultStorage(
@@ -22,6 +38,13 @@ export function createDeviceVaultStorage(
 ): VaultStorage | null {
   if (!bridge.isAvailable()) return null;
   return {
+    deposit: (key, payload) => bridge.deposit(key, payload),
+    hasLegacyIntentions() {
+      try { return bridge.hasLegacyIntentions(); } catch { return false; }
+    },
+    protectScreen() {
+      void bridge.protectScreen().catch(() => undefined);
+    },
     async authenticate(signal, purpose) {
       if (signal.aborted) return null;
       const id = requestId();
@@ -68,7 +91,10 @@ export function createDeviceVaultStorage(
           readExamJournal: (token) => call(token, () => bridge.read(id, 'exam')),
           replaceExamJournal: (expected, value, token) => call(token, () => bridge.replace(id, 'exam', expected, value)),
           readRosaryIntentions: (token) => call(token, () => bridge.read(id, 'intentions')),
-          replaceRosaryIntentions: (expected, value, token) => call(token, () => bridge.replace(id, 'intentions', expected, value)),
+          clearRosaryIntentions: (token) => call(token, () => bridge.clearIntentions(id)),
+          readDeposits: (token) => call(token, async () => (await bridge.listDeposits(id))
+            .map(({ key, stamp, payload }) => ({ key, stamp, payload: payload ?? null }))),
+          removeDeposit: (key, stamp, token) => call(token, () => bridge.removeDeposit(id, key, stamp)),
           sealCycleForDiscard: (token) => call(token, () => bridge.seal(id)),
           completeCycleDiscard: (token) => call(token, () => bridge.discard(id)),
           verifyCycleDiscard: (token) => call(token, () => bridge.verifyDiscard(id)),

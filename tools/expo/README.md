@@ -21,6 +21,7 @@ $env:BRISA_PLAYWRIGHT = 'C:/caminho/para/node_modules/playwright-core'
 node tools/expo/web-regression.mjs
 node tools/expo/private-exam-flow.mjs
 node tools/expo/layout-regression.mjs
+node tools/expo/rosary-regression.mjs
 ```
 
 O roteiro abre `/breviario` no Metro e passa pela configuração inicial para chegar ao Início. Essa entrada recebe os cabeçalhos que habilitam o SQLite Web. A rota raiz do Metro pode entregar o HTML fora do middleware que aplica esses cabeçalhos. `BRISA_WEB_ORIGIN` aceita outra porta local e `BRISA_WEB_ENTRY` aceita outro caminho no mesmo servidor. O teste interrompe a execução se o documento de entrada não estiver isolado.
@@ -30,6 +31,8 @@ O percurso inclui Ajustes com tamanho Extra, alternância dos calendários, Comp
 O roteiro de layout confere 320 e 360 px em quatro alturas e temas, com fonte comum e Extra, e pode gravar capturas em `BRISA_LAYOUT_SCREENSHOTS`. O zoom adicional do navegador simula menos espaço útil. Insets, gestos e tamanhos de fonte do sistema Android são avaliados em aparelho.
 
 O segundo roteiro testa o Exame e a Confissão protegidos com armazenamento em memória, injetado somente na aba descartável. A prévia normal continua sem armazenamento privado.
+
+O roteiro do Terço confere o menu, a tela única de intenções e as vinte cenas em 320, 360 e 412 px. Verifica se os nomes dos grupos ficam inteiros, se um só toque em Salvar grava todos os grupos alterados e se cada cena preenche uma única moldura. As intenções usam um armazenamento fictício, injetado somente na aba descartável.
 
 ## TypeScript e verificações locais
 
@@ -69,5 +72,7 @@ Use aparelho Android de teste autorizado e registros inteiramente fictícios. Fa
 - [ ] Validar ícone no launcher, splash e transição. Conferir Início, Ajustes, Exame, Confissão, Breviário, Liturgia, Orações e Terço com fonte do sistema ampliada, tela pequena e botão Voltar.
 - [ ] Primeira abertura em modo avião. Ler uma oração longa, consultar a Liturgia coberta e o Ofício, percorrer 20 cenas, confirmar imagem inteira na Ascensão e conferir versão estática com movimento reduzido.
 - [ ] Cofre em Android 11+ com bloqueio seguro. Testar credencial de tela, biometria forte onde houver, cancelamento, credencial incorreta, suspensão e bloqueio a partir do seletor de apps. Aparelho incompatível deve exibir a condição e manter registros inacessíveis.
-- [ ] Criar, editar, selecionar e recuperar intenções fictícias. Marcar e desmarcar pecados, criar anotação, pesquisar no fluxo de Confissão e preservar os dados fictícios ao atualizar o APK. Verificar que os registros não entram em armazenamento comum nem em backup.
-- [ ] Registrar confissão só após reautenticar e confirmar. Conferir que o ciclo e as intenções antigos não reaparecem ao voltar, reiniciar ou repetir a operação. Verificar no dispositivo a revogação da chave e a limpeza de artefatos do ciclo.
+- [ ] Exame sem desbloqueio (2.0.3). Marcar pecados e escrever notas sem abrir o Cofre, bloquear a tela no meio, encerrar o app no meio e conferir que nada pede senha. Depois abrir Anotações para a confissão com um único desbloqueio e conferir as anotações antigas e as novas. Permanecer lendo por mais de cinco minutos.
+- [ ] Atualização sobre a 2.0.2 com dados fictícios. Fazer um exame antes de qualquer desbloqueio (primeira criação da chave de depósito), desbloquear (primeira leitura dos depósitos), conferir Estilo de vida e, em Terço → Intenções, usar "Trazer intenções antigas".
+- [ ] Intenções do Terço sem desbloqueio. Criar, editar e recuperar intenções fictícias, com o teclado aberto no quinto campo. Verificar que os registros não entram em armazenamento comum nem em backup.
+- [ ] Registrar confissão com a confirmação explícita. Uma sessão aberta há poucos minutos pode ser aproveitada; uma sessão antiga pede a senha de novo. Conferir que as anotações do ciclo não reaparecem ao voltar, reiniciar ou repetir a operação, que as intenções do Terço continuam lá e que um exame feito em seguida aparece no ciclo novo. Verificar no dispositivo a revogação da chave e a limpeza de artefatos do ciclo.

@@ -33,8 +33,8 @@ export function useAutoUpdate() {
 
       promptedRef.current = true;
       Alert.alert(
-        'Atualizacao disponivel',
-        'Uma nova versao do Brisa foi baixada. Reiniciar agora para aplicar?',
+        'Atualização disponível',
+        'Uma nova versão do Brisa foi baixada. Reiniciar agora para aplicar?',
         [
           {
             text: 'Depois',
@@ -45,7 +45,7 @@ export function useAutoUpdate() {
             text: 'Reiniciar',
             onPress: () => {
               applyDownloadedUpdate().catch((error) =>
-                console.error('Erro ao aplicar atualizacao:', error)
+                console.error('Erro ao aplicar atualização:', error)
               );
             },
           },

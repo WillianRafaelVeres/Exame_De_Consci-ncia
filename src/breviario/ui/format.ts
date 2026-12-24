@@ -3,6 +3,7 @@ import { addDays } from '../liturgicalCalendar';
 import type { Day, LiturgicalColor, Season } from '../repository';
 
 export { addDays };
+export { localTodayISO } from './dayRollover';
 
 export function parseOfficeDate(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -16,14 +17,6 @@ export function parseOfficeDate(value: unknown): string | null {
 const WEEKDAYS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro',
   'outubro', 'novembro', 'dezembro'];
-
-/** Data civil de hoje no fuso do aparelho (AAAA-MM-DD). */
-export function localTodayISO(now: Date = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
 
 function parts(iso: string): { y: number; m: number; d: number; weekday: number } {
   const [y, m, d] = iso.split('-').map(Number);

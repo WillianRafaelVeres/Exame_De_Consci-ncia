@@ -1,13 +1,14 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { BrisaScreen } from '../../src/components/BrisaScreen';
 import { Header } from '../../src/components/Header';
-import { useBrisaColors } from '../../src/services/brisaPreferences';
+import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
 import { theme } from '../../src/constants/theme';
 import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useOffice } from '../../src/breviario/ui/hooks';
+import { useStaleOffice } from '../../src/breviario/ui/useToday';
 import { OfficeBlock } from '../../src/breviario/ui/OfficeBlock';
 import { splitCompletasExam } from '../../src/breviario/completasExam';
 import { typography } from '../../src/constants/typography';
@@ -30,6 +31,7 @@ function parseHour(v: string | undefined): HourIndex {
 
 export default function HoraScreen() {
   const colors = useBrisaColors();
+  const paper = useBrisaAppearance() === 'paper';
   const officeColors = useOfficeColors();
   const styles = makeStyles(colors, officeColors);
   const router = useRouter();
@@ -51,6 +53,9 @@ export default function HoraScreen() {
   const openHours = () => router.dismissTo({
     pathname: '/(tabs)/breviario', params: { data: date, retorno: String(Date.now()) },
   });
+  useStaleOffice(date, hour, useCallback(() => router.dismissTo({
+    pathname: '/(tabs)/breviario', params: { data: localTodayISO(), retorno: String(Date.now()) },
+  }), [router]));
   const prev = () => (hour === 0 ? go(addDays(date, -1), 7) : go(date, (hour - 1) as HourIndex));
   const next = () => (hour === 7 ? go(addDays(date, 1), 0) : go(date, (hour + 1) as HourIndex));
 
@@ -79,7 +84,7 @@ export default function HoraScreen() {
   }, [params.retomar, examSection]));
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+    <BrisaScreen>
       <Header
         title={HOUR_NAMES_PT[hour]}
         onBack={() => router.canGoBack() ? router.back() : openHours()}
@@ -195,8 +200,8 @@ export default function HoraScreen() {
                       onPress={() => router.push({ pathname: '/exam', params: { completas: date } })}
                       style={styles.examButton}
                     >
-                      <Text style={styles.examButtonText}>Iniciar exame</Text>
-                      <Feather name="arrow-right" size={20} color={colors.accent} />
+                      <Text style={[styles.examButtonText, paper && { color: colors.white }]}>Iniciar exame</Text>
+                      <Feather name="arrow-right" size={20} color={paper ? colors.white : colors.accent} />
                     </TouchableOpacity>
                     <View onLayout={(event) => {
                       const { y } = event.nativeEvent.layout;
@@ -255,7 +260,7 @@ export default function HoraScreen() {
           )}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </BrisaScreen>
   );
 }
 
@@ -293,8 +298,6 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>, officeColors: Ret
     gap: 4,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 3,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
   },
   headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   helpButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

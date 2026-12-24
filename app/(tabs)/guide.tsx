@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useBrisaColors } from '../../src/services/brisaPreferences';
+import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
 import { Header } from '../../src/components/Header';
 import { theme } from '../../src/constants/theme';
 import {
@@ -87,6 +87,7 @@ export default function GuideScreen() {
   const router = useRouter();
   const colors = useBrisaColors();
   const styles = makeStyles(colors);
+  const paper = useBrisaAppearance() === 'paper';
   const params = useLocalSearchParams<{ section?: string }>();
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
@@ -149,6 +150,9 @@ export default function GuideScreen() {
   const selectedSection =
     sections.find((section) => section.id === selectedSectionId) ?? null;
 
+  // Menus (e listas ainda fechadas) ocupam a tela inteira; com um tema aberto, é tela de leitura.
+  const fillScreen = !selectedSection || (expandedItemId === null && selectedSection.items.length > 1);
+
   const toggleItem = (id: string) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setExpandedItemId((current) => (current === id ? null : id));
@@ -166,7 +170,7 @@ export default function GuideScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, fillScreen && styles.fillContent]}
         showsVerticalScrollIndicator={false}
       >
         {!selectedSection ? (
@@ -177,13 +181,15 @@ export default function GuideScreen() {
                 setSelectedSectionId(section.id);
                 setExpandedItemId(null);
               }}
+              accessibilityRole="button"
               activeOpacity={0.78}
+              style={styles.grow}
             >
               <LinearGradient
-                colors={section.colors}
+                colors={paper ? [colors.cardSoft, colors.card] : section.colors}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={styles.sectionCard}
+                style={[styles.sectionCard, styles.grow]}
               >
                 <View style={styles.sectionIcon}>
                   {section.icon === 'heart' ? (
@@ -211,9 +217,11 @@ export default function GuideScreen() {
           selectedSection.items.map((item, index) => {
             const expanded = expandedItemId === item.id;
             return (
-              <View key={item.id} style={styles.detailCard}>
+              <View key={item.id} style={[styles.detailCard, fillScreen && styles.grow]}>
                 <TouchableOpacity
-                  style={styles.detailHeader}
+                  style={[styles.detailHeader, fillScreen && styles.grow]}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
                   onPress={() => toggleItem(item.id)}
                   activeOpacity={0.78}
                 >
@@ -282,6 +290,14 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   scrollContent: {
     padding: theme.spacing.md,
     paddingBottom: 96,
+    gap: theme.spacing.sm,
+  },
+  fillContent: {
+    flexGrow: 1,
+    paddingBottom: theme.spacing.md,
+  },
+  grow: {
+    flexGrow: 1,
   },
   sectionCard: {
     flexDirection: 'row',
@@ -291,7 +307,6 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     padding: theme.spacing.md,
     borderWidth: 1,
     borderColor: colors.cardBorder,
-    marginBottom: theme.spacing.sm,
   },
   sectionIcon: {
     width: 50,
@@ -328,7 +343,6 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: colors.cardBorder,
-    marginBottom: theme.spacing.sm,
     overflow: 'hidden',
   },
   detailHeader: {

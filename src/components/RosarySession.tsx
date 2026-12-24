@@ -1,8 +1,7 @@
 import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrisaScreen } from './BrisaScreen';
 import { Button } from './Button';
 import { CompletionModal } from './CompletionModal';
 import { Header } from './Header';
@@ -95,9 +94,8 @@ export function RosarySession({ groups, completeRosary }: Props) {
   const returnToGroups = () => router.dismissTo('/(tabs)/rosary-groups');
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+    <BrisaScreen>
       <Stack.Screen options={{ headerShown: false }} />
-      <LinearGradient pointerEvents="none" colors={[colors.cardSoft, colors.background]} style={StyleSheet.absoluteFill} />
       <Header
         title={completeRosary ? 'Rosário' : 'Terço'}
         subtitle={current ? mysteryLabels[current.group] : completeRosary ? undefined : sessionTitle}
@@ -111,7 +109,7 @@ export function RosarySession({ groups, completeRosary }: Props) {
       >
         <View style={[styles.fill, { backgroundColor: colors.accent, width: `${Math.max(3, (position / closingPosition) * 100)}%` }]} />
       </View>
-      <ScrollView testID="brisa-rosary-body" key={position} style={styles.scroll}>
+      <ScrollView testID="brisa-rosary-body" key={position} style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Animated.View style={[styles.content, current && styles.decadeContent, { opacity }]}>
           {content}
         </Animated.View>
@@ -125,7 +123,7 @@ export function RosarySession({ groups, completeRosary }: Props) {
         message={completeRosary ? decades.length + ' mistérios' : sessionTitle}
         primary={{ label: 'Voltar ao Terço', onPress: returnToGroups }}
       />
-    </SafeAreaView>
+    </BrisaScreen>
   );
 }
 
@@ -193,7 +191,7 @@ function ClosingPrayers() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  scroll: { flexGrow: 0, flexShrink: 1 },
+  scroll: { flex: 1 },
   track: { height: 5, borderRadius: 3, marginHorizontal: 16, marginTop: 8, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 3 },
   content: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 12 },

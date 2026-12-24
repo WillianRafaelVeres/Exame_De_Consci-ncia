@@ -69,7 +69,7 @@ const privateFixtures = {
   'custodia:rosary_intentions:v1': '{"monday":["FIXTURE-PRIVADA-BRISA"]}',
   'custodia:vaultPinHash': 'FIXTURE-PRIVADA-BRISA',
 };
-const publicKeys = ['brisa:preferences', 'custodia:breviario:db', 'custodia:breviario:prefs', 'custodia:prayers'];
+const publicKeys = ['brisa:preferences', 'custodia:breviario:db', 'custodia:breviario:prefs', 'custodia:breviario:rezadas', 'custodia:prayers'];
 const viewport = { width: 320, height: 640 };
 
 let activePage;
@@ -240,9 +240,8 @@ try {
   await tap('Iniciar exame');
   await finishCommandments('Omissões');
   await tap('Raízes');
-  await tap('Ato de contrição');
+  assert.equal(await button('Ato de contrição').count(), 0, 'Nas Completas, o Confiteor substitui o ato de contrição.');
   await tap('Concluir exame');
-  await tap('Voltar às Completas');
   const anchor = await heading('Confiteor').elementHandle({ timeout: 22000 });
   await page.waitForFunction((el) => {
     let reader = el.parentElement;
@@ -403,9 +402,12 @@ try {
         await visibleText(step + 'º mistério de ' + total).waitFor();
         const image = named('img', 'Cena: ' + title);
         const handle = await image.elementHandle();
-        assert.equal(await image.evaluate((element) => getComputedStyle(element).objectFit), 'contain', title);
         assert.ok(await button('Próximo').evaluate((element) => element.getBoundingClientRect().bottom <= innerHeight), title);
         await page.waitForFunction((element) => element.complete && element.naturalWidth > 0, handle);
+        assert.ok(await image.evaluate((element) => {
+          const { width, height } = element.getBoundingClientRect();
+          return Math.abs(width * element.naturalHeight / element.naturalWidth - height) <= 1;
+        }), 'Cena cortada ou com sobra na moldura: ' + title);
         const url = new URL(await image.evaluate((element) => element.currentSrc));
         assert.equal(url.origin, origin.origin);
         const path = url.searchParams.get('unstable_path') ?? url.pathname;

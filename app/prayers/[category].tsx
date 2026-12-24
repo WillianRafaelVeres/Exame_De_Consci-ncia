@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { BrisaScreen } from '../../src/components/BrisaScreen';
 import { Header } from '../../src/components/Header';
 import { PrayerCard } from '../../src/components/PrayerCard';
 import { SelectionPages } from '../../src/components/SelectionPages';
@@ -13,9 +13,11 @@ import { useBrisaColors } from '../../src/services/brisaPreferences';
 export default function PrayerCategoryScreen() {
   const colors = useBrisaColors();
   const router = useRouter();
-  const { category } = useLocalSearchParams<{ category: string }>();
+  const { category, prayer: initialPrayer } = useLocalSearchParams<{ category: string; prayer?: string }>();
   const section = findPrayerCategory(category);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    initialPrayer && section?.prayers.some((item) => item.id === initialPrayer) ? initialPrayer : null,
+  );
   const selected = section?.prayers.find((item) => item.id === selectedId);
   const back = useCallback(() => {
     if (selected) setSelectedId(null);
@@ -33,10 +35,10 @@ export default function PrayerCategoryScreen() {
   }, [selected]));
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+    <BrisaScreen>
       <Header title={section?.title ?? 'Orações'} onBack={back} />
       {selected ? (
-        <ScrollView key={selected.id} style={styles.screen} contentContainerStyle={styles.content}>
+        <ScrollView key={selected.id} style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <PrayerCard prayer={selected} expanded onToggle={() => setSelectedId(null)} />
         </ScrollView>
       ) : (
@@ -51,7 +53,7 @@ export default function PrayerCategoryScreen() {
           ))} /> : <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>Categoria indisponível</Text>}
         </View>
       )}
-    </SafeAreaView>
+    </BrisaScreen>
   );
 }
 

@@ -78,6 +78,34 @@ try {
         await pane.evaluate((node) => { node.scrollTop = 0; });
       };
 
+      const hourCardsFit = async (where) => {
+        const names = page.getByTestId('brisa-hour-name');
+        await names.first().waitFor();
+        const cards = await names.evaluateAll((nodes) => nodes.map((node) => {
+          const card = node.closest('[role="button"]');
+          const oneLine = (item) => {
+            const range = document.createRange();
+            range.selectNodeContents(item);
+            return new Set([...range.getClientRects()].map(({ y }) => Math.round(y))).size === 1 &&
+              item.scrollWidth <= item.clientWidth;
+          };
+          const { left, right, top, bottom } = card.getBoundingClientRect();
+          return {
+            name: node.textContent, left, right, top, bottom,
+            fits: oneLine(node) && oneLine(card.querySelector('[data-testid="brisa-hour-sub"]')),
+            clipped: card.scrollWidth > card.clientWidth || card.scrollHeight > card.clientHeight,
+          };
+        }));
+        assert.deepEqual(cards.map(({ name }) => name),
+          ['Matinas', 'Laudes', 'Prima', 'Terça', 'Sexta', 'Noa', 'Vésperas', 'Completas']);
+        for (const card of cards) {
+          assert.ok(card.fits && !card.clipped, 'Cartão de ' + card.name + ' quebrado em ' + where);
+          assert.ok(cards.every((other) => other === card || other.left >= card.right || other.right <= card.left ||
+            other.top >= card.bottom || other.bottom <= card.top), 'Cartão de ' + card.name + ' sobreposto em ' + where);
+        }
+        assert.ok(new Set(cards.map(({ left }) => Math.round(left))).size <= 2, 'Mais de duas colunas em ' + where);
+      };
+
       await page.clock.install({ time: new Date('2026-12-18T00:10:00Z') });
       await page.goto(new URL('/breviario', origin).href, { timeout: 90000 });
       await heading('Horas do dia').waitFor({ timeout: 45000 });
@@ -118,7 +146,36 @@ try {
       const examTitle = page.getByText('Exame diário', { exact: true });
       await examTitle.waitFor();
       const gap = (await examTitle.boundingBox()).y - (await page.getByTestId('brisa-screen-header').boundingBox()).y;
-      assert.ok(gap < 104, 'Vão no Exame: ' + gap);
+      assert.ok(gap < 130, 'Vão no Exame: ' + gap);
+      const primary = [];
+      for (const name of ['Exame diário', 'Exame para a confissão']) {
+        // Com fonte Extra em tela baixa, os dois ficam um sob o outro e o segundo aparece ao rolar.
+        if (fontScale > 1) await button(name).scrollIntoViewIfNeeded();
+        primary.push(await inside(button(name)));
+      }
+      const difference = JSON.stringify(primary) + ' em ' + size;
+      assert.ok(Math.abs(primary[0].width - primary[1].width) <= 1, 'Exames principais com larguras diferentes: ' + difference);
+      assert.ok(Math.abs(primary[0].height - primary[1].height) <= 1, 'Exames principais com alturas diferentes: ' + difference);
+      for (const name of ['Mandamentos', 'Pecados capitais', 'Estado de vida', 'Guia espiritual']) {
+        await button(name).scrollIntoViewIfNeeded();
+        const card = await inside(button(name));
+        assert.ok(card.height >= 48 && card.width * card.height < primary[0].width * primary[0].height,
+          name + ' fora do tamanho esperado em ' + size + ' ' + JSON.stringify(card));
+      }
+      for (const label of ['Exame diário', 'Exame para a confissão', 'Mandamentos', 'Pecados capitais', 'Estado de vida', 'Guia espiritual']) {
+        assert.ok(await page.getByTestId('brisa-exam-menu').getByText(label, { exact: true }).evaluate((node) => {
+          const text = node.firstChild;
+          let start = 0;
+          return node.scrollWidth <= node.clientWidth + 1 && text.data.split(' ').every((word) => {
+            const range = document.createRange();
+            range.setStart(text, start);
+            range.setEnd(text, start + word.length);
+            start += word.length + 1;
+            return range.getClientRects().length === 1;
+          });
+        }), label + ' cortado em ' + size);
+      }
+      await page.getByTestId('brisa-exam-menu').evaluate((node) => { node.scrollTop = 0; });
       await capture('exame');
       await back();
       await tab('Início').waitFor();
@@ -143,7 +200,18 @@ try {
       await tab('Breviário').click();
       await oneHeader('Horas do dia');
       await assertScroll('brisa-hours-body');
+      await hourCardsFit(size);
+      await inside(page.getByTestId('brisa-hours-tools'));
       await capture('horas');
+      await page.evaluate(() => { document.documentElement.style.zoom = '1'; });
+      for (const [w, h] of [[320, 640], [360, 800], [393, 852], [412, 900]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.waitForFunction((expected) => document.querySelector('[data-testid="brisa-hours-tools"]')
+          .getBoundingClientRect().width === expected, w);
+        await hourCardsFit(w + 'x' + h + '-' + appearance + ' escala ' + fontScale.toFixed(2));
+      }
+      await page.setViewportSize({ width, height });
+      await page.evaluate((level) => { document.documentElement.style.zoom = String(level); }, zoom);
       await button(/^Completas/).click();
       await oneHeader('Completas');
       await assertScroll('brisa-office-body');

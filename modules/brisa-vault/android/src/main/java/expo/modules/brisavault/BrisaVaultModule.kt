@@ -14,6 +14,7 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -52,7 +53,9 @@ class BrisaVaultModule : Module() {
     }
 
     AsyncFunction("seal") { requestId: String ->
-      withSession(requestId, "discard") { request, disk -> disk.seal(request.cycleId(), request::commit) }
+      withSession(requestId, "discard") { request, disk ->
+        disk.seal(request.cycleId(), request::commit) { VaultDeposits(applicationContext()).clear(request::commit) }
+      }
     }
 
     AsyncFunction("discard") { requestId: String ->
@@ -62,6 +65,44 @@ class BrisaVaultModule : Module() {
     AsyncFunction("verifyDiscard") { requestId: String ->
       withSession(requestId, "discard") { request, disk -> disk.verifyDiscard(request.cycleId(), request::commit) }
     }
+
+    // Writing never asks for authentication: the content is sealed with a public key.
+    AsyncFunction("deposit") { key: String, payload: String ->
+      withoutSession {
+        check(available())
+        VaultDeposits(applicationContext()).put(key, payload)
+      }
+    }
+
+    AsyncFunction("listDeposits") { requestId: String ->
+      withSession(requestId, "access") { _, _ -> VaultDeposits(applicationContext()).list() }
+    }
+
+    AsyncFunction("removeDeposit") { requestId: String, key: String, stamp: String ->
+      withSession(requestId, "access") { request, _ ->
+        VaultDeposits(applicationContext()).remove(key, stamp, request::commit)
+      }
+    }
+
+    Function("hasLegacyIntentions") {
+      File(applicationContext().noBackupFilesDir, "brisa-vault-v1/intentions").exists()
+    }
+
+    AsyncFunction("clearIntentions") { requestId: String ->
+      withSession(requestId, "access") { request, disk -> disk.clearIntentions(request.cycleId(), request::commit) }
+    }
+
+    AsyncFunction("readOpen") { slot: String ->
+      withoutSession { OpenStore(applicationContext()).read(slot) }
+    }
+
+    AsyncFunction("replaceOpen") { slot: String, expected: String?, replacement: String ->
+      withoutSession { OpenStore(applicationContext()).replace(slot, expected, replacement) }
+    }
+
+    AsyncFunction("protectScreen") {
+      appContext.currentActivity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }.runOnQueue(Queues.MAIN)
 
     OnActivityEntersBackground { revokeAll() }
     OnActivityDestroys { revokeAll() }
@@ -178,8 +219,10 @@ class BrisaVaultModule : Module() {
     try {
       check(available())
       val request = checkNotNull(requests[id])
-      check(request.purpose == purpose)
-      val context: Context = checkNotNull(appContext.reactContext).applicationContext
+      // The person authenticated to open the vault. The app still requires the explicit
+      // confirmation, so the same session may discard. A discard session never reads.
+      check(request.purpose == purpose || (purpose == "discard" && request.purpose == "access"))
+      val context = applicationContext()
       return synchronized(diskLock) {
         request.checkActive()
         val result = action(request, VaultDisk(context))
@@ -188,6 +231,16 @@ class BrisaVaultModule : Module() {
       }
     } catch (_: Exception) {
       revoke(id)
+      throw CodedException("ERR_BRISA_VAULT", "vault-operation-failed", null)
+    }
+  }
+
+  private fun applicationContext(): Context = checkNotNull(appContext.reactContext).applicationContext
+
+  private fun <T> withoutSession(action: () -> T): T {
+    try {
+      return synchronized(diskLock) { action() }
+    } catch (_: Exception) {
       throw CodedException("ERR_BRISA_VAULT", "vault-operation-failed", null)
     }
   }

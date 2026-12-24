@@ -1,14 +1,19 @@
-import { decodeExamJournal, isExamEntry, isExamProfile, type ExamEntry, type ExamJournal, type PurposeReview } from './examJournal';
-import type { ExamProfile } from '../types';
 import {
-  emptyRosaryIntentions, isRosaryIntentionChanges, readRosaryIntentions, type RosaryIntentionsStore,
+  applyExamDeposits, decodeExamDeposit, encodeExamDeposit, examDepositKey, type ExamDeposit, type ExamPurposeReview,
+} from './examDeposits';
+import { decodeExamJournal, isExamEntry, type ExamEntry, type ExamJournal } from './examJournal';
+import {
+  emptyRosaryIntentions, isRosaryIntentionChanges, mergeRosaryIntentions, readRosaryIntentions,
+  type RosaryIntentions, type RosaryIntentionsStore,
 } from './rosaryIntentions';
-import type { VaultCycle, VaultPurpose, VaultStorage, VaultStorageSession } from './storageContract';
+import type { OpenStorage, VaultCycle, VaultPurpose, VaultStorage, VaultStorageSession } from './storageContract';
 
 export type VaultDiscardConfirmation = {
-  /** Valid once and only for the freshly authenticated session. */
+  /** Valid once and only for the session it was offered in. */
   confirm(): Promise<void>;
   cancel(): void;
+  /** True when intentions written in version 2.0.2 could not be rescued and would be erased too. */
+  losesIntentions: boolean;
 };
 
 const legacyCollections = {
@@ -49,7 +54,15 @@ export interface VaultClock {
   schedule(callback: () => void, delayMs: number): () => void;
 }
 
-const DEFAULT_SESSION_MS = 5 * 60_000;
+/**
+ * Reading works from memory after one unlock, so it does not depend on the five
+ * minutes of the Keystore key. The vault still locks when the app leaves the screen.
+ */
+const ACCESS_SESSION_MS = 30 * 60_000;
+/** Slightly under the 300 s the native session accepts operations. */
+const DISCARD_WINDOW_MS = 290_000;
+/** Minimum time left for the person to confirm without authenticating again. */
+const DISCARD_MARGIN_MS = 60_000;
 const monotonicClock: VaultClock = {
   now: () => performance.now(),
   schedule(callback, delayMs) {
@@ -73,6 +86,13 @@ type State = {
   attempt?: Promise<boolean>;
   deadline?: number;
   lastTick?: number;
+  openedAt?: number;
+  /** Decrypted once at unlock. Dropped with the state when the vault locks. */
+  journal?: ExamJournal;
+  unreadable?: number;
+  /** Exams saved while the journal was still being opened. */
+  late: ExamDeposit[];
+  connectionLost?: boolean;
   cancelTimer?: () => void;
 };
 
@@ -123,18 +143,32 @@ export class VaultOperations {
   readonly #storage: VaultStorage | null;
   readonly #clock: VaultClock;
   readonly #autoLockMs: number;
+  readonly #discardMs: number;
+  readonly #open: OpenStorage | null;
+  readonly #intentions: RosaryIntentionsStore | null;
+  readonly #onOpen?: (journal: ExamJournal) => Promise<void>;
+  #legacyIntentions: boolean;
+  #writes: Promise<void> = Promise.resolve();
 
   constructor(storage: VaultStorage | null, options: {
     clock?: VaultClock;
     autoLockMs?: number;
     foreground?: boolean;
+    open?: OpenStorage | null;
+    /** Runs on every unlock, before the vault is announced as open. Failures are ignored. */
+    onOpen?: (journal: ExamJournal) => Promise<void>;
   } = {}) {
     this.#storage = storage;
     this.#clock = options.clock ?? monotonicClock;
-    this.#autoLockMs = options.autoLockMs ?? DEFAULT_SESSION_MS;
+    this.#autoLockMs = options.autoLockMs ?? ACCESS_SESSION_MS;
     if (!Number.isFinite(this.#autoLockMs) || this.#autoLockMs <= 0 || this.#autoLockMs > 2_147_483_647) {
       throw new RangeError('invalid-vault-session-duration');
     }
+    this.#discardMs = Math.min(this.#autoLockMs, DISCARD_WINDOW_MS);
+    this.#open = options.open ?? storage?.open ?? null;
+    this.#intentions = this.#open && this.#createIntentionsStore(this.#open);
+    this.#onOpen = options.onOpen;
+    this.#legacyIntentions = this.#open !== null && (storage?.hasLegacyIntentions() ?? false);
     this.#foreground = options.foreground ?? true;
     this.#status = this.#closedStatus('locked');
   }
@@ -154,7 +188,7 @@ export class VaultOperations {
 
   get unlocked(): boolean {
     const state = this.#state;
-    return state?.purpose === 'access' && state.cycle?.phase === 'open' && this.#remaining(state) !== null;
+    return state?.purpose === 'access' && state.journal !== undefined && this.#remaining(state) !== null;
   }
 
   setForeground(active: boolean): void {
@@ -178,12 +212,50 @@ export class VaultOperations {
     const storage = this.#storage;
     if (!storage || !this.#canAuthenticate() || this.#state?.purpose === 'discard') return null;
 
-    // Never reuse an access session as permission for a destructive operation.
+    // One authentication is enough: the open session is converted into a permission that
+    // still needs the explicit confirmation. Opening first also rescues what is not a sin
+    // (intentions and preferences of 2.0.2) before the cycle is destroyed.
+    if (this.#discardTarget === null) {
+      if (!this.#canOfferDiscard()) {
+        this.#close('locked');
+        let failed = false;
+        const opened = await this.unlock().catch(() => { failed = true; return false; });
+        if (!opened && !failed && this.#discardTarget === null) return null;
+      }
+      const current = this.#state;
+      if (current && this.#canOfferDiscard()) return this.#offerDiscard(current);
+    }
+
+    // An interrupted discard, or a cycle that cannot be opened, takes its own authentication.
+    if (!this.#canAuthenticate()) return null;
     this.#close('locked');
     if (!this.#canAuthenticate() || this.#state) return null;
     const { state, attempt } = this.#startAuthentication('discard', storage);
     if (!await attempt || this.#remaining(state) === null) return null;
+    return this.#discardPermit(state);
+  }
+
+  #canOfferDiscard(): boolean {
+    const state = this.#state;
+    return !!state && this.unlocked && !state.connectionLost && state.lastTick !== undefined
+      && state.openedAt !== undefined && state.lastTick - state.openedAt <= DISCARD_WINDOW_MS - DISCARD_MARGIN_MS;
+  }
+
+  #offerDiscard(state: State): VaultDiscardConfirmation {
+    state.cancelTimer?.();
+    state.cancelTimer = undefined;
+    state.purpose = 'discard';
+    state.journal = undefined;
+    state.deadline = Math.min(state.deadline!, state.openedAt! + this.#discardMs);
+    this.#publish('confirming-discard');
+    const remaining = this.#remaining(state);
+    if (remaining !== null) this.#schedule(state, remaining);
+    return this.#discardPermit(state);
+  }
+
+  #discardPermit(state: State): VaultDiscardConfirmation {
     return {
+      losesIntentions: this.#legacyIntentions,
       confirm: () => this.#discardCycle(state),
       cancel: () => {
         if (this.#state === state && !state.discardStarted) this.lock();
@@ -196,7 +268,7 @@ export class VaultOperations {
   }
 
   #startAuthentication(purpose: VaultPurpose, storage: VaultStorage) {
-    const state: State = { purpose, generation: ++this.#generation, controller: new AbortController() };
+    const state: State = { purpose, generation: ++this.#generation, controller: new AbortController(), late: [] };
     this.#state = state;
     const attempt = Promise.resolve().then(() => this.#authenticate(state, storage));
     state.attempt = attempt;
@@ -230,20 +302,27 @@ export class VaultOperations {
         throw new VaultOperationError('storage-failed');
       }
       state.cycle = { id: cycle.id, phase: cycle.phase };
-      if (cycle.phase === 'discard-pending') this.#discardTarget = cycle.id;
+      // Also covers a discard that finished but was never verified: both must be resumed.
+      if (cycle.phase === 'discard-pending' || (state.purpose === 'access' && cycle.phase === 'discarded')) {
+        this.#discardTarget = cycle.id;
+      }
       if (state.purpose === 'access' && cycle.phase !== 'open') {
         this.lock();
         return false;
       }
 
       const now = this.#clock.now();
-      const deadline = now + this.#autoLockMs;
+      const duration = state.purpose === 'access' ? this.#autoLockMs : this.#discardMs;
+      const deadline = now + duration;
       if (!Number.isFinite(now) || !Number.isFinite(deadline) || deadline <= now) {
         throw new VaultOperationError('storage-failed');
       }
       state.lastTick = now;
+      state.openedAt = now;
       state.deadline = deadline;
-      this.#schedule(state, this.#autoLockMs);
+      this.#schedule(state, duration);
+      if (state.purpose === 'access') await this.#openJournal(state, connection);
+      if (this.#state !== state || this.#remaining(state) === null) return false;
       this.#publish(state.purpose === 'access' ? 'unlocked' : 'confirming-discard');
       return this.#state === state;
     } catch {
@@ -383,88 +462,129 @@ export class VaultOperations {
     }
   }
 
+  /** Served from the copy decrypted at unlock, for as long as the vault stays open. */
   async readExamJournal(): Promise<ExamJournal> {
-    const access = this.#access();
-    const { journal } = await this.#readJournal(access);
-    access.ensureCurrent();
+    const journal = this.unlocked ? this.#state?.journal : undefined;
+    if (!journal) throw new VaultOperationError('locked');
     return journal;
   }
 
-  async isDailyExamComplete(date: string): Promise<boolean> {
-    const access = this.#access();
-    const { journal } = await this.#readJournal(access);
-    access.ensureCurrent();
-    return journal.entries.some((entry) => entry.mode === 'daily' && entry.date === date);
-  }
+  /** Notes kept on disk that this unlock could not decrypt. */
+  getUnreadableCount = (): number => (this.unlocked ? this.#state?.unreadable ?? 0 : 0);
 
-  saveExam(entry: ExamEntry, review?: { purposeId: string; value: PurposeReview }): Promise<void> {
+  /**
+   * Never asks for authentication. Saving the same exam again replaces the previous
+   * version, so an exam in progress can be saved as often as needed.
+   */
+  saveExam(entry: ExamEntry, review?: ExamPurposeReview): Promise<void> {
+    const storage = this.#storage;
     if (!isExamEntry(entry)) return Promise.reject(new VaultOperationError('invalid-snapshot'));
-    return this.#changeJournal((journal) => {
-      if (journal.entries.some(({ id }) => id === entry.id)) return journal;
-      const entries = review ? journal.entries.map((previous) => previous.id === review.purposeId && previous.purpose && !previous.review
-        ? { ...previous, review: review.value } : previous) : journal.entries;
-      return { ...journal, entries: [...entries, entry] };
-    });
-  }
-
-  saveExamProfile(profile: ExamProfile): Promise<void> {
-    if (!isExamProfile(profile)) return Promise.reject(new VaultOperationError('invalid-snapshot'));
-    return this.#changeJournal((journal) => ({ ...journal, profile }));
-  }
-
-  async #readJournal(access: GuardedAccess) {
-    return access.call(async (connection, signal) => {
-      const previous = await connection.readExamJournal(signal);
-      return { previous, journal: decodeExamJournal(previous) };
-    });
-  }
-
-  async #changeJournal(change: (journal: ExamJournal) => ExamJournal): Promise<void> {
-    const access = this.#access();
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const { previous, journal } = await this.#readJournal(access);
-      access.ensureCurrent();
-      const next = change(journal);
-      if (next === journal) return;
-      const payload = JSON.stringify(next);
-      const committed = await access.call((connection, signal) => connection.replaceExamJournal(previous, payload, signal));
-      if (committed) {
-        access.ensureCurrent();
-        return;
+    if (!storage) return Promise.reject(new VaultOperationError('storage-failed'));
+    const deposit: ExamDeposit = { savedAt: Date.now(), entry, review };
+    const payload = encodeExamDeposit(deposit);
+    const write = this.#writes.then(async () => {
+      try {
+        await storage.deposit(examDepositKey(entry.id), payload);
+      } catch {
+        throw new VaultOperationError('storage-failed');
       }
+      const state = this.#state;
+      if (state?.purpose !== 'access') return;
+      if (state.journal) state.journal = applyExamDeposits(state.journal, [deposit]);
+      else state.late.push(deposit);
+    });
+    this.#writes = write.catch(() => undefined);
+    return write;
+  }
+
+  protectScreen(): void {
+    this.#storage?.protectScreen?.();
+  }
+
+  /** Move the deposits into the journal: apply, commit, and only then remove them. */
+  async #openJournal(state: State, connection: VaultStorageSession): Promise<void> {
+    const signal = state.controller.signal;
+    let journal: ExamJournal | undefined;
+    let failure: unknown;
+    try {
+      const previous = await connection.readExamJournal(signal);
+      const stored = decodeExamJournal(previous);
+      const deposits = (await connection.readDeposits(signal))
+        .map(({ key, stamp, payload }) => ({ key, stamp, deposit: decodeExamDeposit(payload) }));
+      const readable = deposits.flatMap(({ deposit }) => deposit ?? []);
+      journal = applyExamDeposits(stored, readable);
+      if (journal !== stored && !await connection.replaceExamJournal(previous, JSON.stringify(journal), signal)) {
+        throw new VaultOperationError('storage-failed');
+      }
+      state.unreadable = deposits.length - readable.length;
+      try {
+        for (const { key, stamp, deposit } of deposits) {
+          if (deposit) await connection.removeDeposit(key, stamp, signal);
+        }
+      } catch {
+        // The journal is committed. Leftovers are applied again, harmlessly, on the next unlock.
+        state.connectionLost = true;
+      }
+    } catch (error) {
+      failure = error;
+    }
+
+    try {
+      await this.#rescueIntentions(connection, signal);
+    } catch {
+      // The native session is gone after a failure, but what was already read stays valid.
+      state.connectionLost = true;
+    }
+    if (failure || !journal) throw failure;
+    if (this.#state !== state) return;
+    try { await this.#onOpen?.(journal); } catch { /* Retried on the next unlock. */ }
+    state.journal = applyExamDeposits(journal, state.late);
+    state.late = [];
+  }
+
+  /** The store is always the same object and never depends on the vault being open. */
+  openRosaryIntentions(): RosaryIntentionsStore | null {
+    return this.#intentions;
+  }
+
+  /** True while intentions typed in version 2.0.2 are still inside the locked cycle. */
+  hasLegacyIntentions = (): boolean => this.#legacyIntentions;
+
+  async #rescueIntentions(connection: VaultStorageSession, signal: AbortSignal): Promise<void> {
+    if (!this.#legacyIntentions || !this.#open) return;
+    const old = readRosaryIntentions(await connection.readRosaryIntentions(signal));
+    if (old) await this.#updateIntentions(this.#open, (current) => mergeRosaryIntentions(current, old));
+    await connection.clearRosaryIntentions(signal);
+    this.#legacyIntentions = false;
+  }
+
+  async #updateIntentions(open: OpenStorage, change: (current: RosaryIntentions) => RosaryIntentions): Promise<void> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const raw = await open.readIntentions();
+      const payload = JSON.stringify(change(readRosaryIntentions(raw) ?? emptyRosaryIntentions()));
+      if (raw === payload || await open.replaceIntentions(raw, payload)) return;
     }
     throw new VaultOperationError('storage-failed');
   }
 
-  openRosaryIntentions(generation: number): RosaryIntentionsStore | null {
-    const state = this.#state;
-    if (!state?.connection || !generation || this.getAccessGeneration() !== generation) return null;
-    const access = this.#guarded(state, state.connection);
-    const read = () => access.call(async (connection, signal) => {
-      const raw = await connection.readRosaryIntentions(signal);
-      return { raw, intentions: readRosaryIntentions(raw) };
-    });
-
+  #createIntentionsStore(open: OpenStorage): RosaryIntentionsStore {
     return {
       async load() {
-        const { intentions } = await read();
-        access.ensureCurrent();
-        return intentions;
+        try {
+          return readRosaryIntentions(await open.readIntentions());
+        } catch {
+          throw new VaultOperationError('storage-failed');
+        }
       },
-      async save(changes) {
-        access.ensureCurrent();
+      save: async (changes) => {
         if (!isRosaryIntentionChanges(changes)) throw new VaultOperationError('invalid-snapshot');
         if (!Object.keys(changes).length) return;
         const entered = Object.fromEntries(Object.entries(changes).map(([group, values]) => [group, [...values]]));
-        for (let attempt = 0; attempt < 4; attempt++) {
-          const { raw, intentions } = await read();
-          const next = { ...(intentions ?? emptyRosaryIntentions()), ...entered };
-          const payload = JSON.stringify(next);
-          if (raw === payload) return;
-          const saved = await access.call((connection, signal) => connection.replaceRosaryIntentions(raw, payload, signal));
-          if (saved) return;
+        try {
+          await this.#updateIntentions(open, (current) => ({ ...current, ...entered }));
+        } catch {
+          throw new VaultOperationError('storage-failed');
         }
-        throw new VaultOperationError('storage-failed');
       },
     };
   }
@@ -492,6 +612,7 @@ export class VaultOperations {
     });
     access.ensureCurrent();
     this.#discardTarget = null;
+    this.#legacyIntentions = false;
     this.lock();
   }
 

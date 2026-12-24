@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { theme } from '../constants/theme';
 import { typography } from '../constants/typography';
-import { useBrisaColors } from '../services/brisaPreferences';
+import { useBrisaColors, useBrisaTokens } from '../services/brisaPreferences';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -21,7 +21,7 @@ interface ButtonProps {
   disabled?: boolean;
   loading?: boolean;
   style?: ViewStyle;
-  arrow?: boolean; // texto à esquerda e seta à direita, como nas telas de oração
+  arrow?: boolean;
 }
 
 export function Button({
@@ -34,8 +34,15 @@ export function Button({
   arrow = false,
 }: ButtonProps) {
   const colors = useBrisaColors();
-  const styles = makeStyles(colors);
+  const tokens = useBrisaTokens();
+  const styles = makeStyles(colors, tokens);
   const isDisabled = disabled || loading;
+  const iconColor =
+    variant === 'primary'
+      ? tokens.primaryBtnText
+      : variant === 'danger'
+        ? colors.white
+        : colors.accent;
 
   return (
     <TouchableOpacity
@@ -50,19 +57,16 @@ export function Button({
         isDisabled && styles.disabled,
         style,
       ]}
-      activeOpacity={0.75}
+      activeOpacity={0.78}
     >
       {loading ? (
-        <ActivityIndicator
-          color={variant === 'primary' ? colors.onAccent : colors.accent}
-          size="small"
-        />
+        <ActivityIndicator color={iconColor} size="small" />
       ) : arrow ? (
         <View style={styles.arrowRow}>
           <Text style={[styles.text, styles.arrowLabel, styles[`${variant}Text`], isDisabled && styles.disabledText]}>
             {title}
           </Text>
-          <Feather name="arrow-right" size={21} color={variant === 'primary' ? colors.onAccent : colors.accent} />
+          <Feather name="arrow-right" size={19} color={iconColor} />
         </View>
       ) : (
         <Text style={[styles.text, styles[`${variant}Text`], isDisabled && styles.disabledText]}>
@@ -73,11 +77,14 @@ export function Button({
   );
 }
 
-const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
+const makeStyles = (
+  colors: ReturnType<typeof useBrisaColors>,
+  tokens: ReturnType<typeof useBrisaTokens>,
+) => StyleSheet.create({
   base: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: theme.radius.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 50,
@@ -85,12 +92,12 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
   arrowRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10 },
   arrowLabel: { flex: 1, textAlign: 'left' },
   primary: {
-    backgroundColor: colors.accent,
+    backgroundColor: tokens.primaryBtnBg,
   },
   secondary: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: colors.accent,
+    backgroundColor: tokens.secondaryBtnBg,
+    borderWidth: 1,
+    borderColor: tokens.secondaryBtnBorder,
   },
   ghost: {
     backgroundColor: 'transparent',
@@ -99,27 +106,29 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     backgroundColor: colors.error,
   },
   disabled: {
-    opacity: 0.4,
+    opacity: 0.45,
   },
   text: {
-    fontSize: theme.fontSize.md,
-    fontFamily: typography.semibold,
+    fontSize: 15,
+    fontFamily: typography.bold,
     textAlign: 'center',
     flexShrink: 1,
   },
   primaryText: {
-    color: colors.onAccent,
+    color: tokens.primaryBtnText,
   },
   secondaryText: {
-    color: colors.accent,
+    color: tokens.secondaryBtnText,
+    fontFamily: typography.semibold,
   },
   ghostText: {
     color: colors.textSecondary,
+    fontFamily: typography.semibold,
   },
   dangerText: {
     color: colors.white,
   },
   disabledText: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
 });
