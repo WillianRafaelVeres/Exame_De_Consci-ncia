@@ -1,45 +1,64 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ReadingText } from './ReadingText';
 import { typography } from '../constants/typography';
 import { rosaryMysteries, rosaryScriptureCredit, type RosaryMysteryKey } from '../content/rosary';
 import { rosaryScenes, type RosaryScene } from '../content/rosaryScenes';
-import { useBrisaColors } from '../services/brisaPreferences';
+import { useBrisaColors, useBrisaTokens } from '../services/brisaPreferences';
 
 type Motion = { motionReady: boolean; reduced: boolean };
 type Props = { group: RosaryMysteryKey; index: number; number: number; total: number } & Motion;
 
 export function RosaryDecade({ group, index, number, total, motionReady, reduced }: Props) {
   const colors = useBrisaColors();
+  const tokens = useBrisaTokens();
   const decade = rosaryMysteries[group].decades[index];
   const scene = rosaryScenes[group][index];
   const isCitation = decade.scriptureKind === 'citation';
 
   return (
-    <>
-      <Text style={[styles.count, { color: colors.accent }]}>{number}º mistério de {total}</Text>
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{decade.title}</Text>
+    <View style={styles.wrap}>
       {scene && <DecadeScene scene={scene} title={decade.title} motionReady={motionReady} reduced={reduced} />}
-      <ReadingText>{decade.meditation}</ReadingText>
+
+      <LinearGradient
+        colors={[...tokens.purpleCardGradient]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.meditationCard, { borderColor: tokens.goldBorder }]}
+      >
+        <Text style={[styles.count, { color: colors.accent }]}>
+          {`${number}º MISTÉRIO DE ${total} · ${decade.reference}`}
+        </Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>
+          {decade.title}
+        </Text>
+        <ReadingText>{decade.meditation}</ReadingText>
+      </LinearGradient>
+
       <View style={[styles.passage, { borderColor: colors.cardBorder, backgroundColor: colors.card }]}>
         <Text style={[styles.reference, { color: colors.purpleSoft }]}>
           {isCitation ? decade.reference : 'Resumo da passagem · ' + decade.reference}
         </Text>
-        <ReadingText>{decade.scripture}</ReadingText>
-        {isCitation && <Text style={[styles.credit, { color: colors.textSecondary }]}>{rosaryScriptureCredit}</Text>}
+        <ReadingText prayer>{decade.scripture}</ReadingText>
+        {isCitation && <Text style={[styles.credit, { color: colors.textMuted }]}>{rosaryScriptureCredit}</Text>}
       </View>
-    </>
+    </View>
   );
 }
 
 function DecadeScene({ scene, title, motionReady, reduced }: { scene: RosaryScene; title: string } & Motion) {
   const colors = useBrisaColors();
+  const tokens = useBrisaTokens();
   const [animationFailed, setAnimationFailed] = useState(false);
   const animate = !reduced && !animationFailed;
 
   return (
-    <View testID="brisa-rosary-scene" style={[styles.scene, { backgroundColor: colors.cardSoft }]}>
+    <View
+      testID="brisa-rosary-scene"
+      style={[styles.scene, { backgroundColor: colors.cardSoft, borderColor: tokens.goldBorder }]}
+    >
       {motionReady && (
         <Image
           source={animate ? scene.animation : scene.still}
@@ -56,11 +75,12 @@ function DecadeScene({ scene, title, motionReady, reduced }: { scene: RosaryScen
 }
 
 const styles = StyleSheet.create({
-  count: { fontSize: 13, textAlign: 'center', fontFamily: typography.semibold },
-  title: { fontSize: 23, textAlign: 'center', fontFamily: typography.bold },
-  // As vinte cenas têm proporção 5:2: a moldura com a mesma medida mostra a pintura inteira, sem sobra nem corte.
-  scene: { width: '100%', aspectRatio: 5 / 2, borderRadius: 16, overflow: 'hidden' },
-  passage: { borderRadius: 14, borderWidth: 1, padding: 12, gap: 5 },
-  reference: { fontSize: 14, fontFamily: typography.readingHeading },
-  credit: { fontSize: 12, fontFamily: typography.interface },
+  wrap: { gap: 14 },
+  scene: { width: '100%', aspectRatio: 5 / 2, borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
+  meditationCard: { borderRadius: 18, borderWidth: 1, padding: 16, gap: 8 },
+  count: { fontSize: 11.5, fontFamily: typography.bold, letterSpacing: 0.6 },
+  title: { fontSize: 20, fontFamily: typography.bold, lineHeight: 25 },
+  passage: { borderRadius: 18, borderWidth: 1, padding: 16, gap: 8 },
+  reference: { fontSize: 13.5, fontFamily: typography.semibold },
+  credit: { fontSize: 11.5, fontFamily: typography.interface, marginTop: 2 },
 });

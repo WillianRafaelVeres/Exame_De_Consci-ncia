@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import { BrisaScreen } from '../../src/components/BrisaScreen';
 import { Header } from '../../src/components/Header';
 import { useBrisaAppearance, useBrisaColors } from '../../src/services/brisaPreferences';
 import { theme } from '../../src/constants/theme';
@@ -84,7 +84,7 @@ export default function HoraScreen() {
   }, [params.retomar, examSection]));
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+    <BrisaScreen>
       <Header
         title={HOUR_NAMES_PT[hour]}
         onBack={() => router.canGoBack() ? router.back() : openHours()}
@@ -260,7 +260,7 @@ export default function HoraScreen() {
           )}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </BrisaScreen>
   );
 }
 
@@ -298,8 +298,6 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>, officeColors: Ret
     gap: 4,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 3,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.cardBorder,
   },
   headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   helpButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

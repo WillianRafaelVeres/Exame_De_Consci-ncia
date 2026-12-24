@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
+import { BrisaScreen } from '../../src/components/BrisaScreen';
 import { CompletionModal } from '../../src/components/CompletionModal';
 import { Button } from '../../src/components/Button';
 import { useVault } from '../../src/context/VaultAuthContext';
@@ -23,7 +23,7 @@ import { typography } from '../../src/constants/typography';
 import { openingPrayer, contritionPrayer } from '../../src/content/examPrayers';
 import { confessionReadingSources } from '../../src/content/confessionReading';
 import { SIN_SOURCE_GROUP_LABEL } from '../../src/constants/sinSources';
-import { useBrisaAppearance, useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
+import { useBrisaAppearance, useBrisaColors, useBrisaPreferences, useBrisaTokens } from '../../src/services/brisaPreferences';
 import { useBreviarioPrefs } from '../../src/breviario/ui/prefs';
 import { useReducedMotion } from '../../src/hooks/useReducedMotion';
 import {
@@ -89,9 +89,10 @@ export default function ExamScreen() {
 
 function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; officeDate?: string; confessionOrigin: ConfessionOrigin }) {
   const colors = useBrisaColors();
+  const tokens = useBrisaTokens();
   const paper = useBrisaAppearance() === 'paper';
-  const graveColor = paper ? colors.error : '#E08179';
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const graveColor = colors.error;
+  const styles = useMemo(() => makeStyles(colors, tokens), [colors, tokens]);
   const router = useRouter();
   const [{ fontScale }] = useBreviarioPrefs();
   const { ready: motionReady, reduced } = useReducedMotion();
@@ -333,14 +334,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <LinearGradient
-        colors={paper ? [colors.background, colors.backgroundAlt] : [colors.background, colors.cardSoft, colors.background]}
-        locations={paper ? [0, 1] : [0, 0.4, 1]}
-        start={{ x: 0.08, y: 0.18 }}
-        end={{ x: 0.92, y: 0.92 }}
-        style={StyleSheet.absoluteFill}
-      />
+    <BrisaScreen>
       <KeyboardAvoidingView behavior="padding" style={styles.frame}>
         <Header title={title} onBack={goBack} />
         <View
@@ -373,8 +367,15 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
           )}
           {position === 0 && (
             <>
-              <Text accessibilityRole="header" style={styles.title}>Oração inicial</Text>
-              <Text style={styles.secondary}>{daily ? 'Um olhar sincero sobre o dia.' : 'Reveja sua vida desde a última confissão.'}</Text>
+              <LinearGradient colors={[...tokens.heroGradient]} start={{ x: 0, y: 0.1 }} end={{ x: 1, y: 0.95 }} style={styles.heroCard}>
+                <View style={[styles.heroPill, { backgroundColor: tokens.heroPillBg }]}>
+                  <Text style={[styles.heroPillText, { color: tokens.heroPillText }]}>Início</Text>
+                </View>
+                <Text accessibilityRole="header" style={[styles.heroTitle, { color: tokens.heroTitle }]}>Oração inicial</Text>
+                <Text style={[styles.heroSub, { color: tokens.heroSub }]}>
+                  {daily ? 'Um olhar sincero sobre o dia.' : 'Reveja sua vida desde a última confissão.'}
+                </Text>
+              </LinearGradient>
               {canRecord && <Text style={styles.preview}>
                 O que você marcar é guardado sozinho neste aparelho. A senha só é pedida para ler depois.
               </Text>}
@@ -384,8 +385,15 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
 
           {position === 1 && (
             <>
-              <Text accessibilityRole="header" style={styles.title}>Gratidão</Text>
-              <Text style={styles.secondary}>Reconheça a graça recebida e olhe sua vida à luz da eternidade.</Text>
+              <LinearGradient colors={[...tokens.heroGradient]} start={{ x: 0, y: 0.1 }} end={{ x: 1, y: 0.95 }} style={styles.heroCard}>
+                <View style={[styles.heroPill, { backgroundColor: tokens.heroPillBg }]}>
+                  <Text style={[styles.heroPillText, { color: tokens.heroPillText }]}>Presença de Deus</Text>
+                </View>
+                <Text accessibilityRole="header" style={[styles.heroTitle, { color: tokens.heroTitle }]}>Gratidão</Text>
+                <Text style={[styles.heroSub, { color: tokens.heroSub }]}>
+                  Reconheça a graça recebida e olhe sua vida à luz da eternidade.
+                </Text>
+              </LinearGradient>
               <View style={styles.readingCard}>
                 <ReadingText>{heavenReflectionIntro}</ReadingText>
                 <View style={styles.divider} />
@@ -417,10 +425,17 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
 
           {step?.kind === 'source' && (
             <>
-              {step.source.rootId && <Text style={styles.sectionLabel}>Pecados capitais</Text>}
-              <Text accessibilityRole="header" style={styles.title}>{step.source.title}</Text>
-              {!step.source.rootId && <Text style={styles.subtitle}>{step.source.subtitle}</Text>}
-              <Text style={styles.secondary}>{step.source.explanation}</Text>
+              <LinearGradient colors={[...tokens.heroGradient]} start={{ x: 0, y: 0.1 }} end={{ x: 1, y: 0.95 }} style={styles.heroCard}>
+                <View style={[styles.heroPill, { backgroundColor: tokens.heroPillBg }]}>
+                  <Text style={[styles.heroPillText, { color: tokens.heroPillText }]}>
+                    {step.source.rootId ? 'Pecados capitais' : step.source.title}
+                  </Text>
+                </View>
+                <Text accessibilityRole="header" style={[styles.heroTitle, { color: tokens.heroTitle }]}>
+                  {step.source.rootId ? step.source.title : step.source.subtitle}
+                </Text>
+                <Text style={[styles.heroSub, { color: tokens.heroSub }]}>{step.source.explanation}</Text>
+              </LinearGradient>
               {step.source.rootId ? (
                 <Text style={styles.virtue}>{step.source.subtitle.replace(': ', ' · ')}</Text>
               ) : (
@@ -435,9 +450,14 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
 
           {step?.kind === 'roots' && (
             <>
-              <Text accessibilityRole="header" style={styles.title}>Raízes</Text>
-              <ReadingText>Examine as motivações de cada raiz.</ReadingText>
-              <View>
+              <LinearGradient colors={[...tokens.heroGradient]} start={{ x: 0, y: 0.1 }} end={{ x: 1, y: 0.95 }} style={styles.heroCard}>
+                <View style={[styles.heroPill, { backgroundColor: tokens.heroPillBg }]}>
+                  <Text style={[styles.heroPillText, { color: tokens.heroPillText }]}>Pecados capitais</Text>
+                </View>
+                <Text accessibilityRole="header" style={[styles.heroTitle, { color: tokens.heroTitle }]}>Raízes</Text>
+                <Text style={[styles.heroSub, { color: tokens.heroSub }]}>Examine as motivações de cada raiz.</Text>
+              </LinearGradient>
+              <View style={styles.rootsCard}>
                 {capitalSinExam.map((source) => {
                   const open = Boolean(expanded[source.id]);
                   return (
@@ -473,7 +493,13 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
 
           {!officeDate && position === last && (
             <>
-              <Text accessibilityRole="header" style={styles.title}>Ato de contrição</Text>
+              <LinearGradient colors={[...tokens.heroGradient]} start={{ x: 0, y: 0.1 }} end={{ x: 1, y: 0.95 }} style={styles.heroCard}>
+                <View style={[styles.heroPill, { backgroundColor: tokens.heroPillBg }]}>
+                  <Text style={[styles.heroPillText, { color: tokens.heroPillText }]}>Etapa final</Text>
+                </View>
+                <Text accessibilityRole="header" style={[styles.heroTitle, { color: tokens.heroTitle }]}>Ato de contrição</Text>
+                <Text style={[styles.heroSub, { color: tokens.heroSub }]}>Peça perdão com confiança e firme um propósito.</Text>
+              </LinearGradient>
               <View style={styles.readingCard}><ReadingText prayer>{contritionPrayer}</ReadingText></View>
               {daily && (
                 <>
@@ -499,24 +525,12 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
         <View style={styles.footer}>
           {notice && <Text aria-live="polite" style={styles.secondary}>{notice}</Text>}
           {finishFailed && <Button title="Sair mesmo assim" variant="secondary" onPress={finish} disabled={busy} />}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={action}
+          <Button
+            title={action}
             onPress={() => void advance()}
             disabled={busy}
-            accessibilityState={{ disabled: busy }}
-            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-          >
-            <LinearGradient
-              colors={paper ? [colors.cardSoft, '#D8C7DC'] : ['#50405F', '#70577F']}
-              start={{ x: 0, y: 0.7 }}
-              end={{ x: 1, y: 0.25 }}
-              style={styles.actionFill}
-            >
-              <Text style={styles.actionLabel}>{action}</Text>
-              <Feather name={position === last ? 'check' : 'arrow-right'} color={colors.accent} size={22} />
-            </LinearGradient>
-          </Pressable>
+            arrow={position !== last}
+          />
         </View>
       </KeyboardAvoidingView>
       <CompletionModal
@@ -531,7 +545,7 @@ function ExamReading({ mode, officeDate, confessionOrigin }: { mode: ExamMode; o
           onPress: () => router.dismissTo(confessionOrigin),
         }}
       />
-    </SafeAreaView>
+    </BrisaScreen>
   );
 }
 
@@ -552,41 +566,63 @@ function ConfessionGuidance({ text, styles }: { text: string; styles: ReturnType
   );
 }
 
-const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  frame: { flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  track: { height: 5, borderRadius: 4, backgroundColor: colors.cardBorder, marginVertical: 12, marginHorizontal: 20, overflow: 'hidden' },
+const makeStyles = (
+  colors: ReturnType<typeof useBrisaColors>,
+  tokens: ReturnType<typeof useBrisaTokens>,
+) => StyleSheet.create({
+  frame: { flex: 1, width: '100%', maxWidth: 650, alignSelf: 'center' },
+  track: { height: 4, borderRadius: 4, backgroundColor: colors.cardBorder, marginTop: 2, marginBottom: 6, marginHorizontal: 16, overflow: 'hidden' },
   progress: { height: '100%', borderRadius: 4, backgroundColor: colors.accent },
-  scroll: { flexGrow: 0, flexShrink: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 9, gap: 12 },
-  title: { fontSize: 28, fontFamily: typography.bold, color: colors.textPrimary },
-  subtitle: { fontSize: 18, fontFamily: typography.semibold, color: colors.textPrimary },
-  secondary: { fontSize: 15, fontFamily: typography.interface, color: colors.textSecondary },
-  preview: { fontSize: 13, fontFamily: typography.interface, color: colors.textMuted },
+  scroll: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 18, gap: 13 },
+  heroCard: { borderRadius: 20, borderWidth: 1, borderColor: tokens.heroBorder, padding: 16, gap: 6 },
+  heroPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, marginBottom: 2 },
+  heroPillText: { fontSize: 11.5, fontFamily: typography.semibold },
+  heroTitle: { fontSize: 20, fontFamily: typography.bold, lineHeight: 25 },
+  heroSub: { fontSize: 13.5, fontFamily: typography.interface, lineHeight: 19 },
+  secondary: { fontSize: 14.5, fontFamily: typography.interface, color: colors.textSecondary, lineHeight: 20 },
+  preview: { fontSize: 13, fontFamily: typography.interface, color: colors.textMuted, lineHeight: 19 },
   strong: { fontFamily: typography.bold },
-  readingCard: { gap: 14, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 18, backgroundColor: colors.cardSoft, padding: 18 },
+  readingCard: { gap: 14, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 18, backgroundColor: colors.card, padding: 16 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.purpleSoft },
   gratitudeQuestion: { fontFamily: typography.readingHeading, color: colors.textPrimary },
-  virtue: { color: colors.accent, fontFamily: typography.interface, fontSize: 14 },
-  sectionTitle: { color: colors.textPrimary, fontFamily: typography.bold, fontSize: 18 },
-  questionRow: { gap: 5, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.cardBorder },
+  virtue: { color: colors.accent, fontFamily: typography.semibold, fontSize: 13.5 },
+  sectionTitle: { color: colors.purpleSoft, fontFamily: typography.bold, fontSize: 13, letterSpacing: 0.6, textTransform: 'uppercase' },
+  questionRow: { gap: 5 },
   question: { color: colors.textPrimary, fontFamily: typography.interface, flexShrink: 1 },
-  questionChoice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: colors.cardBorder },
-  selected: { backgroundColor: colors.cardSoft, borderColor: colors.purpleSoft },
+  questionChoice: {
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
+  },
+  selected: { backgroundColor: colors.cardElevated, borderColor: colors.accent },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { minHeight: 85, textAlignVertical: 'top', borderWidth: 1, borderRadius: 12, borderColor: colors.cardBorder, padding: 12,
-    color: colors.textPrimary, backgroundColor: colors.card, fontFamily: typography.interface },
-  grave: { fontFamily: typography.semibold, fontSize: 14 },
-  sectionLabel: { color: colors.purpleSoft, fontFamily: typography.semibold, fontSize: 15 },
-  guidanceButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  input: {
+    minHeight: 82,
+    textAlignVertical: 'top',
+    borderWidth: 1,
+    borderRadius: 14,
+    borderColor: colors.cardBorder,
+    padding: 13,
+    color: colors.textPrimary,
+    backgroundColor: colors.card,
+    fontFamily: typography.interface,
+  },
+  grave: { fontFamily: typography.bold, fontSize: 12, marginLeft: 4 },
+  guidanceButton: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' },
+  rootsCard: { borderRadius: 18, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.card, overflow: 'hidden' },
   root: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.cardBorder },
-  rootRow: { minHeight: 56, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rootRow: { minHeight: 58, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 12 },
   rootCopy: { flex: 1, gap: 2 },
-  rootTitle: { color: colors.textPrimary, fontFamily: typography.semibold, fontSize: 18 },
-  rootQuestions: { gap: 9, paddingHorizontal: 9, paddingBottom: 10 },
-  footer: { gap: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.background },
-  action: { borderRadius: 16, overflow: 'hidden' },
-  pressed: { opacity: 0.75 },
-  actionFill: { minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 9, paddingHorizontal: 15 },
-  actionLabel: { flex: 1, color: colors.textPrimary, fontFamily: typography.bold, fontSize: 16 },
+  rootTitle: { color: colors.textPrimary, fontFamily: typography.semibold, fontSize: 16 },
+  rootQuestions: { gap: 9, paddingHorizontal: 12, paddingBottom: 12 },
+  footer: { gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, backgroundColor: 'transparent' },
 });

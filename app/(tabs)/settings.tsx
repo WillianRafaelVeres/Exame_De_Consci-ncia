@@ -9,13 +9,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useVault } from '../../src/context/VaultAuthContext';
 import { theme } from '../../src/constants/theme';
 import { BrandMark } from '../../src/components/BrandMark';
+import { BrisaScreen } from '../../src/components/BrisaScreen';
 import { Header } from '../../src/components/Header';
 import { BreviarioLanguageOptions, ReadingSizeOptions } from '../../src/components/PreferenceScreens';
 import { ReadingText } from '../../src/components/ReadingText';
@@ -173,7 +173,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <BrisaScreen>
       <Header title="Ajustes" onBack={() => {
         if (detail !== null) setDetail(null);
         else if (router.canGoBack()) router.back();
@@ -186,11 +186,12 @@ export default function SettingsScreen() {
           testID="brisa-settings-body"
           style={styles.body}
           contentContainerStyle={detail ? styles.panel : styles.menu}
+          showsVerticalScrollIndicator={false}
         >
           {detail ? panels[detail] : Object.values(rows)}
         </ScrollView>
       </View>
-    </SafeAreaView>
+    </BrisaScreen>
   );
 }
 
@@ -268,10 +269,10 @@ const makeStyles = (colors: ReturnType<typeof useBrisaColors>) => StyleSheet.cre
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.card,
-    borderRadius: theme.radius.md,
+    borderRadius: 16,
     paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    minHeight: 44,
+    paddingVertical: 11,
+    minHeight: 54,
     borderWidth: 1,
     borderColor: colors.cardBorder,
     gap: theme.spacing.md,

@@ -1,11 +1,13 @@
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
+import { BrisaScreen } from '../../src/components/BrisaScreen';
+import { Header } from '../../src/components/Header';
 import { theme } from '../../src/constants/theme';
 import { typography } from '../../src/constants/typography';
-import { useBrisaAppearance, useBrisaColors, useBrisaPreferences } from '../../src/services/brisaPreferences';
+import { useBrisaColors, useBrisaPreferences, useBrisaTokens } from '../../src/services/brisaPreferences';
 import { HOUR_NAMES_PT, type Day, type HourIndex } from '../../src/breviario';
 import { useBreviarioDay } from '../../src/breviario/ui/hooks';
 import { useSelectedDay } from '../../src/breviario/ui/useToday';
@@ -33,20 +35,8 @@ import {
 
 const queryCurrentCalendar = createCurrentCalendar(currentCalendarData.brisaCurrentCalendar);
 
-const HOUR_INFO: { icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; sub: string }[] = [
-  { icon: 'weather-night', sub: 'Salmos e lições' },
-  { icon: 'weather-sunset-up', sub: 'Louvor da aurora' },
-  { icon: 'white-balance-sunny', sub: 'Início do trabalho' },
-  { icon: 'clock-time-nine-outline', sub: 'Meio da manhã' },
-  { icon: 'clock-time-twelve-outline', sub: 'Meio-dia' },
-  { icon: 'clock-time-three-outline', sub: 'Meio da tarde' },
-  { icon: 'weather-sunset-down', sub: 'Oração da tarde' },
-  { icon: 'moon-waning-crescent', sub: 'Antes do repouso' },
-];
-
 const HOUR_ROWS: HourIndex[][] = [[0, 1], [2, 3], [4, 5], [6, 7]];
 
-/** Hora do Ofício que corresponde, aproximadamente, à hora do relógio. */
 function hourForClock(d: Date): HourIndex {
   const h = d.getHours();
   if (h < 5) return 0;
@@ -63,10 +53,10 @@ export default function BreviarioScreen() {
   const router = useRouter();
   const { width, fontScale } = useWindowDimensions();
   const colors = useBrisaColors();
-  const appearance = useBrisaAppearance();
+  const tokens = useBrisaTokens();
   const [{ fontScale: textScale }] = useBreviarioPrefs();
-  const styles = useMemo(() => makeStyles(colors, appearance === 'paper', textScale), [colors, appearance, textScale]);
-  const { columns, showIcon } = hoursGrid(width, textScale * fontScale);
+  const styles = useMemo(() => makeStyles(colors, tokens, textScale), [colors, tokens, textScale]);
+  const { columns } = hoursGrid(width, textScale * fontScale);
   const rows = columns === 2 ? HOUR_ROWS : HOUR_ROWS.flat().map((hour) => [hour]);
   const { data, retorno } = useLocalSearchParams<{ data?: string; retorno?: string }>();
   const [retry, setRetry] = useState(0);
@@ -82,6 +72,7 @@ export default function BreviarioScreen() {
   const day = result.state === 'ready' && result.data.day.date === date ? result.data.day : null;
   const loading = result.state === 'loading' || (result.state === 'ready' && day === null);
   const [prayedMask] = usePrayedHours(date);
+  const prayedCount = countPrayed(prayedMask);
   const { preferences, ready: preferencesReady } = useBrisaPreferences();
 
   useLayoutEffect(() => {
@@ -115,44 +106,51 @@ export default function BreviarioScreen() {
   const openHour = (hour: HourIndex) =>
     router.push({ pathname: '/breviario/hora', params: { data: date, hora: String(hour) } });
 
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+    <BrisaScreen>
+      <Header title="Breviário" onBack={goBack} />
 
-      <View style={styles.dateBar}>
-        <TouchableOpacity
-          onPress={() => shiftDate(-1)}
-          accessibilityRole="button"
-          style={styles.dateArrow}
-          accessibilityLabel="Dia anterior"
-        >
-          <Feather name="chevron-left" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.dateCenter}
-          onPress={backToToday}
-          disabled={isToday}
-          accessibilityRole="button"
-          accessibilityLabel={isToday ? fullDate + '. Hoje' : 'Voltar para hoje. ' + fullDate}
-        >
-          <Text style={styles.dateText}>{calendarDate}</Text>
-          <Text style={styles.dateHint}>
-            {weekday} · <Text style={!isToday && styles.dateHintAction}>{isToday ? 'Hoje' : 'Voltar a hoje'}</Text>
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => shiftDate(1)}
-          accessibilityRole="button"
-          style={styles.dateArrow}
-          accessibilityLabel="Próximo dia"
-        >
-          <Feather name="chevron-right" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScrollView testID="brisa-hours-body" style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Data integrada sem faixa separada */}
+        <View style={styles.dateInline}>
+          <Pressable
+            onPress={() => shiftDate(-1)}
+            accessibilityRole="button"
+            accessibilityLabel="Dia anterior"
+            style={({ pressed }) => [styles.dateArrow, pressed && styles.pressed]}
+          >
+            <Feather name="chevron-left" size={18} color={colors.accent} />
+          </Pressable>
+          <Pressable
+            style={styles.dateCenter}
+            onPress={backToToday}
+            disabled={isToday}
+            accessibilityRole="button"
+            accessibilityLabel={isToday ? fullDate + '. Hoje' : 'Voltar para hoje. ' + fullDate}
+          >
+            <Text style={styles.dateText}>{calendarDate ?? fullDate}</Text>
+            <Text style={styles.dateHint}>
+              {weekday} · <Text style={styles.dateHintAccent}>{isToday ? 'Hoje' : 'Voltar a hoje'}</Text>
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => shiftDate(1)}
+            accessibilityRole="button"
+            accessibilityLabel="Próximo dia"
+            style={({ pressed }) => [styles.dateArrow, pressed && styles.pressed]}
+          >
+            <Feather name="chevron-right" size={18} color={colors.accent} />
+          </Pressable>
+        </View>
 
-      <ScrollView testID="brisa-hours-body" style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         {preferencesReady && (preferences.calendar === 'current'
-          ? <CurrentCalendarCard result={queryCurrentCalendar(date)} office={day !== null} styles={styles} />
-          : day && <LegacyCalendarCard day={day} styles={styles} />)}
+          ? <CurrentCalendarCard result={queryCurrentCalendar(date)} office={day !== null} styles={styles} tokens={tokens} />
+          : day && <LegacyCalendarCard day={day} styles={styles} tokens={tokens} />)}
 
         {loading && (
           <View style={styles.center}>
@@ -188,56 +186,61 @@ export default function BreviarioScreen() {
         )}
 
         {day && (
-          <>
-            <HoursProgress count={countPrayed(prayedMask)} styles={styles} />
+          <View style={styles.hoursSection}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>HORAS DO DIA</Text>
+              {prayedCount > 0 && (
+                <Text style={styles.sectionMeta}>
+                  {prayedCount === 8 ? 'Todas rezadas' : `${prayedCount} de 8 rezadas`}
+                </Text>
+              )}
+            </View>
+
+            {/* Cartões limpos: SOMENTE o nome da Hora (sem ícone e sem descrição) */}
             <View style={styles.hourGrid}>
               {rows.map((row) => (
                 <View key={row[0]} style={styles.hourRow}>
                   {row.map((hour) => (
-                    <HourCard
+                    <CleanHourCard
                       key={hour}
                       hour={hour}
-                      sub={hour === 6 && day.vespers.kind === 'first'
-                        ? `I Vésperas: ${titleOf(day.vespers)}`
-                        : HOUR_INFO[hour].sub}
                       active={hour === currentHour}
                       done={isPrayed(prayedMask, hour)}
-                      inline={columns === 1}
-                      showIcon={showIcon}
                       onPress={() => openHour(hour)}
                       styles={styles}
                       colors={colors}
+                      tokens={tokens}
                     />
                   ))}
                 </View>
               ))}
             </View>
-          </>
+          </View>
         )}
       </ScrollView>
 
       {day && (
         <View testID="brisa-hours-tools" style={styles.readingTools}>
           <View style={styles.languageBar}><LanguagePicker compact /></View>
-          <TouchableOpacity
+          <Pressable
             accessibilityRole="button"
             accessibilityLabel="Como rezar o Breviário"
-            style={styles.iconButton}
+            style={({ pressed }) => [styles.toolCircle, pressed && styles.pressed]}
             onPress={() => router.push('/breviario/guia')}
           >
-            <Feather name="compass" size={21} color={colors.accent} />
-          </TouchableOpacity>
-          <TouchableOpacity
+            <Feather name="compass" size={19} color={colors.accent} />
+          </Pressable>
+          <Pressable
             accessibilityRole="button"
             accessibilityLabel="Sobre os textos e créditos"
-            style={styles.iconButton}
+            style={({ pressed }) => [styles.toolCircle, pressed && styles.pressed]}
             onPress={() => router.push('/breviario/creditos')}
           >
-            <Feather name="info" size={21} color={colors.accent} />
-          </TouchableOpacity>
+            <Feather name="info" size={19} color={colors.accent} />
+          </Pressable>
         </View>
       )}
-    </SafeAreaView>
+    </BrisaScreen>
   );
 }
 
@@ -247,86 +250,113 @@ function capitalize(s: string): string {
 
 type HoursStyles = ReturnType<typeof makeStyles>;
 
-/** Cartão de uma Hora: em duas colunas o texto fica sob o ícone, com a largura toda; em uma, ao lado. */
-function HourCard({ hour, sub, active, done, inline, showIcon, onPress, styles, colors }: {
-  hour: HourIndex; sub: string; active: boolean; done: boolean; inline: boolean; showIcon: boolean;
-  onPress: () => void; styles: HoursStyles; colors: ReturnType<typeof useBrisaColors>;
+function CleanHourCard({ hour, active, done, onPress, styles, colors, tokens }: {
+  hour: HourIndex;
+  active: boolean;
+  done: boolean;
+  onPress: () => void;
+  styles: HoursStyles;
+  colors: ReturnType<typeof useBrisaColors>;
+  tokens: ReturnType<typeof useBrisaTokens>;
 }) {
   const name = HOUR_NAMES_PT[hour];
-  const icon = showIcon && (
-    <View style={[styles.hourIcon, active && styles.hourIconActive]}>
-      <MaterialCommunityIcons name={HOUR_INFO[hour].icon} size={22} color={colors.accent} />
+  const inner = (
+    <View style={styles.hourCardInner}>
+      <Text
+        testID="brisa-hour-name"
+        numberOfLines={1}
+        style={[styles.hourTitle, active && { color: tokens.heroTitle }]}
+      >
+        {name}
+      </Text>
+      <View style={styles.hourMarks}>
+        {active && (
+          <View style={[styles.nowPill, { backgroundColor: tokens.heroPillBg }]}>
+            <Text style={[styles.nowPillText, { color: tokens.heroPillText }]}>Agora</Text>
+          </View>
+        )}
+        {done && <Feather name="check-circle" size={17} color={colors.success} />}
+      </View>
     </View>
   );
-  const pill = active && <Text style={styles.nowPill}>Agora</Text>;
-  const mark = done
-    ? <Feather name="check-circle" size={HOURS_GRID.chevronSize} color={colors.success} />
-    : <Feather name="chevron-right" size={HOURS_GRID.chevronSize} color={colors.textMuted} />;
-  const title = <Text testID="brisa-hour-name" numberOfLines={1} style={styles.hourTitle}>{name}</Text>;
-  const caption = <Text testID="brisa-hour-sub" style={styles.hourSub}>{sub}</Text>;
+
+  if (active) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={name + '. Agora' + (done ? '. Rezada' : '')}
+        style={({ pressed }) => [styles.hourCardWrap, { borderColor: tokens.heroBorder }, pressed && styles.pressed]}
+      >
+        <LinearGradient
+          colors={[...tokens.heroGradient]}
+          start={{ x: 0, y: 0.1 }}
+          end={{ x: 1, y: 0.9 }}
+          style={styles.hourCardGradient}
+        >
+          {inner}
+        </LinearGradient>
+      </Pressable>
+    );
+  }
+
   return (
-    <TouchableOpacity
-      style={[styles.hourCard, inline && styles.hourCardInline, active && styles.hourCardActive]}
+    <Pressable
       onPress={onPress}
-      activeOpacity={0.78}
       accessibilityRole="button"
-      accessibilityLabel={name + '. ' + sub + (active ? '. Agora' : '') + (done ? '. Rezada' : '')}
+      accessibilityLabel={name + (done ? '. Rezada' : '')}
+      style={({ pressed }) => [styles.hourCard, pressed && styles.pressed]}
     >
-      {inline ? (
-        <>
-          {icon}
-          <View style={styles.hourText}>
-            <View style={styles.hourTitleRow}>{title}{pill}</View>
-            {caption}
-          </View>
-          {mark}
-        </>
-      ) : (
-        <>
-          <View style={styles.hourTop}>
-            {icon}
-            <View style={styles.hourMarks}>{pill}{mark}</View>
-          </View>
-          <View>{title}{caption}</View>
-        </>
-      )}
-    </TouchableOpacity>
+      {inner}
+    </Pressable>
   );
 }
 
-/** Nome do calendário e, na mesma linha, a edição do Ofício. */
-function CalendarLabels({ label, office, styles }: { label: string; office: boolean; styles: HoursStyles }) {
+function CalendarLabels({ label, office, styles, tokens }: {
+  label: string; office: boolean; styles: HoursStyles; tokens: ReturnType<typeof useBrisaTokens>;
+}) {
   return (
     <View style={styles.calendarLabels}>
-      <Text style={styles.calendarLabel}>{label}</Text>
-      {office && <Text style={styles.officeLabel}>Ofício: edição de 1962</Text>}
+      <View style={[styles.heroPill, { backgroundColor: tokens.heroPillBg }]}>
+        <Text style={[styles.heroPillText, { color: tokens.heroPillText }]}>{label}</Text>
+      </View>
+      {office && <Text style={[styles.officeLabel, { color: tokens.heroSub }]}>Ofício de 1962</Text>}
     </View>
   );
 }
 
-function LegacyCalendarCard({ day, styles }: { day: Day; styles: HoursStyles }) {
+function LegacyCalendarCard({ day, styles, tokens }: {
+  day: Day; styles: HoursStyles; tokens: ReturnType<typeof useBrisaTokens>;
+}) {
   const comms = day.commemorations;
   return (
-    <View style={styles.dayCard}>
-      <CalendarLabels label="Calendário Romano de 1962" office styles={styles} />
+    <LinearGradient
+      colors={[...tokens.heroGradient]}
+      start={{ x: 0, y: 0.1 }}
+      end={{ x: 1, y: 0.95 }}
+      style={[styles.dayCard, { borderColor: tokens.heroBorder }]}
+    >
+      <CalendarLabels label="Romano de 1962" office styles={styles} tokens={tokens} />
+      <Text accessibilityRole="header" style={[styles.dayTitle, { color: tokens.heroTitle }]}>{titleOf(day)}</Text>
       <View style={styles.dayMeta}>
         <View style={[styles.colorDot, { backgroundColor: COLOR_SWATCH[day.color] }]} />
-        <Text style={styles.dayMetaText}>
+        <Text style={[styles.dayMetaText, { color: tokens.heroSub }]}>
           {COLOR_NAMES[day.color]} · {formatRank(day.rankLa)} · {SEASON_SHORT[day.season]}
         </Text>
       </View>
-      <Text accessibilityRole="header" style={styles.dayTitle}>{titleOf(day)}</Text>
-      {day.titlePt && day.titlePt !== day.titleLa ? <Text style={styles.dayLatin}>{day.titleLa}</Text> : null}
+      {day.titlePt && day.titlePt !== day.titleLa ? (
+        <Text style={[styles.dayLatin, { color: tokens.heroSub }]}>{day.titleLa}</Text>
+      ) : null}
       {comms.length > 0 && (
         <View style={styles.comms}>
           {comms.map((c, i) => (
-            <Text key={i} style={styles.commText}>
+            <Text key={i} style={[styles.commText, { color: tokens.heroSub }]}>
               Comemoração: {c.pt ?? c.la}
             </Text>
           ))}
         </View>
       )}
-    </View>
+    </LinearGradient>
   );
 }
 
@@ -355,55 +385,70 @@ function labelField<T>(field: CalendarField<T>, format: (value: T) => string, un
   return field.value === null ? unknown : format(field.value);
 }
 
-function CurrentCelebrationDetails({ celebration, styles, principal = false, season }: {
-  celebration: CurrentCelebration; styles: HoursStyles; principal?: boolean; season?: string;
+function CurrentCelebrationDetails({ celebration, styles, tokens, principal = false, season }: {
+  celebration: CurrentCelebration; styles: HoursStyles; tokens: ReturnType<typeof useBrisaTokens>; principal?: boolean; season?: string;
 }) {
   const title = labelField(celebration.title, (name) => name, 'Celebração não confirmada');
   const rank = labelField(celebration.rank, (value) => rankNames[value], 'Grau não confirmado');
-  const colors = labelField(celebration.colors, (values) => values.map((color) => currentColorStyles[color].label).join(' ou '), 'Cor não confirmada');
+  const colorList = labelField(celebration.colors, (values) => values.map((color) => currentColorStyles[color].label).join(' ou '), 'Cor não confirmada');
   return (
     <>
-      {title && <Text accessibilityRole={principal ? 'header' : undefined} style={principal ? styles.dayTitle : styles.commText}>{title}</Text>}
-      {(rank || colors || season) && (
+      {title && (
+        <Text
+          accessibilityRole={principal ? 'header' : undefined}
+          style={principal ? [styles.dayTitle, { color: tokens.heroTitle }] : [styles.commText, { color: tokens.heroSub }]}
+        >
+          {title}
+        </Text>
+      )}
+      {(rank || colorList || season) && (
         <View style={styles.dayMeta}>
           {celebration.colors.value?.map((color) => (
             <View key={color} style={[styles.colorDot, { backgroundColor: currentColorStyles[color].swatch }]} />
           ))}
-          <Text style={styles.dayMetaText}>{[colors, rank, season].filter(Boolean).join(' · ')}</Text>
+          <Text style={[styles.dayMetaText, { color: tokens.heroSub }]}>{[colorList, rank, season].filter(Boolean).join(' · ')}</Text>
         </View>
       )}
     </>
   );
 }
 
-function CurrentCalendarCard({ result, office, styles }: { result: CurrentCalendarResult; office: boolean; styles: HoursStyles }) {
+function CurrentCalendarCard({ result, office, styles, tokens }: {
+  result: CurrentCalendarResult; office: boolean; styles: HoursStyles; tokens: ReturnType<typeof useBrisaTokens>;
+}) {
   const day = result.kind === 'ok' ? result.day : null;
   const message = result.kind === 'fora_da_cobertura' || result.kind === 'data_invalida'
     ? 'Calendário atual do Brasil indisponível para esta data.'
     : 'Calendário atual do Brasil ainda não disponível nesta versão.';
   return (
-    <View style={styles.dayCard}>
-      <CalendarLabels label="Romano atual (Brasil)" office={office} styles={styles} />
+    <LinearGradient
+      colors={[...tokens.heroGradient]}
+      start={{ x: 0, y: 0.1 }}
+      end={{ x: 1, y: 0.95 }}
+      style={[styles.dayCard, { borderColor: tokens.heroBorder }]}
+    >
+      <CalendarLabels label="Romano atual (Brasil)" office={office} styles={styles} tokens={tokens} />
       {day ? (
         <>
-          <CurrentCelebrationDetails celebration={day.principal} principal season={seasonLabel(day)} styles={styles} />
-          {day.optional === null && <Text style={styles.commText}>Celebrações facultativas não confirmadas.</Text>}
+          <CurrentCelebrationDetails celebration={day.principal} principal season={seasonLabel(day)} styles={styles} tokens={tokens} />
           {day.optional?.map((celebration) => (
             <View key={celebration.id} style={styles.comms}>
-              <Text style={styles.dayMetaText}>Celebração facultativa</Text>
-              <CurrentCelebrationDetails celebration={celebration} styles={styles} />
+              <Text style={[styles.dayMetaText, { color: tokens.heroSub }]}>Celebração facultativa</Text>
+              <CurrentCelebrationDetails celebration={celebration} styles={styles} tokens={tokens} />
             </View>
           ))}
         </>
       ) : (
         <>
-          <Text accessibilityLiveRegion="polite" style={styles.dayMetaText}>{message}</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.dayMetaText, { color: tokens.heroSub }]}>{message}</Text>
           {result.kind === 'fora_da_cobertura' && result.coverage.map(({ from, to }) => (
-            <Text key={from} style={styles.dayMetaText}>Período disponível de {formatNumericDate(from)} a {formatNumericDate(to)}.</Text>
+            <Text key={from} style={[styles.dayMetaText, { color: tokens.heroSub }]}>
+              Período disponível de {formatNumericDate(from)} a {formatNumericDate(to)}.
+            </Text>
           ))}
         </>
       )}
-    </View>
+    </LinearGradient>
   );
 }
 
@@ -413,27 +458,8 @@ function seasonLabel(day: CurrentCalendarDay): string {
   return [season, week].filter(Boolean).join(' · ');
 }
 
-function HoursProgress({ count, styles }: { count: number; styles: HoursStyles }) {
-  if (!count) return null;
-  return (
-    <View style={styles.progressRow}>
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${(100 * count) / 8}%` }]} />
-      </View>
-      <Text style={styles.progressText}>
-        {count === 8 ? 'Todas as horas rezadas' : `${count} de 8 horas rezadas`}
-      </Text>
-    </View>
-  );
-}
-
 function Notice({
-  styles,
-  iconColor,
-  icon,
-  title,
-  text,
-  children,
+  styles, iconColor, icon, title, text, children,
 }: {
   styles: HoursStyles;
   iconColor: string;
@@ -452,150 +478,143 @@ function Notice({
   );
 }
 
-const makeStyles = (colors: ReturnType<typeof useBrisaColors>, paper: boolean, textScale: number) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  readingTools: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    width: '100%',
-    maxWidth: HOURS_GRID.maxWidth,
-    alignSelf: 'center',
-    paddingLeft: HOURS_GRID.gutter,
-    paddingRight: 4,
-    paddingVertical: 4,
-  },
-  dateBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    maxWidth: 680,
-    alignSelf: 'center',
-    paddingHorizontal: 4,
-  },
-  dateArrow: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  dateCenter: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 3, paddingHorizontal: 4 },
-  dateText: { color: colors.textPrimary, fontSize: 17, fontFamily: typography.semibold, textAlign: 'center' },
-  languageBar: { flex: 1, minWidth: 0 },
-  dateHint: { color: colors.textSecondary, fontSize: theme.fontSize.sm, fontFamily: typography.interface, textAlign: 'center' },
-  dateHintAction: { color: colors.accent, fontFamily: typography.bold },
+const makeStyles = (
+  colors: ReturnType<typeof useBrisaColors>,
+  tokens: ReturnType<typeof useBrisaTokens>,
+  textScale: number,
+) => StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: {
     flexGrow: 1,
     width: '100%',
     maxWidth: HOURS_GRID.maxWidth,
     alignSelf: 'center',
-    gap: HOURS_GRID.gap,
-    paddingHorizontal: HOURS_GRID.gutter,
-    paddingTop: 2,
-    paddingBottom: 4,
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 14,
   },
-  center: { alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.xxl },
-  muted: { color: colors.textMuted, fontSize: theme.fontSize.sm },
-  dayCard: {
-    backgroundColor: colors.cardSoft,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: colors.purpleSoft,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    gap: 3,
-  },
-  calendarLabels: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 10 },
-  calendarLabel: { color: colors.purpleSoft, fontFamily: typography.reading, fontSize: 13 },
-  officeLabel: { color: colors.textSecondary, fontFamily: typography.semibold, fontSize: 12 },
-  dayMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  colorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: colors.purpleSoft,
-  },
-  dayMetaText: { color: colors.textSecondary, fontSize: theme.fontSize.sm, flexShrink: 1 },
-  dayTitle: {
-    color: colors.textPrimary,
-    fontSize: 17,
-    fontFamily: typography.bold,
-  },
-  dayLatin: { color: colors.textMuted, fontSize: theme.fontSize.sm, fontStyle: 'italic' },
-  comms: { gap: 2 },
-  commText: { color: colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 19 },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.cardSoft, overflow: 'hidden' },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.success },
-  progressText: { color: colors.textSecondary, fontSize: theme.fontSize.xs, fontWeight: '700' },
-  hourGrid: { flexGrow: 1, gap: HOURS_GRID.gap },
-  hourRow: { flexGrow: 1, flexDirection: 'row', gap: HOURS_GRID.gap },
-  hourCard: {
-    flex: 1,
-    minWidth: 0,
+  dateInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
-    backgroundColor: colors.card,
-    borderRadius: theme.radius.lg,
-    borderWidth: HOURS_GRID.border,
-    borderColor: colors.cardBorder,
-    padding: HOURS_GRID.padding,
+    gap: 8,
   },
-  hourCardInline: { flexDirection: 'row', alignItems: 'center', gap: HOURS_GRID.inlineGap },
-  hourCardActive: { borderColor: colors.purpleSoft, backgroundColor: paper ? colors.cardSoft : '#40324D' },
-  hourTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  hourMarks: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  hourIcon: {
-    width: HOURS_GRID.iconSize,
-    height: HOURS_GRID.iconSize,
-    borderRadius: 14,
-    backgroundColor: 'rgba(231,200,145,0.10)',
+  dateArrow: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(231,200,145,0.22)',
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hourIconActive: { backgroundColor: 'rgba(231,200,145,0.2)' },
-  hourText: { flex: 1, minWidth: 0 },
-  hourTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  hourTitle: {
-    color: colors.textPrimary,
-    fontSize: HOURS_GRID.nameSize * textScale,
-    lineHeight: 23 * textScale,
-    fontFamily: typography.bold,
+  dateCenter: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 4 },
+  dateText: { color: colors.textPrimary, fontSize: 15.5, fontFamily: typography.bold, textAlign: 'center' },
+  dateHint: { color: colors.textSecondary, fontSize: 12.5, fontFamily: typography.interface, textAlign: 'center', marginTop: 1 },
+  dateHintAccent: { color: colors.accent, fontFamily: typography.semibold },
+  dayCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    gap: 8,
   },
-  nowPill: {
-    color: colors.background,
-    backgroundColor: colors.accent,
-    fontSize: theme.fontSize.xs,
-    fontWeight: '800',
-    paddingHorizontal: 7,
-    paddingVertical: 1,
-    borderRadius: 8,
+  calendarLabels: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  heroPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  heroPillText: { fontSize: 11.5, fontFamily: typography.semibold },
+  officeLabel: { fontFamily: typography.interface, fontSize: 12, opacity: 0.9 },
+  dayTitle: { fontSize: 19, fontFamily: typography.bold, lineHeight: 24 },
+  dayMeta: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  colorDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  dayMetaText: { fontSize: 13, fontFamily: typography.interface, flexShrink: 1 },
+  dayLatin: { fontSize: 13, fontStyle: 'italic', opacity: 0.85 },
+  comms: { gap: 2, marginTop: 2 },
+  commText: { fontSize: 13, lineHeight: 19 },
+  hoursSection: { gap: 10, flexGrow: 1 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 2 },
+  sectionTitle: { fontSize: 12, fontFamily: typography.bold, letterSpacing: 0.7, color: colors.purpleSoft },
+  sectionMeta: { fontSize: 12, fontFamily: typography.semibold, color: colors.accent },
+  hourGrid: { gap: 10 },
+  hourRow: { flexDirection: 'row', gap: 10 },
+  hourCard: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 62,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    justifyContent: 'center',
+  },
+  hourCardWrap: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 62,
+    borderRadius: 16,
+    borderWidth: 1,
     overflow: 'hidden',
   },
-  hourSub: {
-    color: colors.textSecondary,
-    fontSize: HOURS_GRID.subSize * textScale,
-    lineHeight: 18 * textScale,
-    fontFamily: typography.interface,
+  hourCardGradient: {
+    flex: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    justifyContent: 'center',
   },
+  hourCardInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  hourTitle: {
+    color: colors.textPrimary,
+    fontSize: Math.min(18, 16 * textScale),
+    fontFamily: typography.bold,
+    flexShrink: 1,
+  },
+  hourMarks: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
+  nowPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  nowPillText: { fontSize: 11, fontFamily: typography.semibold },
+  readingTools: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    width: '100%',
+    maxWidth: HOURS_GRID.maxWidth,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 10,
+  },
+  languageBar: { flex: 1, minWidth: 0 },
+  toolCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  center: { alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.xxl },
+  muted: { color: colors.textMuted, fontSize: theme.fontSize.sm },
   notice: {
     backgroundColor: colors.card,
-    borderRadius: theme.radius.lg,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.cardBorder,
     padding: theme.spacing.lg,
     alignItems: 'center',
     gap: theme.spacing.sm,
-    marginTop: theme.spacing.md,
   },
-  noticeTitle: { color: colors.textPrimary, fontSize: theme.fontSize.md, fontWeight: '800' },
+  noticeTitle: { color: colors.textPrimary, fontSize: theme.fontSize.md, fontFamily: typography.bold },
   noticeText: { color: colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: 20, textAlign: 'center' },
   retryButton: {
-    backgroundColor: colors.accent,
-    borderRadius: theme.radius.md,
+    backgroundColor: tokens.primaryBtnBg,
+    borderRadius: 12,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: 10,
     marginTop: theme.spacing.sm,
   },
-  retryText: { color: colors.background, fontWeight: '800', fontSize: theme.fontSize.sm },
+  retryText: { color: tokens.primaryBtnText, fontFamily: typography.bold, fontSize: theme.fontSize.sm },
+  pressed: { opacity: 0.74 },
 });
